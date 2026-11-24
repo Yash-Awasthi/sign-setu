@@ -60,7 +60,7 @@ The officer page has two tabs, built from one card and tile style. **Transcribe*
 | Second screen | Pairs a department phone or tablet as the subject's screen (§3.3) |
 | Session menu | The three-dot menu: Sign language (ISL or ASL for the rest of the session, after a check), They sit opposite me, Show skeleton on camera, Help (the in-call guide) and Finish session |
 | Notes and log | Officer notes and the full session record |
-| Export | A PDF communication note encrypted with AES-256 under a one-time 16-character password shown once |
+| Export | A PDF communication note sealed with the device key: one file, no password, every page carrying the record digest and chain head |
 | Settings | Interpreter app and contact; Pin the app, Block screenshots and Ask for fingerprint (each turned off only with the officer's credential); camera mirror, signing speed (0.25× to 1.5×, 1× by default), ISL word order, 3D or drawn character; the two sign languages with what each reads and signs and how accurately, the sign reader engine; online assistant and its enrolment, station computer and its services, assistant model; retention period (4 to 72 hours or keep), delete all data; appearance and colour theme, app language, licences, Help and walkthrough |
 | Practice | Type to sign: any English or Hindi sentence played by the character outside a session, with nothing recorded. Sign to Type: the person signs to the camera and words build into an English and Hindi sentence; nothing is recorded |
 | Help and walkthrough | An in-app guide in English and Hindi with search: a guided tour, the call, the conversation, every setting, records, practice, the station computer, privacy. Opened from Settings, Help (topic list), the Start screen's Take the tour card, the last first-run step (before unlock), and in the session from the menu, Help, or More, Session (call topic). The text is also in [19-walkthrough.md](19-walkthrough.md) |
@@ -191,7 +191,7 @@ Export works without a network. The PDF is written on the phone and handed to An
 | Answers from a second screen | Yes, marked "from second screen" | Provenance |
 | Landmarks and replays | Never; a conversation sent to the station carries the landmarks ([18](18-station.md)) | Biometric data |
 | Skeleton drawing of a signed answer | Always | Each sign's movement as stick figures, one row per sign with its word; no picture of the person |
-| Hash-chain status and certificate | Yes: chain head, record digest on every page, draft BSA s.63 certificate | Integrity of the record |
+| Hash-chain status and certificate | Yes: chain head, record digest on every page, the producing app and build (`Sign Setu 0.8.52 (24)`), the device key's SHA-256 fingerprint and its signature state, all in the draft BSA s.63 certificate | Integrity of the record |
 | Machine draft summary | Only when the officer attaches it, marked not part of the record | A draft, not evidence |
 | The person's recorded speech | Yes, embedded in the encrypted PDF as `audio-<id>.wav`, with its row in the conversation | Their own answer, recorded with consent |
 | The brain's text and translation of that speech | Yes, beside the recording, marked as the app's reading | A reading, not the person's words |

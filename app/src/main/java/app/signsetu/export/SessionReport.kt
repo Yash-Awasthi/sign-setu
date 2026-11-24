@@ -17,14 +17,12 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
-import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
-import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
-import java.security.SecureRandom
 
 /** Officer-language text for the report, resolved by the caller from string resources. */
 class ReportText(
@@ -53,8 +51,34 @@ class ReportSeal(val qr: String, val lines: List<String>)
 /** A titled table printed before the conversation, such as the personal details the subject gave. */
 class ReportSection(val title: String, val header: List<String>, val rows: List<List<String>>)
 
-/** Builds the session report as an A4 PDF and encrypts it with AES-256 under a one-time passphrase. The report
- * opens in any PDF reader; nothing else is needed by the case file or CWC. */
+/** Writes the report beside its name and gives it the name only once every byte is on the disk: a full disk, a
+ * write that fails or the app being killed mid-export leaves no half PDF for the share sheet to send, and no part file
+ * behind once the next export starts (and none at all after a restart, which empties the export folder). */
+internal fun writeReport(
+    dir: File,
+    name: String,
+    bytes: ByteArray,
+    write: (File, ByteArray) -> Unit = { file, data -> file.writeBytes(data) },
+): File {
+    val part = File(dir, name + PART)
+    val file = File(dir, name)
+    try {
+        write(part, bytes)
+        if (part.length() != bytes.size.toLong()) throw IOException("short write: ${part.length()} of ${bytes.size} bytes")
+        if (!part.renameTo(file)) throw IOException("the finished report could not be named")
+    } catch (e: IOException) {
+        // Only the half-written part goes: a report already under this name was never touched.
+        part.delete()
+        throw e
+    }
+    return file
+}
+
+/** The suffix of a report still being written. */
+private const val PART = ".part"
+
+/** Builds the session report as an A4 PDF that opens in any reader: one file, no password to pass on. Its seal page
+ * carries the signature and the hash-chain head, so a reader can see whether it was altered. */
 class SessionReport(private val context: Context) {
 
     suspend fun export(
@@ -68,22 +92,16 @@ class SessionReport(private val context: Context) {
         seal: ReportSeal? = null,
         /** Files carried inside the PDF, by name: the person's recorded speech, so the export holds the record whole. */
         attachments: List<Pair<String, ByteArray>> = emptyList(),
-    ): Pair<File, String> =
+    ): File =
         withContext(Dispatchers.IO) {
             purgeStaleExports()
-            val plain = render(rows, text, drawing, section, aiSummary, certificateText, chainDigest, seal, attachments)
-            val passphrase = newPassphrase()
-            PDFBoxResourceLoader.init(context)
+            val pdf = render(rows, text, drawing, section, aiSummary, certificateText, chainDigest, seal, attachments)
             val dir = exportsDir(context).apply { mkdirs() }
-            val file = File(dir, "sign-setu-report-${System.currentTimeMillis()}.pdf")
-            PDDocument.load(plain).use { doc ->
-                val owner = ByteArray(24).also { SecureRandom().nextBytes(it) }.toHexString()
-                val policy = StandardProtectionPolicy(owner, passphrase, AccessPermission()).apply { encryptionKeyLength = 256 }
-                doc.protect(policy)
-                doc.save(file)
+            try {
+                writeReport(dir, "sign-setu-report-${System.currentTimeMillis()}.pdf", pdf)
+            } finally {
+                pdf.fill(0)
             }
-            plain.fill(0)
-            file to passphrase
         }
 
     private suspend fun render(
@@ -342,7 +360,8 @@ class SessionReport(private val context: Context) {
     /** a report left behind by an earlier export is deleted after 15 minutes. */
     private fun purgeStaleExports() {
         val cutoff = System.currentTimeMillis() - 15 * 60 * 1000L
-        exportsDir(context).listFiles()?.forEach { if (it.isFile && it.lastModified() < cutoff) it.delete() }
+        // A part file is never shareable, so it goes whatever its age: it can only be a write that never finished.
+        exportsDir(context).listFiles()?.forEach { if (it.isFile && (it.name.endsWith(PART) || it.lastModified() < cutoff)) it.delete() }
     }
 
     companion object {
@@ -351,18 +370,11 @@ class SessionReport(private val context: Context) {
         private const val MARGIN = 40f
         // Room for the page number and the not-a-statement notice under the last row.
         private const val FOOTER = 30f
-        // Crockford base32 without look-alike characters; 16 symbols = 80 bits.
-        private const val ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
         const val SEAL_KEY = "SignSetuSeal"
 
         /** Where exports wait for the share sheet; only needed while it hands them over. */
         fun exportsDir(context: Context) = File(context.cacheDir, "exports")
-
-        private fun newPassphrase(): String {
-            val random = SecureRandom()
-            return (1..16).map { ALPHABET[random.nextInt(ALPHABET.length)] }.chunked(4).joinToString("-") { it.joinToString("") }
-        }
     }
 }
 

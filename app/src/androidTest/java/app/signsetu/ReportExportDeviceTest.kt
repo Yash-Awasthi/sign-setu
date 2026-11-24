@@ -3,6 +3,7 @@ package app.signsetu
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.signsetu.data.session.DeviceSeal
 import app.signsetu.data.session.EventSource
 import app.signsetu.data.session.EventType
 import app.signsetu.data.session.Profile
@@ -16,7 +17,6 @@ import app.signsetu.ui.session.recordDetail
 import app.signsetu.ui.session.reportText
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
-import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +28,7 @@ import kotlinx.coroutines.withTimeout
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -57,7 +57,8 @@ class ReportExportDeviceTest {
     @Test
     fun theExportIsEncryptedAndCarriesItsDigestOnEveryPage() = runBlocking {
         val content = app.container.content.load()
-        val repo = SessionRepository(db.dao())
+        // Signed as the app signs in use, so the certificate names the device signature it really has.
+        val repo = SessionRepository(db.dao(), signer = { line -> DeviceSeal.sign(line) })
         val id = repo.start(Profile.NOT_SURE, "en")
         repo.log(id, EventType.ANSWER_CARD, EventSource.SUBJECT, "en", cardId = "yes")
         repo.log(id, EventType.ANSWER_CARD, EventSource.SUBJECT, "en", cardId = "no")
@@ -73,13 +74,11 @@ class ReportExportDeviceTest {
         val detail = recordDetail(res, content, "en", ui.events) { eventDetail(res, it) }
         val digest = recordDigest(vm.reportRows(detail))
 
-        suspend fun export(): Pair<ByteArray, String> = vm.exportReport(reportText(res, ui, content), detail)
-            .let { (file, pass) -> file.readBytes() to pass }
+        suspend fun export(): ByteArray = vm.exportReport(reportText(res, ui, content), detail).readBytes()
 
-        val (pdf, passphrase) = export()
-        assertThrows(InvalidPasswordException::class.java) { PDDocument.load(pdf).close() }
-        val pages = PDDocument.load(pdf, passphrase).use { doc ->
-            assertTrue("encrypted", doc.isEncrypted)
+        val pdf = export()
+        val pages = PDDocument.load(pdf).use { doc ->
+            assertFalse("no password: any reader opens it", doc.isEncrypted)
             (1..doc.numberOfPages).map { n -> PDFTextStripper().apply { startPage = n; endPage = n }.getText(doc) }
         }
         assertTrue("several pages: ${pages.size}", pages.size >= 2)
@@ -87,8 +86,19 @@ class ReportExportDeviceTest {
         val answers = "${res.getString(R.string.report_answers)}: ${res.getString(R.string.summary_taps, 2)}"
         assertTrue("summary line \"$answers\" in:\n${pages[0]}", answers in pages[0].replace('\n', ' '))
 
-        val (again, secondPass) = export()
-        val digests = PDDocument.load(again, secondPass).use { doc -> Regex("record ([0-9a-f-]{19})").findAll(PDFTextStripper().getText(doc)).map { it.groupValues[1] }.toSet() }
+        // A court can name the build and the key the seal was signed with, both on the certificate page.
+        val cert = pages.last { "CERTIFICATE OF ADMISSIBILITY" in it }
+        val version = app.packageManager.getPackageInfo(app.packageName, 0)
+        val named = "Sign Setu ${version.versionName} (${version.longVersionCode})"
+        assertTrue("the build $named on the certificate: $cert", named in cert)
+        val fingerprint = DeviceSeal.publicKey()?.let { java.security.MessageDigest.getInstance("SHA-256").digest(it).joinToString("") { b -> "%02x".format(b) } }
+        assertTrue("the sealing key $fingerprint on the certificate: $cert", fingerprint != null && fingerprint in cert)
+        // The page wraps its lines, so the fields are read with the wrapping flattened.
+        val flat = cert.replace('\n', ' ').replace("  ", " ")
+        assertTrue("the signing algorithm on the certificate: $flat", "ECDSA P-256" in flat)
+
+        val again = export()
+        val digests = PDDocument.load(again).use { doc -> Regex("record ([0-9a-f-]{19})").findAll(PDFTextStripper().getText(doc)).map { it.groupValues[1] }.toSet() }
         assertEquals(setOf(digest), digests)
         watcher.cancel()
     }

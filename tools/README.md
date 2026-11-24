@@ -57,5 +57,17 @@ See [ml/README.md](ml/README.md) for data, environments and the training order. 
 | Script | What it does | Run |
 | --- | --- | --- |
 | `sbom.py` | CycloneDX SBOM of the release runtime classpath, with Syft (Apache-2.0); written to `app/build/sbom/sign-setu-release.cdx.json` | `sbom.py path/to/syft` |
-| `verify_seal.py` | Checks an exported report's verification seal away from the phone: the device signature over session, entry count, chain head and Merkle root, with the key the seal carries (optionally the certificate's key fingerprint). Exit 0 valid, 1 invalid, 2 no seal | `verify_seal.py --pdf report.pdf --passphrase XXXX-XXXX-XXXX-XXXX` or `--qr "<QR text>"`; needs `cryptography` and `pypdf` |
+| `verify_seal.py` | Checks an exported report's verification seal away from the phone: the device signature over session, entry count, chain head and Merkle root, with the key the seal carries (optionally the certificate's key fingerprint). Exit 0 valid, 1 invalid, 2 no seal | `verify_seal.py --pdf report.pdf` or `--qr "<QR text>"`; a report from an older build still needs `--passphrase`. Needs `cryptography` and `pypdf` |
 | `test_paths.py` | Fails when a tracked text file carries a developer's absolute home path | `python -m unittest discover -s tools/security -p 'test_*.py'` |
+
+## UX (`tools/ux`)
+
+| Script | What it does | Run |
+| --- | --- | --- |
+| `count_paths.py` | Counts, per screen, the divergent paths a session can end by: controls that end, leave or discard it. "Keep going" and a delete that only arms on the first tap are counted once. The cap of three is enforced per state by `WrapUpPathsDeviceTest`; this is the inventory behind [12-screens.md](../docs/12-screens.md) §5 | `count_paths.py`, `--verbose` to list each label |
+| `test_count_paths.py` | Unit tests for the counting rules (armed delete, discard wording, staying controls) | `python -m unittest discover -s tools/ux -p 'test_*.py'` |
+
+| `seal_agreement.py` | Diffs the phone's own verdict on an exported report against `verify_seal.py`'s, field by field (session, entry count, chain head, Merkle root, printed-rows digest, key fingerprint, verdict). Feed it the PDF and the `app.json` that `SealAgreementDeviceTest` leaves in the app's cache | `seal_agreement.py --pdf report.pdf --app app.json`; exit 0 agree, 1 disagree |
+| `test_seal_agreement.py` | Unit tests for the diff and the seal-field reader | `python -m unittest discover -s tools/security -p 'test_*.py'` |
+| `fuzz_parsers.py` | Throws malformed input at the off-phone seal reader (payloads and PDFs) and at the station's record reader (`brain/brain/inbox.py`): neither may crash and neither may read a changed seal as valid. Fixed seed, so a failure reproduces. Found and closed three real escapes in 0.8.52: bad base64 or a non-DER key raising out of `verify_seal.check`, unreadable PDFs raising out of `seal_from_pdf`, and a non-text session id coming back from `_record` | `fuzz_parsers.py [--trials N] [--seed N]`; exit 0 clean, 1 a violation. CI runs 200 inputs at seed 1 |
+| `test_fuzz_parsers.py` | Unit tests pinning the same rules, with the exact escapes that were closed | `python -m unittest discover -s tools/security -p 'test_*.py'` |

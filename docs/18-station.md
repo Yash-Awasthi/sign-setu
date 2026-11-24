@@ -36,7 +36,7 @@ the phone's radio awake, which costs battery for nothing when no station is need
 ## 2. The heartbeat: nothing is asked for that the station has not offered
 
 A phone treats the station as offering nothing until the station says otherwise. With the link on, the phone opens
-one stream, `GET /v1/beat`, and the station writes its status on it every 5 seconds (`brain/link.py`). Each beat
+one stream, `GET /v1/beat`, and the station writes its status on it every 5 seconds (`brain/brain/link.py`). Each beat
 is a fresh `/v1/status`, so the token is checked every time; a wrong token gets one 401 and the stream ends.
 
 ```json
@@ -162,7 +162,7 @@ dashes become underscores; a title in any script stays readable), in its inbox f
 officer's to delete.
 
 In the history each saved session has two buttons: download saves `Documents/SignSetu/<name>/` on the phone with the
-zip and the encrypted PDF report (its passphrase is shown once), and upload sends the zip to the station; upload is shown
+zip and the sealed PDF report (no password to pass on), and upload sends the zip to the station; upload is shown
 only while the station is connected and takes conversations. A small "i" on a button means a copy made at the session's
 current seal exists; tapping it shows the file and its full path, on the phone or on the station computer, and offers
 to do it again. A long press chooses sessions to delete.

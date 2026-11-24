@@ -53,6 +53,7 @@ import app.signsetu.ui.avatar.LEAD_IN
 import app.signsetu.ui.avatar.LEAD_OUT
 import app.signsetu.ui.components.LocalOnlineAssistant
 import app.signsetu.ui.components.rememberSpeechPlayer
+import app.signsetu.ui.components.SubjectSpeech
 import app.signsetu.ui.theme.LocalAnswerColors
 import app.signsetu.ui.theme.Spacing
 
@@ -101,7 +102,7 @@ fun Stage(
     val drawn = remember(pending) { mutableStateListOf<DrawStroke>() }
     // A young child is not asked to write; anyone else, signers above all, can answer in their own words.
     // A ground rule asks for no answer, so it opens no other way to answer.
-    val canWrite = pending != null && profile != Profile.YOUNG_CHILD && rule == null
+    val canWrite = pending != null && !ui.child && rule == null
     // A Yes under a right would read as the person accepting or waiving it; it is only shown.
     val rightsNotice = (pending as? Pending.Ask)?.question?.takeIf(content::isRights)?.let { content.subjectText("rights_interpreter", lang) }
     // The introduction, ground rules and rights only tell; Yes and No under them would ask for an answer nobody asked for.
@@ -113,13 +114,13 @@ fun Stage(
     var replays by remember(pending) { mutableIntStateOf(0) }
     // Each time the character finishes an item it waits, then signs it again, a few times at most.
     var finishedPlays by remember(pending) { mutableIntStateOf(0) }
-    StagePace.forSession(ui.session.id, initialPace(profile, gestureSpeed))
+    StagePace.forSession(ui.session.id, initialPace(profile, gestureSpeed, ui.child))
     val pace = StagePace.speed.floatValue
     // A tapped word plays alone at half speed; the sentence clock waits until it is done.
     var focus by remember(pending) { mutableStateOf<WordBeat?>(null) }
     var wordTaps by remember(pending) { mutableIntStateOf(0) }
     // The word of the waiting line being signed, set by the character's own clock below.
-    val idleLit = remember { mutableStateOf<IntRange?>(null) }
+    val idleLit = remember { mutableStateOf<CaptionLight?>(null) }
     var reacting by remember { mutableStateOf(false) }
     // Answer panels make room while the character signs the item or a replay; its automatic repeats leave them up.
     var moving by remember(pending) { mutableStateOf(true) }
@@ -133,10 +134,13 @@ fun Stage(
 
     // A young child is not startled by a buzz in the hand.
     LaunchedEffect(ui.answeredYes, ui.answeredCard) {
-        if (profile != Profile.YOUNG_CHILD) buzzPattern(ui.answeredYes, ui.answeredCard)?.let { buzz(context, it) }
+        if (!ui.child) buzzPattern(ui.answeredYes, ui.answeredCard)?.let { buzz(context, it) }
     }
 
     val speech = rememberSpeechPlayer()
+    // Muting the person's speech stops what is playing at once; the officer's button sets this from the main surface.
+    val speechMuted by SubjectSpeech.muted
+    LaunchedEffect(speechMuted) { if (speechMuted) speech.stop() }
     val audio = speechFor(pending, content, lang)
     // Every item speaks once by itself, signers included (many have some hearing, and a companion may hear); play replays it.
     LaunchedEffect(pending, lang) { if (audio != null) speech.play(audio) }
@@ -275,8 +279,10 @@ fun Stage(
     val avatar: @Composable (String?) -> Unit = { line ->
         // A subject line the call lights while it waits is spoken and signed once, like every other caption, each
         // word lit as it is signed.
+        // The waiting line as it is shown, with the plan's ranges moved onto it: the light goes only where this text is.
+        val idleShown = remember(line, content, lang) { line?.let { k -> content.subjectText(k, lang) }.orEmpty() }
         val idlePlan = remember(line, content, lang) {
-            line?.let { k -> content.subjectText(k, "en")?.let { linePlan(content, it, content.subjectText(k, lang).orEmpty(), CAPTION_MODES) } }
+            line?.let { k -> content.subjectText(k, "en")?.let { linePlan(content, it, idleShown, CAPTION_MODES) } }
         }
         val lineSigns = idlePlan?.gesture
         LaunchedEffect(line, lang) { line?.let { content.subjectAudio(it, lang) }?.let { speech.play(it, audioRate(pace)) } }
@@ -288,7 +294,7 @@ fun Stage(
             while (true) {
                 val t = withFrameNanos { now -> (now - start) / 1e9f * pace } - LEAD_IN
                 if (t >= end) break
-                idleLit.value = p.beats.lastOrNull { t >= it.start }?.range?.takeIf { !it.isEmpty() }
+                idleLit.value = p.beats.lastOrNull { t >= it.start }?.range?.takeIf { !it.isEmpty() }?.let { CaptionLight(idleShown, it) }
             }
             idleLit.value = null
         }
@@ -428,7 +434,8 @@ fun Stage(
             tracker = tracker,
             avatar = avatar,
             caption = caption,
-            captionHighlight = if (typed != null) (focus?.range ?: beat?.range)?.takeIf { highlightable } else beat?.range?.takeIf { !it.isEmpty() },
+            captionLight = (if (typed != null) (focus?.range ?: beat?.range)?.takeIf { highlightable } else beat?.range?.takeIf { !it.isEmpty() })
+                ?.let { CaptionLight(if (typed != null) typed.text else shownText, it) },
             idleHighlight = idleLit.value,
             onWordTap = onWordTap,
             onCard = onCard,

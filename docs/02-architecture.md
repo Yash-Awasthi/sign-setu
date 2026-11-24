@@ -154,7 +154,7 @@ flowchart TB
 
 *Figure 4. The two faces of one session screen.*
 
-`SessionRoute` pins the app (`startLockTask`) for the whole session when no second screen is linked; pinning is lifted for the interpreter call or the share sheet and set again on return. While the phone's own stage shows it also hides the system bars and frees the assistant model. The officer takes the phone back by holding the chat handle for 1/3 s.
+`SessionRoute` pins the app (`startLockTask`) for the whole session when no second screen is linked; pinning is lifted for the interpreter call or the share sheet and set again on return. While the phone's own stage shows it also hides the system bars and frees the assistant model. The officer takes the phone back with one tap on the chat handle (the owner removed the timed hold: "no timed hold when going to msgs").
 
 ## 5. Packages
 
@@ -390,7 +390,7 @@ stateDiagram-v2
 
 *Figure 10. Session lifecycle in the store. A rooted phone keeps no history: finishing deletes the session.*
 
-Retention is 24 hours by default, 4 to 72 hours by choice, or 0 to keep sessions until deleted. A session is idle from its end, or while open from its last row. A retention sweep runs each time the app comes to the foreground and hourly from `RetentionJob`, a platform JobScheduler job that runs even when the app is never opened: while the app is unlocked it deletes idle sessions row by row (`purgeExpired`, also run at every unlock); while the app is locked the key cannot be used, so once even the newest session activity is past retention it destroys the keys and the database (`clearAllData`). `PRAGMA secure_delete` is on and the journal is truncated, so freed pages are zeroed and no write-ahead log keeps them.
+Retention is 24 hours by default, 4 to 72 hours by choice, or 0 to keep sessions until deleted. A session is idle from its end, or while open from its last row. The rule lives in `Retention` — `idleSince`, `cutoff`, `expired` — so the sweep, the app and the tests read one definition: on the boundary the session is kept, one millisecond past it the session goes. `RetentionPropertyTest` sweeps 5 000 random start times across the windows 4, 8, 12, 24, 48 and 72 hours for exactly one deletion at the boundary and none inside the window, and `RetentionClockDeviceTest` re-runs the real SQL sweep against that rule over 24 random sessions. A retention sweep runs each time the app comes to the foreground and hourly from `RetentionJob`, a platform JobScheduler job that runs even when the app is never opened: while the app is unlocked it deletes idle sessions row by row (`purgeExpired`, also run at every unlock); while the app is locked the key cannot be used, so once even the newest session activity is past retention it destroys the keys and the database (`clearAllData`). `PRAGMA secure_delete` is on and the journal is truncated, so freed pages are zeroed and no write-ahead log keeps them.
 
 ## 8. Keys, unlock and relock
 
@@ -404,8 +404,8 @@ flowchart TB
     DB["SQLCipher session store"]:::data
     TOK["signsetu.gateway.token, signsetu.assist.key, signsetu.iroh.key<br/>Keystore AES-256-GCM"]:::sec
     GWT["gateway token gw.bin, officer's service key assist.bin, phone's iroh key iroh.bin<br/>noBackupFilesDir, wrapped"]:::data
-    PASS["Export passphrase<br/>80 bits, shown once"]:::sec
-    PDF["Encrypted PDF, AES-256"]:::data
+    PASS["Export seal\nP-256 signature, chain head"]:::sec
+    PDF["PDF, no password\nopens in any reader"]:::data
     ECDH["Link keys<br/>P-256 ECDH + HKDF-SHA256, memory only"]:::sec
     FR["AES-256-GCM frames"]:::data
     CRED -- "phone unlocked" --> KEK
@@ -582,7 +582,7 @@ Typed text asks the brain for sign order after a typing pause, and a recorded an
 
 ## 12. Export
 
-`SessionViewModel.exportReport` re-reads the rows from the store, re-walks the hash chain and builds the Section 63 certificate (`EvidenceIntegrity`); `SessionReport` draws A4 pages with `PdfDocument` (header, personal details given, optional machine draft summary, the conversation, a separate section for readings, drawings, the certificate), numbers every page with the record digest and chain head, adds the verification seal page, embeds each recorded answer as `audio-<id>.wav`, and encrypts the file with PdfBox AES-256 under a 16-character passphrase from 32 symbols (80 bits) and a random owner password. The file waits in `cacheDir/exports` for the share sheet; files older than 15 minutes, and all of them at every unlock and on Clear all data, are deleted.
+`SessionViewModel.exportReport` re-reads the rows from the store, re-walks the hash chain and builds the Section 63 certificate (`EvidenceIntegrity`); `SessionReport` draws A4 pages with `PdfDocument` (header, personal details given, optional machine draft summary, the conversation, a separate section for readings, drawings, the certificate), numbers every page with the record digest and chain head, adds the verification seal page, and embeds each recorded answer as `audio-<id>.wav`. The file is not encrypted: the owner's decision is that an officer can open and forward it without a passphrase to read out, and what protects the record is the seal (device signature, record digest and chain head on every page, the chain head and its status on the certificate page) rather than confidentiality. The file waits in `cacheDir/exports` for the share sheet; files older than 15 minutes, and all of them at every unlock and on Clear all data, are deleted. It is written to `<name>.part` and given its name only once every byte is on the disk (`writeReport`), so a full disk, a failed write or the app being killed mid-export leaves no half PDF to share and no part file behind: the part is removed as the failure is reported, and any part left by a kill is cleared at the next export. The officer sees `export_failed` (which names a full phone) and the session is unchanged.
 
 ## 13. Build and delivery
 

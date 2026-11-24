@@ -4,7 +4,7 @@ Sign Setu is an offline Android app that helps a police officer communicate with
 
 | Field | Value |
 | --- | --- |
-| Version | 0.8.5 (version code 22), applicationId `in.signsetu` |
+| Version | 0.8.52 (version code 24), applicationId `in.signsetu` |
 | Classification | Internal |
 | Source of truth | This repository; the code wins over any document, and documents are corrected when they drift |
 
@@ -62,7 +62,7 @@ Conventions: **[confirm]** marks anything that depends on a person or body outsi
 
 ### 2.1 Scope
 
-**In scope:** officer page; subject-facing stage with an animated character; questions, phrases and pictures in 17 languages; answers by touch, drawing, writing and signing to the camera; on-device sign reading for Indian (ISL) and American (ASL) sign language; an encrypted, hash-chained session record; a password-protected report with a draft BSA s.63 certificate; an optional second screen over Bluetooth; voice recorded only with logged consent; the in-app Help and guided tour in English and Hindi; an optional station computer, the station brain (speech to text, translation, sign reading, inbox), reached on the station network or over iroh, through the department's own self-hosted relay when no direct path exists; an optional online assistant through the department gateway; a reviewer portal for content sign-off.
+**In scope:** officer page; subject-facing stage with an animated character; questions, phrases and pictures in 17 languages; answers by touch, drawing, writing and signing to the camera; on-device sign reading for Indian (ISL) and American (ASL) sign language; an encrypted, hash-chained session record; a sealed report with no password and a draft BSA s.63 certificate; an optional second screen over Bluetooth; voice recorded only with logged consent; the in-app Help and guided tour in English and Hindi; an optional station computer, the station brain (speech to text, translation, sign reading, inbox), reached on the station network or over iroh, through the department's own self-hosted relay when no direct path exists; an optional online assistant through the department gateway; a reviewer portal for content sign-off.
 
 **Out of scope:** statement recording, case management, identity capture, video recording, and any recording of the officer's voice.
 
@@ -98,11 +98,34 @@ flowchart LR
 
 | Item | Value |
 | --- | --- |
-| Devices | Android 10 (API 29) or later, 64-bit, 3 GB RAM or more, 5 to 6.9 inch portrait |
+| Devices | Android 10 (API 29) or later, arm64-v8a, x86_64; compiled against API 37, target API 37; 2400 MiB RAM and 1200 MiB free memory for the optional model; 95.1 MB of shipped assets |
 | Flavors | `standard` (reference, Bluetooth RFCOMM) and `nearby` (adds Google Nearby Connections) |
 | Release packages | Universal (arm64-v8a and x86_64) and arm64-v8a phone APKs, signed by CI; native libraries and models stored uncompressed |
-| Permissions (standard) | `CAMERA`, `BLUETOOTH_CONNECT` (`BLUETOOTH` up to API 30), `BLUETOOTH_SCAN` (never for location, to pair a second screen), `USE_BIOMETRIC`, `VIBRATE`, `INTERNET` (online assistant only), `RECEIVE_BOOT_COMPLETED` (keeps the hourly retention job scheduled), `RECORD_AUDIO` (the person's own voice, only after consent is logged). No location: a build gate fails the build otherwise |
+| Permissions (standard) | `CAMERA`, `BLUETOOTH_CONNECT` (`BLUETOOTH` up to API 30), `BLUETOOTH_SCAN` (never for location, to pair a second screen), `USE_BIOMETRIC`, `VIBRATE`, `INTERNET` (online assistant only), `ACCESS_NETWORK_STATE` (whether the network is up before a call), `ACCESS_LOCAL_NETWORK` (Android 17: sockets to the station on the LAN), `RECEIVE_BOOT_COMPLETED` (keeps the hourly retention job scheduled), `RECORD_AUDIO` (the person's own voice, only after consent is logged). No location: a build gate fails the build otherwise |
 | Languages (17) | English, Hindi, Chhattisgarhi, Gondi, Halbi, Bengali, Nepali, Assamese, Odia, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi, Urdu |
+
+Permissions, generated from the two source manifests by `tools/security/check_permissions.py --write`; the `nearby` flavour adds scanning for Nearby Connections. A permission the app declares with `tools:node="remove"` is not listed: the app refuses it.
+
+| Permission | `standard` | `nearby` |
+| --- | --- | --- |
+| `CAMERA` | yes | yes |
+| `VIBRATE` | yes | yes |
+| `USE_BIOMETRIC` | yes | yes |
+| `RECEIVE_BOOT_COMPLETED` | yes | yes |
+| `INTERNET` | yes | yes |
+| `ACCESS_NETWORK_STATE` | yes | yes |
+| `ACCESS_LOCAL_NETWORK` | yes | yes |
+| `RECORD_AUDIO` | yes | yes |
+| `BLUETOOTH` | yes, API ≤ 30 | yes, API ≤ 30 |
+| `BLUETOOTH_CONNECT` | yes | yes |
+| `BLUETOOTH_SCAN` | yes, neverForLocation | yes, no flag |
+| `ACCESS_WIFI_STATE` | — | yes, API ≤ 31 |
+| `CHANGE_WIFI_STATE` | — | yes, API ≤ 31 |
+| `BLUETOOTH_ADMIN` | — | yes, API ≤ 30 |
+| `ACCESS_FINE_LOCATION` | — | yes, API ≤ 32 |
+| `ACCESS_COARSE_LOCATION` | — | yes, API ≤ 32 |
+| `BLUETOOTH_ADVERTISE` | — | yes |
+| `NEARBY_WIFI_DEVICES` | — | yes |
 
 ## 3. Data flow
 
@@ -125,7 +148,7 @@ flowchart LR
     P0 -- "F2 conversation, readings, grades" --> E1
     P0 -- "F3 stage" --> E2
     E2 -- "F4 taps, drawing, writing, camera frames" --> P0
-    P0 -- "F5 encrypted PDF" --> E3
+    P0 -- "F5 sealed PDF" --> E3
     P0 -- "F6 contact link" --> E4
     P0 -- "F7 stage view" --> E5
     E5 -- "F8 answers, words read" --> P0
@@ -184,7 +207,7 @@ flowchart LR
     P7 <-- "AES-256-GCM frames" --> E5
     P2 -- "export request" --> P5
     P4 -- "rows, chain" --> P5
-    P5 -- "encrypted PDF" --> E3
+    P5 -- "sealed PDF" --> E3
     D3 -- "retention" --> P8
     P8 -- "purge or wipe" --> D1
     classDef ent fill:#ffffff,stroke:#16202e,stroke-width:2px,color:#16202e
@@ -253,7 +276,7 @@ The readers generalise poorly to people they have not seen, so a reading is neve
 | Signing | CI runs `zipalign` and `apksigner` with the release key from repository secrets, signature scheme v3; a green `master` push publishes `v<versionName>`, replacing the APKs while the version is unchanged. The emulator tests run only for a new version or a manual run |
 | Expiry | A build refuses new sessions 180 days after its build day |
 | Install | Allow installs from the source and open the APK. A screen lock is strongly recommended; without one the app warns once and keeps records under a key not tied to unlocking until a lock is set |
-| Export | Finish, name the session, Export report, share the PDF, give the passphrase by another channel |
+| Export | Finish, name the session, Export report, share the PDF |
 | Update | Install the newer APK over the old one; it must carry the same signing key |
 
 ## 6. Limitations
