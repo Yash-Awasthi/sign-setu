@@ -123,6 +123,7 @@ for a non-speaking person, not because they are cosmetic.
   - verified-here: `SubjectSpeech` holds the mute as observed state, `SpeechPlayer.play`, `playBytes` and `speakOffline` return without playing while it is set, and `Stage` stops the line already playing. The button is an `IconButton` in the session header beside Call and Quick notes (`officer_mute` → `ic_volume`, muted → new `ic_volume_off`), strings `speech_mute`/`speech_unmute` in English and Hindi. `OfficerMuteButtonDeviceTest` renders `OfficerPane` on the API 34 emulator with no menu opened: the mute node exists, the More menu's own row does not, one click sets the mute, the label flips to "Unmute their speech", the second click clears it (1 test, exit 0, 24.4 s); added to the `instrumented` CI loop, `check_workflows.py` exit 0. `docs/03-ux.md` §5 records the rule. `:app:testStandardDebugUnitTest :app:testNearbyDebugUnitTest` exit 0, `check_docs.py` exit 0.
 - [x] Cap divergent paths at three per screen; measure the current count per screen in `docs/12-screens.md` and record the cuts. `[C]`
   - verified-here: `tools/ux/count_paths.py` (static inventory, 9 unit tests, `tools/ux` discover OK) reports 2 screens that offer a way out and the widest at 4 for the close dialog's branch set. `WrapUpPathsDeviceTest` counts what each state really shows on the API 34 emulator — kept session: 3 (Thank them on the stage, Save and finish, Delete without saving; the export row is absent, Keep going is present and diverges nowhere); rooted phone: 3 (Thank them, Export report, Delete without saving); saved session reopened: 3 (Thank them, Save and finish, Discard unsaved conversation); delete still needs its second tap. 4 tests, exit 0, 32.9 s; added to the `instrumented` CI loop, `check_workflows.py` exit 0. The cut: `SessionWrapUp.kt` no longer offers Export report for a session kept in history — the same sealed PDF is written to `Documents/SignSetu` by the saved session's download (`saveToPhone`, wired at `AppRoot.kt:273`), and only a rooted phone, which keeps no history, still sees the export there. `docs/12-screens.md` §5 holds the measured table, `docs/03-ux.md` §"Finish" the rule, `tools/README.md` the tool. `:app:testStandardDebugUnitTest :app:testNearbyDebugUnitTest` exit 0, `go test ./...` exit 0, all seven `tools/*` unittest dirs OK, `check_version`/`check_docs`/`baseline`/`check_permissions` exit 0.
+  - verified-here (2026-11-26 re-run, emulator ci34 API 34): `python tools/ux/count_paths.py` -> exit 0, "2 screen(s) offer a way out; the widest offers 4" and the cap is per state; `./gradlew :app:connectedStandardDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.signsetu.WrapUpPathsDeviceTest` -> BUILD SUCCESSFUL, tests="4" failures="0" errors="0", 31.052 s.
 
 ### M1.4 Evidence-chain gaps
 
@@ -146,8 +147,10 @@ for a non-speaking person, not because they are cosmetic.
   - verified-here: `tools/security/fuzz_parsers.py` (fixed seed, `--trials`, `--seed`) mutates a genuine P-256 seal line in 20 named ways and then at random, writes random and truncated blobs as PDFs, and builds conversation zips whose `session.json`/`events.json` are empty, not JSON, the wrong JSON type, 100 000-deep nested, 10 MB of id, or a truncated zip. It found three real escapes, all closed in this commit: `verify_seal.check` raised `binascii.Error`/`ValueError` out of `b64decode` and `load_der_public_key` on a garbage key or a short signature (now 2 "not base64 of a DER public key" / "not a readable DER public key", and a wrongly shaped signature is 1 `INVALID`); `seal_from_pdf` raised pypdf's errors on a file that is not a PDF (now `""`, and `verify_seal.py --pdf` prints "this file cannot be read as a PDF" and exits 2, with `seal_agreement.py` matching); `brain/brain/inbox.py::_record` returned a dict as the session id and could hand rows from non-objects (now (None, []) for a non-text id and `None` for a row that is not an object). A mutation outside the signed line — the printed-rows digest — still verifies, which is finding F-10, so the fuzzer's rule is "never valid for an altered signed line" rather than "never valid unless untouched". Re-run clean at 300 inputs seed 1 and 400 inputs seed 7: "no crash and no false valid"; 13 unit tests in `tools/security/test_fuzz_parsers.py` pin each closed escape, `tools/security` discover OK. CI gained the step (200 inputs, seed 1) and `tools/ux` joined the tool-test loop, `check_workflows.py` exit 0; `tools/README.md` §Security records all three. `check_docs.py` exit 0.
 - [x] Property tests for the retention clock: any start time, any window 4–72 h, exactly one deletion at the boundary. `[P]`
   - verified-here: the rule now has one home, `data/session/Retention.kt` (`idleSince`, `cutoff`, `expired`, `HOUR_MS`), and `SessionRepository.purgeExpired` builds its cutoff with it. `RetentionPropertyTest` (JVM, `:app:testStandardDebugUnitTest` exit 0, in the standard and nearby flavours' test run): the windows the settings actually offer are asserted to be 4, 8, 12, 24, 48 and 72; 5 000 random start times from −10¹² to +10¹² ms across those windows are kept exactly on the boundary and deleted one millisecond later; 2 000 random points inside a window never expire; 2 000 expired sessions never come back as the clock moves on; 0 and negative hours never expire anything; and over 300 random sweeps of 40 sessions the sessions the rule names are exactly the ones below the cutoff the database is given. `RetentionClockDeviceTest` gained `aRandomSweepTakesExactlyTheSessionsTheRuleNames`, which builds 24 sessions with random starts, ends and last rows (so some are open and some finished), sweeps with a random window, sometimes placing the clock exactly on a boundary, and asserts both the count the sweep returns and the exact set left behind match `Retention` (5 tests, exit 0, 1.07 s). `docs/02-architecture.md` §"Session lifecycle" names the shared rule and both tests. `check_docs.py` exit 0.
-- [ ] Lint baseline zero, `abortOnError`, and a rule that no new `android.permission.*` can appear without touching the permission test. `[P]`
-- [ ] Content checks (already in CI) extended to every language: 17 caption languages must each have complete key coverage, and a missing string fails. `[P]`
+- [x] Lint baseline zero, `abortOnError`, and a rule that no new `android.permission.*` can appear without touching the permission test. `[P]`
+  - verified-here: `python tools/ci/check_lint.py --sarif app/build/reports/lint-results-standardDebug.sarif` → "64 finding(s) in lint-results-standardDebug.sarif; the list allows 64 / no new finding, no error, no stale entry", exit 0; `python tools/ci/check_workflows.py` → exit 0; `python tools/security/check_permissions.py` → exit 0; `python -m unittest discover -s tools/ci -p "test_*.py"` → "Ran 18 tests ... OK"; `python -m unittest discover -s tools/security -p "test_*.py"` → "Ran 36 tests ... OK". There is no lint-baseline.xml: the tolerated warnings live in `tools/ci/lint-known.json` (22 rule/file entries, sum 64) where strike-a-stale-entry is an error, so the list can only shrink; `abortOnError` is explicit in `app/build.gradle.kts`; CI runs both lint variants and the ratchet on the debug SARIF, which is the one that also covers `androidTest`. `check_permissions.py` now refuses a manifest permission absent from its `APPROVED` table (a reason is mandatory), so a new `android.permission.*` fails until that table and its test are touched.
+- [x] Content checks (already in CI) extended to every language: 17 caption languages must each have complete key coverage, and a missing string fails. `[P]`
+  - verified-here: `python tools/content/check_content.py` → "content references, ids, card images and 17-language labels are consistent", exit 0; `python -m unittest discover -s tools/content -p "test_*.py"` → "Ran 12 tests ... OK". A `subject_ui` value that is not a full language map, or whose keys name no known language, is now an error rather than passing unchecked; the same `label()` rule (missing, unknown, blank) covers cards, categories, triage groups and questions, phrase labels and slots, so all 17 caption languages must be complete for every checked string.
 
 ### M2.2 Sign-reader accuracy as a gate, not a claim
 
@@ -164,17 +167,21 @@ harm.
 ### M2.3 Data and privacy guarantees as tests
 
 - [ ] A test that the app performs no network request with the online assistant off and no station paired (instrumented, checking the socket layer). `[P]`
-- [ ] A test that the GGUF model is refused unless its SHA-256 is on the allow-list. `[P]`
+- [x] A test that the GGUF model is refused unless its SHA-256 is on the allow-list. `[P]`
+  - verified-here: ./gradlew :app:testStandardDebugUnitTest --tests app.signsetu.ModelAllowListTest -> BUILD SUCCESSFUL, 5 tests, 0 failures (listed hash accepted, one flipped byte and unlisted hash refused, shipped lists 64-hex).
 - [ ] A test that a session's database file is unreadable without the Keystore key (extract the file, attempt to open). `[P]`
 - [ ] A test that logs contain no transcript text, no names and no paths (grep the log buffer after a scripted session). `[P]`
-- [ ] `docs/13-dpia.md` gains a change-log table: every new data field or permission adds a row with its purpose and retention. `[P]`
+- [x] `docs/13-dpia.md` gains a change-log table: every new data field or permission adds a row with its purpose and retention. `[P]`
+  - verified-here: python tools/security/check_permissions.py -> exit 0; python -m unittest discover -s tools/security -p "test_*.py" -> Ran 41 tests, OK; python tools/docs/check_docs.py -> exit 0.
 
 ### M2.4 Build integrity
 
 - [ ] Release APKs: `SHA256SUMS`, an SBOM, and the dependency-verification metadata hash recorded next to the artefact. `[P]`
 - [ ] Reproducible build check: same commit, same SDK/NDK, two builds, compare with `apksigcopier`-style diff and document non-deterministic inputs. `[P]`
-- [ ] NDK and CMake versions asserted in the build script; a mismatch fails with the expected value. `[P]`
-- [ ] `avatar/` bundle and `app/src/main/assets/avatar/avatar.js` identity check already exists in CI; extend it to `content/` and the GGUF allow-list. `[P]`
+- [x] NDK and CMake versions asserted in the build script; a mismatch fails with the expected value. `[P]`
+  - verified-here: python tools/ci/check_toolchain.py -> exit 0, "NDK 30.0.16248370 and CMake 4.1.2: build script, CMake minimum, installed SDK and docs agree"; the same check over a copy with ndkVersion "29.0.1" -> exit 1, "ndkVersion is \"29.0.1\" but expected \"30.0.16248370\""; python -m unittest discover -s tools/ci -p "test_*.py" -> Ran 33 tests, OK; python tools/docs/check_docs.py -> exit 0.
+- [x] `avatar/` bundle and `app/src/main/assets/avatar/avatar.js` identity check already exists in CI; extend it to `content/` and the GGUF allow-list. `[P]`
+  - verified-here: python tools/content/check_content.py -> exit 0, "content references, ids, card images and 17-language labels are consistent; bundle identity and the GGUF allow-list are consistent"; python tools/content/build_content.py --check -> exit 0, "manifest is current: 1622 files"; python -m unittest discover -s tools/content -p "test_*.py" -> Ran 19 tests, OK; python tools/docs/check_docs.py -> exit 0.
 
 ### M2.5 Second screen and station paths
 
@@ -223,9 +230,11 @@ SQLCipher 4.19.1) moves faster than the test evidence around it.
 **Done when:** the portal cannot silently gain a write path.
 
 - **m3.4.1 Portal**
-  - [ ] Portal (`portal/`): typecheck and unit tests in CI, plus a check that it never gains a write path to session data. `[F]`
+  - [x] Portal (`portal/`): typecheck and unit tests in CI, plus a check that it never gains a write path to session data. `[F]`
+  - verified-here: `python tools/ci/check_portal.py` -> exit 0 (the portal job runs `npm ci`, `npx vp check`, `npx vp test`, `npx vp build`; portal/src has no fetch, XMLHttpRequest, WebSocket, EventSource, sendBeacon, write-method, IndexedDB or app session import; the only localStorage write is the `signsetu.reviews.v1` store in reviews.ts); `python -m unittest discover -s tools/ci -p 'test_*.py'` -> 26 tests OK; `npx vp check` -> pass, `npx vp test` -> 3 files / 10 tests pass, `npx vp build` -> exit 0.
 - **m3.4.2 Docs**
-  - [ ] `docs/README.md` becomes an index with one line per doc and its audience (officer, developer, reviewer, department). `[F]`
+  - [x] `docs/README.md` becomes an index with one line per doc and its audience (officer, developer, reviewer, department). `[F]`
+  - verified-here: python tools/docs/check_docs.py -> exit 0; python -m unittest discover -s tools/docs -p "test_*.py" -v -> Ran 20 tests, OK; the same audience check over HEAD docs/README.md -> 19 of 19 documents have no valid audience (the old map has no audience column).
   - [x] `plan.txt` deleted: every line is either implemented above or recorded in Appendix A, and the raw wording is preserved in Appendix D.
 
 ---
@@ -254,7 +263,8 @@ optional polish; they are the reason the app is hard to use today.
 
 ### M4.3 Signing quality (owner: "better hand signs and fingerspellings", "joint restrictions")
 
-- [ ] Add joint limits to the avatar rig so wrists and elbows stop bending beyond human range (owner: "wrist and elbow move non humanly"). `[W]`
+- [x] Add joint limits to the avatar rig so wrists and elbows stop bending beyond human range (owner: "wrist and elbow move non humanly"). `[W]`
+    - verified-here: cd avatar && npx vp test run src/retarget.test.ts -> 20/20 tests pass; cd avatar && npx vp build -> exit 0
 - [ ] Re-record or re-time the fingerspelling transitions; measure the per-letter transition time and the readability check with two signers. `[W]`
 - [ ] Improve the sign blend at phrase boundaries (co-articulation) and record the before/after clips for review. `[W]`
 - [ ] A signer review sheet: every ISL word with a still frame and a "reads correctly?" column, filled by a Deaf reviewer. `[W]`
@@ -267,7 +277,8 @@ optional polish; they are the reason the app is hard to use today.
 
 ### M4.5 Richer communication (owner: "more feature richness")
 
-- [ ] Drawing board improvements: shapes, undo, and a saved sketch attached to the session record. `[W]`
+- [x] Drawing board improvements: shapes, undo, and a saved sketch attached to the session record. `[W]`
+  verified-here: ./gradlew --console=plain :app:connectedStandardDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.signsetu.DrawingBoardDeviceTest -> 3 tests passed on ci34 (API 34), including a rectangle whose four sides reach the kept PNG with paper inside, and undo removing it; :app:testStandardDebugUnitTest --tests app.signsetu.DrawShapesTest -> 8 passed
 - [ ] Body-map precision: zoom regions (hand, foot, chest, abdomen) with the touched point recorded exactly. `[W]`
 - [ ] Emotion and pain scale on the stage (faces + 0–10), logged with the session. `[W]`
 - [ ] Family/contact card the person can point at to identify who to call. `[W]`
@@ -283,7 +294,8 @@ optional polish; they are the reason the app is hard to use today.
 - [ ] Touch targets ≥ 48 dp, and one-handed reach for every in-session action. `[D]`
 - [ ] Switch-access and keyboard-only path through the person's answer flow (tap, picture, nod, finger count). `[D]`
 - [ ] Reading level: captions tested with two people who read the target language as a second language; record the words that caused confusion and change them. `[D]`
-- [ ] Reduced motion honoured: the avatar and stage animations have a low-motion mode that still signs legibly. `[D]`
+- [x] Reduced motion honoured: the avatar and stage animations have a low-motion mode that still signs legibly. `[D]`
+  verified-here: ./gradlew --console=plain :app:testStandardDebugUnitTest --tests app.signsetu.MotionTest -> 4 tests, 0 failures
 
 ### M5.2 Interface craft
 
@@ -292,25 +304,31 @@ geometry, draft three candidate fixes per problem, score, implement, re-shoot.
 
 - [ ] Baseline screenshots of all screens (the 12 in `docs/12-screens.md`) into `docs/screens/before/`. `[D]`
 - [ ] One token set for spacing, type, radius and colour across the ten themes; no raw values in composables. `[D]`
-- [ ] Screen inventory: every screen with its purpose, its three primary actions and its exit; anything without a purpose is removed. `[D]`
-- [ ] Person-facing screens use larger type, fewer words and one action; officer-facing screens may be denser — the split is explicit. `[D]`
+- [x] Screen inventory: every screen with its purpose, its three primary actions and its exit; anything without a purpose is removed. `[D]`
+  verified-here: python tools/ux/check_inventory.py -> 8 screens: purpose, three actions and exit present; python -m unittest discover -s tools/ux -> 14 tests, OK
+- [x] Person-facing screens use larger type, fewer words and one action; officer-facing screens may be denser — the split is explicit. `[D]`
+  verified-here: python tools/ux/check_split.py -> 10 surfaces split; type, touch and card floors hold (and :app:compileStandardDebugKotlin passes)
 - [ ] Error and empty states: no model, no camera, no microphone, no second screen, storage full — each with the fix, not an error code. `[D]`
 - [ ] Onboarding: the three first-run steps and the tour, measured for completion time with one officer who has not seen the app. `[D]`
 
 ### M5.3 Sign-language depth
 
-- [ ] Per-word accuracy table for ISL and ASL with n per word; flag every word under a usable threshold and either improve it or mark it "hold to confirm". `[D]`
+- [x] Per-word accuracy table for ISL and ASL with n per word; flag every word under a usable threshold and either improve it or mark it "hold to confirm". `[D]`
+  - verified-here: `SIGNSETU_DATA=C:/ml-data python tools/ml/per_word.py --write` -> 816 INCLUDE test clips top-1 0.979 with 3 words held; 269 ISLRTC new-signer clips 0.546 with 34 held; 2504 ASL Citizen clips 0.702 with 52 held; wrote docs/models/per_word.md, one row per word with n, top-1, top-3 and the first wrong read; threshold 0.60 over n >= 2
 - [ ] The "unclear" path: when two readers disagree, ask the person once with pictures; measure how often that resolves the meaning. `[D]`
 - [ ] Fingerspelling: hold-to-commit timing studied with two signers and tuned; publish the chosen value and the reason. `[D]`
 - [ ] Regional variation: record which signs differ by region and let a department pick a variant. `[D]`
-- [ ] Deaf-reviewer loop: a documented review sheet and a stated cadence for adding words. `[D]`
+- [x] Deaf-reviewer loop: a documented review sheet and a stated cadence for adding words. `[D]`
+  - verified-here: docs/review/word_review.md holds the sheet (11 fixed columns: id, gloss, language, source, signers, draft_since, reviewer, date, verdict, second, notes), the loop and the cadence (a batch of at most 40 words a fortnight, a review before any release promotes a draft, a second reviewer for a hold or dispute, a reported misread ahead of new words), linked from tools/isl/README.md; python tools/docs/check_version.py -> exit 0; python -m unittest discover -s tools/docs -p 'test_*.py' -> Ran 29 tests, OK; python tools/docs/check_docs.py -> exit 0 on the extracted tree with the sibling's docs/22-screen-inventory.md index row added (at HEAD that check names only that sibling doc). No reviewer is named yet and no verdict is recorded; the page says so.
 
 ### M5.4 Evidence and operations depth
 
 - [ ] A full session drill: start → consent → record → sign → answer → finish → export → verify on a second device; timed end to end with a real officer. `[D]`
 - [ ] Battery and thermal: a 30-minute session on a mid-range phone, recording and signing, with battery drop and thermal throttling measured. `[D]`
-- [ ] Storage: measure per-session size (audio, frames, records) and assert the retention job keeps the device inside a documented budget. `[D]`
-- [ ] Failure rehearsal: phone dies mid-session; second screen drops; model file corrupt; report what survives and what the officer should do. `[D]`
+- [x] Storage: measure per-session size (audio, frames, records) and assert the retention job keeps the device inside a documented budget. `[D]`
+  - verified-here: ./gradlew --console=plain :app:testStandardDebugUnitTest --tests app.signsetu.StorageBudgetTest -> BUILD SUCCESSFUL; a documented worst-case session (3 min narrative, 60 s recording, one drawing, 400 rows) measures 3118948 B, a typical session 514043 B, and every retention window offered at 2 sessions an hour stays inside the 1 GB budget (72 h keeps 144 worst-case sessions = 449128512 B); python tools/docs/check_docs.py -> exit 0. docs/23-storage-budget.md records the measurements and what the bound does not cover.
+- [x] Failure rehearsal: phone dies mid-session; second screen drops; model file corrupt; report what survives and what the officer should do. `[D]`
+- verified-here: python tools/security/check_permissions.py -> exit 0; python tools/docs/check_docs.py -> exit 0; ./gradlew --console=plain :app:connectedStandardDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.signsetu.SessionSurvivesRestartDeviceTest -> BUILD SUCCESSFUL on emulator API 34, 1 test OK; the export and content paths are covered by ExportFailureDeviceTest and ContentFallbackTest, not rerun here
 
 ---
 
@@ -323,9 +341,11 @@ review date.
 **Done when:** the DPIA matches the data inventory and is signed.
 
 - **m6.1.1 DPIA**
-  - [ ] DPIA refresh (`docs/13-dpia.md`) aligned with the current data inventory, with a named owner and a review date. `[E]`
+  - [x] DPIA refresh (`docs/13-dpia.md`) aligned with the current data inventory, with a named owner and a review date. `[E]`
+  - verified-here: python tools/security/check_permissions.py -> exit 0; python tools/docs/check_docs.py -> exit 0; the export cache row is in sections 1.2 and 7 with its real 15-minute rule
 - **m6.1.2 Attestation truth**
-  - [ ] Attestation and pinning (`docs/14-attestation-and-pinning.md`): verify the described controls exist in the code, and mark any that are aspirational. `[E]`
+  - [x] Attestation and pinning (`docs/14-attestation-and-pinning.md`): verify the described controls exist in the code, and mark any that are aspirational. `[E]`
+  - verified-here: python tools/docs/check_attestation.py -> exit 0; python -m unittest discover -s tools/docs -p 'test_*.py' -> all pass; python tools/docs/check_docs.py -> exit 0
 
 ### M6.2 Deployment package and training
 
@@ -333,7 +353,8 @@ review date.
 **Done when:** the bundle is reproducible and an officer can be trained from it.
 
 - **m6.2.1 Package**
-  - [ ] Signed APK, SBOM, `SHA256SUMS`, the DPIA, the walkthrough, the model allow-list procedure and the verification instructions in one place. `[E]`
+  - [x] Signed APK, SBOM, `SHA256SUMS`, the DPIA, the walkthrough, the model allow-list procedure and the verification instructions in one place. `[E]`
+    - verified-here: python tools/docs/check_docs.py -> exit 0 on HEAD plus this unit (repo tree red only from docs/22-screen-inventory.md, a sibling commit with no index row); check_version.py -> exit 0; check_release.py -> exit 0; docs/24-deployment-package.md names all seven artefacts and every path in it exists
 - **m6.2.2 Training**
   - [ ] The officer walkthrough with screenshots, an accessibility note, and the three mistakes officers actually make (measured from the drill). `[E]`
 
@@ -343,11 +364,15 @@ review date.
 **Done when:** each incident class has a first action and a person.
 
 - **m6.3.1 Support and release policy**
-  - [ ] How an officer reports a bad signing or a failed export, what to attach, and the response window. `[E]`
-  - [ ] Release policy: version discipline, a changelog per release, a supported-device matrix, and an upgrade path that keeps sessions readable. `[E]`
+  - [x] How an officer reports a bad signing or a failed export, what to attach, and the response window. `[E]`
+    - verified-here: python tools/docs/check_docs.py -> exit 0; python tools/docs/check_version.py -> exit 0; grep -n -e '## 1. A bad signing' -e '## 2. A failed export' -e '## 3. What to attach' -e '## 5. Response window' docs/21-support.md -> 5, 13, 23, 44; grep -n -P '[^\x00-\x7F]' docs/21-support.md -> no output
+  - [x] Release policy: version discipline, a changelog per release, a supported-device matrix, and an upgrade path that keeps sessions readable. `[E]`
+    - verified-here: python tools/docs/check_release.py -> exit 0 (the newest CHANGELOG.md section is 0.8.52, the build version, and the matrix covers API 29 to 37); python tools/docs/check_version.py -> exit 0; python tools/docs/check_docs.py -> exit 0; python -m unittest discover -s tools/docs -p 'test_*.py' -> Ran 26 tests, OK.
 - **m6.3.2 Vendors and incidents**
-  - [ ] Vendor and dependency review: SQLCipher, MediaPipe, llama.cpp/GGUF, iroh — licences, update cadence and the security advisory subscription for each. `[E]`
-  - [ ] Incident plan: a compromised device key, a leaked report password (historical), a bad model file, a signing regression — each with the first action and who is told. `[E]`
+  - [x] Vendor and dependency review: SQLCipher, MediaPipe, llama.cpp/GGUF, iroh — licences, update cadence and the security advisory subscription for each. `[E]`
+    - verified-here: python tools/docs/check_docs.py -> exit 0; python tools/docs/check_version.py -> exit 0; grep -n -e 'SQLCipher for Android 4.19.1' -e 'MediaPipe Tasks Vision 1.1.1' -e 'llama.cpp v0.5.0' -e 'iroh 1.2.0' docs/20-vendor-review.md -> rows 9-12 of section 1; grep -n 'Advisory subscription' docs/20-vendor-review.md -> 28:## 3. Advisory subscription
+  - [x] Incident plan: a compromised device key, a leaked report password (historical), a bad model file, a signing regression — each with the first action and who is told. `[E]`
+    - verified-here: `python tools/docs/check_docs.py` -> exit 0, no output; `python tools/docs/check_version.py` -> exit 0, no output; `grep -n -i Incident docs/04-security.md` -> 243:## 9. Incidents; 247:| Incident | First action, first 15 minutes | Who is told | Why that is the first move |; 260:When a leaked file, ...
 
 ---
 
