@@ -33,6 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import kotlin.math.roundToInt
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -75,6 +78,7 @@ import app.signsetu.pair.ByeReason
 import app.signsetu.pair.LinkRole
 import app.signsetu.pair.LinkState
 import app.signsetu.ui.pair.rememberPairedStage
+import app.signsetu.ui.theme.Space
 
 @Composable
 internal fun SessionRoute(
@@ -220,7 +224,9 @@ internal fun SessionRoute(
             },
         )
     }
-    val shape = sessionShape(configuration.screenWidthDp, configuration.screenHeightDp, paired)
+    val windowSize = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current.density
+    val shape = sessionShape((windowSize.width / density).roundToInt(), (windowSize.height / density).roundToInt(), paired)
 
     Crossfade(targetState = if (paired) Mode.OFFICER else state.mode, animationSpec = motion(tween(220)), label = "mode") { shown ->
     when (shown) {
@@ -236,7 +242,7 @@ internal fun SessionRoute(
             // On a tablet the call keeps a readable column instead of stretching the caption and tiles edge to edge.
             if (shape == SessionShape.TABLET) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) { stageSurface() }
+                    Box(Modifier.widthIn(max = Space.s720).fillMaxSize()) { stageSurface() }
                 }
             } else {
                 stageSurface()

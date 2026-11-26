@@ -1,37 +1,21 @@
 package app.signsetu.ui.session
 
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
 import app.signsetu.ui.theme.LocalStageColors
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
@@ -39,57 +23,42 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.signsetu.R
 import app.signsetu.data.content.AnswerType
-import app.signsetu.data.content.CLASSES
 import app.signsetu.data.content.ContentBundle
 import app.signsetu.data.content.Given
 import app.signsetu.data.content.or
 import app.signsetu.data.content.Method
-import app.signsetu.data.content.NAME_MAX
 import app.signsetu.data.content.Question
-import app.signsetu.data.content.TEXT_MAX
 import app.signsetu.data.content.answerText
-import app.signsetu.data.content.groupPhone
-import app.signsetu.data.content.padPress
-import app.signsetu.data.content.state
-import app.signsetu.data.content.valid
 import app.signsetu.ui.components.CardImage
 import app.signsetu.ui.theme.Baloo
 import app.signsetu.ui.theme.LocalAnswerColors
-import app.signsetu.ui.theme.Spacing
+import app.signsetu.ui.theme.Space
+import app.signsetu.ui.theme.TypeSize
+import app.signsetu.ui.theme.Radius
+import app.signsetu.ui.theme.StageTones
+import app.signsetu.ui.theme.AnswerLight
 
-private val Soft = Color(0xFFFFE7BF)
-private val OnSoft = Color(0xFF3D2700)
+internal val Soft = AnswerLight.pause
+internal val OnSoft = AnswerLight.onPause
 /** A Done that cannot be pressed yet. */
-internal val Off = Color(0xFFBFD8CB)
+internal val Off = StageTones.lessonOff
 
 /** The question on stage, when it takes a lesson-sheet answer input instead of the answer rails. */
 fun lessonQuestion(pending: Pending?): Question? = (pending as? Pending.Ask)?.question?.takeIf { it.answer != null }
@@ -111,7 +80,7 @@ internal fun AnswerPanel(
     var readBack by remember(q.id) { mutableStateOf<Given?>(null) }
     var accepted by remember(q.id) { mutableStateOf<Given?>(null) }
     val entered = { g: Given -> readBack = g; accepted = null; onGiven(g) }
-    Column(modifier.imePadding(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    Column(modifier.imePadding(), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val back = readBack
             val done = accepted
@@ -146,266 +115,22 @@ internal fun AnswerPanel(
 @Composable
 private fun ReadBack(text: String, content: ContentBundle, lang: String, onYes: (() -> Unit)?, onFix: () -> Unit) {
     val answer = LocalAnswerColors.current
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.CenterVertically)) {
-        Surface(shape = RoundedCornerShape(24.dp), color = Color.White, shadowElevation = 4.dp, modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
-            Column(Modifier.padding(Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Space.sm, Alignment.CenterVertically)) {
+        Surface(shape = RoundedCornerShape(Radius.r24), color = Color.White, shadowElevation = Space.xs, modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+            Column(Modifier.padding(Space.lg), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (onYes != null) content.subjectText("is_this_right", lang)?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink) }
-                else Icon(Icons.Filled.Check, contentDescription = null, tint = answer.onYesContainer, modifier = Modifier.size(32.dp))
+                else Icon(Icons.Filled.Check, contentDescription = null, tint = answer.onYesContainer, modifier = Modifier.size(Space.xxl))
                 Text(
-                    text, fontFamily = Baloo, fontWeight = FontWeight.Bold, fontSize = 40.sp, lineHeight = 44.sp, color = Ink,
+                    text, fontFamily = Baloo, fontWeight = FontWeight.Bold, fontSize = TypeSize.s40, lineHeight = TypeSize.s44, color = Ink,
                     textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = 40.sp),
+                    autoSize = TextAutoSize.StepBased(minFontSize = TypeSize.s16, maxFontSize = TypeSize.s40),
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
             BigButton(rememberVectorPainter(Icons.Filled.Edit), content.subjectText("fix", lang), stringResource(R.string.stage_fix), Soft, OnSoft, Modifier.weight(1f), onFix)
             onYes?.let { BigButton(rememberVectorPainter(Icons.Filled.Check), content.subjectText("yes", lang), stringResource(R.string.stage_confirm), answer.yes, answer.onYes, Modifier.weight(1f), it) }
         }
-    }
-}
-
-@Composable
-private fun BigButton(icon: Painter, label: String?, name: String, color: Color, onColor: Color, modifier: Modifier, onClick: () -> Unit) {
-    PressableSurface(onClick = onClick, shape = RoundedCornerShape(50), color = color, modifier = modifier.height(64.dp).semantics { contentDescription = label ?: name }) {
-        Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = onColor)
-            label?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = onColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = Spacing.sm)) }
-        }
-    }
-}
-
-/** Large digits on a phone-style pad; Done stays grey until the number is possible for the question. */
-@Composable
-private fun NumberPad(type: AnswerType, title: (@Composable () -> Unit)? = null, onEnter: (String) -> Unit) {
-    var digits by rememberSaveable { mutableStateOf("") }
-    val answer = LocalAnswerColors.current
-    val ok = valid(type, digits)
-    val hand = type == AnswerType.AGE || type == AnswerType.COUNT
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Four 48 dp key rows need this much at normal sizes; below it the gaps shrink and the display takes what is left.
-        val tight = maxHeight < (4 * 48 + 52 + 4 * 6 + if (hand) HAND_ROW_DP + 6 else 0).dp
-        val gap = if (tight) 4.dp else 6.dp
-        val handHeight = HAND_ROW_DP.dp
-        val display = if (!tight) 52.dp else (maxHeight - 49.dp * 4 - gap * (if (hand) 5 else 4) - if (hand) handHeight else 0.dp).coerceIn(32.dp, 52.dp)
-        // Keys never shrink below 48 dp: with less room than that the pad scrolls instead.
-        val scroll = maxHeight < 48.dp * 4 + 32.dp + gap * (if (hand) 5 else 4) + (if (hand) handHeight else 0.dp)
-        val keyRow = if (scroll) Modifier.height(48.dp) else Modifier
-        Column(
-            (if (scroll) Modifier.fillMaxWidth().verticalScroll(rememberScrollState()) else Modifier.fillMaxSize()),
-            verticalArrangement = Arrangement.spacedBy(gap),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                title?.invoke()
-                Surface(shape = RoundedCornerShape(18.dp), color = Color.White, modifier = Modifier.weight(1f).height(display)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            if (type == AnswerType.PHONE) groupPhone(digits) else digits, fontFamily = Baloo, fontWeight = FontWeight.Bold, color = Ink, maxLines = 1,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = 34.sp),
-                        )
-                    }
-                }
-            }
-            // One tap on a held-up hand of 1 to 10 for a child who cannot work the pad.
-            if (hand) {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth().height(handHeight),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    items(10) { index ->
-                        val num = (index + 1).toString()
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (digits == num) Color(0xFFFFB300) else Color.White,
-                            border = BorderStroke(1.dp, Color(0xFFD7C9B8)),
-                            modifier = Modifier
-                                .height(HAND_ROW_DP.dp)
-                                .padding(horizontal = 2.dp)
-                                .clickable {
-                                    digits = num
-                                    if (valid(type, num)) {
-                                        onEnter(num)
-                                    }
-                                },
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text("🖐", fontSize = 14.sp)
-                                Text(num, fontFamily = Baloo, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Ink)
-                            }
-                        }
-                    }
-                }
-            }
-            listOf("123", "456", "789").forEach { row ->
-                Row((if (scroll) keyRow else Modifier.weight(1f)).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    row.forEach { c -> PadKey(c.toString(), Modifier.weight(1f)) { digits = padPress(type, digits, c) } }
-                }
-            }
-            Row((if (scroll) keyRow else Modifier.weight(1f)).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PadIcon(rememberVectorPainter(Icons.AutoMirrored.Filled.ArrowBack), stringResource(R.string.pad_delete), Soft, OnSoft, Modifier.weight(1f)) { digits = digits.dropLast(1) }
-                PadKey("0", Modifier.weight(1f)) { digits = padPress(type, digits, '0') }
-                PadIcon(rememberVectorPainter(Icons.Filled.Check), stringResource(R.string.stage_done), if (ok) answer.yes else Off, answer.onYes, Modifier.weight(1f)) { if (ok) onEnter(digits) }
-            }
-        }
-    }
-}
-
-/** The 1 to 10 hand tiles: a full touch target, since a child taps them in one go. */
-private const val HAND_ROW_DP = 48
-
-@Composable
-private fun PadKey(digit: String, modifier: Modifier, onClick: () -> Unit) {
-    PressableSurface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = Color.White, modifier = modifier.fillMaxSize().heightIn(min = 48.dp)) {
-        Box(contentAlignment = Alignment.Center) { Text(digit, fontFamily = Baloo, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = Ink) }
-    }
-}
-
-@Composable
-private fun PadIcon(icon: Painter, name: String, color: Color, onColor: Color, modifier: Modifier, onClick: () -> Unit) {
-    PressableSurface(onClick = onClick, shape = RoundedCornerShape(16.dp), color = color, modifier = modifier.fillMaxSize().heightIn(min = 48.dp).semantics { contentDescription = name }) {
-        Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, tint = onColor, modifier = Modifier.size(28.dp)) }
-    }
-}
-
-/** Brothers, then sisters, each on its own pad with its picture; the value is "brothers/sisters". */
-@Composable
-private fun SiblingPads(content: ContentBundle, lang: String, onEnter: (String) -> Unit) {
-    var brothers by rememberSaveable { mutableStateOf<String?>(null) }
-    val card = if (brothers == null) "brother" else "sister"
-    key(card) {
-        NumberPad(AnswerType.SIBLINGS, title = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CardImage(card, Modifier.size(36.dp))
-                content.subjectText(if (brothers == null) "brothers" else "sisters", lang)?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = Ink) }
-            }
-        }) { n -> brothers?.let { onEnter("$it/$n") } ?: run { brothers = n } }
-    }
-}
-
-@Composable
-private fun ClassGrid(content: ContentBundle, lang: String, onPick: (String) -> Unit) {
-    val named = mapOf("college" to stringResource(R.string.stage_college), "not_in_school" to stringResource(R.string.stage_not_in_school))
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        CLASSES.take(12).chunked(4).forEach { row ->
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { c -> PadKey(c, Modifier.weight(1f)) { onPick(c) } }
-            }
-        }
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            CLASSES.drop(12).forEach { c ->
-                PressableSurface(onClick = { onPick(c) }, shape = RoundedCornerShape(16.dp), color = Color.White, modifier = Modifier.weight(1f).fillMaxSize().heightIn(min = 48.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(content.subjectText(c, lang) ?: named.getValue(c), style = MaterialTheme.typography.titleMedium, color = Ink, textAlign = TextAlign.Center, maxLines = 2)
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** State first, Chhattisgarh at the top; then its district, or the name written when the state has no list here. */
-@Composable
-private fun PlacePicker(type: AnswerType, content: ContentBundle, lang: String, onPicked: (List<String>, String) -> Unit) {
-    var stateId by rememberSaveable { mutableStateOf<String?>(null) }
-    var districtId by rememberSaveable { mutableStateOf<String?>(null) }
-    val state = content.state(stateId)
-    when {
-        state == null -> PickList(content.subjectText("pick_state", lang), content.states.map { it.id to it.name.or(lang).orEmpty() }, null) { id ->
-            if (type == AnswerType.STATE) onPicked(listOf(id), "") else stateId = id
-        }
-        state.districts.isNotEmpty() && districtId == null ->
-            PickList(content.subjectText("pick_district", lang), state.districts.map { it.id to it.name.or(lang).orEmpty() }, { stateId = null }) { id ->
-                if (type == AnswerType.DISTRICT) onPicked(listOf(state.id, id), "") else districtId = id
-            }
-        else -> {
-            val picks = listOfNotNull(state.id, districtId)
-            WordEntry(
-                AnswerType.TEXT,
-                content.subjectText(if (type == AnswerType.DISTRICT) "pick_district" else "write_place", lang),
-                onBack = { if (districtId != null) districtId = null else stateId = null },
-                onSkip = { onPicked(picks, "") }.takeIf { type == AnswerType.PLACE },
-            ) { onPicked(picks, it) }
-        }
-    }
-}
-
-@Composable
-private fun PickList(title: String?, items: List<Pair<String, String>>, onBack: (() -> Unit)?, onPick: (String) -> Unit) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            onBack?.let { Back(it) }
-            title?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink) }
-        }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(items, key = { it.first }) { (id, name) ->
-                PressableSurface(onClick = { onPick(id) }, shape = RoundedCornerShape(16.dp), color = Color.White, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Box(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm), contentAlignment = Alignment.CenterStart) {
-                        Text(name, style = MaterialTheme.typography.titleMedium, color = Ink)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Back(onClick: () -> Unit) {
-    val name = stringResource(R.string.stage_back)
-    PressableSurface(onClick = onClick, shape = CircleShape, color = Soft, modifier = Modifier.size(48.dp).semantics { contentDescription = name }) {
-        Box(contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = OnSoft) }
-    }
-}
-
-/** Their own words in their own script; the keyboard learns nothing. */
-@Composable
-private fun WordEntry(type: AnswerType, title: String?, onBack: (() -> Unit)? = null, onSkip: (() -> Unit)? = null, onDone: (String) -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    val answer = LocalAnswerColors.current
-    val ok = valid(type, text)
-    val max = if (type == AnswerType.NAME) NAME_MAX else TEXT_MAX
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        title?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Ink) }
-        Surface(shape = RoundedCornerShape(24.dp), color = Color.White, shadowElevation = 4.dp, modifier = Modifier.weight(1f).fillMaxWidth()) {
-            BasicTextField(
-                value = text,
-                onValueChange = { if (it.length <= max) text = it },
-                textStyle = MaterialTheme.typography.headlineSmall.copy(color = Ink),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (ok) onDone(text) }),
-                cursorBrush = SolidColor(Ink),
-                modifier = Modifier.fillMaxSize().padding(Spacing.lg).focusRequester(focus),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            onBack?.let { Back(it) }
-            onSkip?.let { BigButton(rememberVectorPainter(Icons.AutoMirrored.Filled.ArrowBack), null, stringResource(R.string.stage_skip), Soft, OnSoft, Modifier.weight(1f), it) }
-            BigButton(rememberVectorPainter(Icons.Filled.Check), null, stringResource(R.string.stage_done), if (ok) answer.yes else Off, answer.onYes, Modifier.weight(1f)) { if (ok) onDone(text) }
-        }
-    }
-}
-
-/** Every picture the question lists; the subject picks one or more, then Done. */
-@Composable
-private fun PictureChoices(cards: List<String>, content: ContentBundle, lang: String, onDone: (List<String>) -> Unit) {
-    val picked = remember(cards) { mutableStateListOf<String>() }
-    val answer = LocalAnswerColors.current
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        LazyVerticalGrid(GridCells.Fixed(3), Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            items(cards.filter { it in content.cards }.distinct(), key = { it }) { id ->
-                ChoiceTile(id, content.cards[id]?.label?.get(lang), id in picked, { if (!picked.remove(id)) picked += id }, Modifier, name = content.cards[id]?.label?.get("en"))
-            }
-        }
-        BigButton(
-            rememberVectorPainter(Icons.Filled.Check), content.subjectText("done", lang), stringResource(R.string.stage_done),
-            if (picked.isNotEmpty()) answer.yes else Off, answer.onYes, Modifier.fillMaxWidth(),
-        ) { if (picked.isNotEmpty()) onDone(picked.toList()) }
     }
 }
 
@@ -413,7 +138,7 @@ private fun PictureChoices(cards: List<String>, content: ContentBundle, lang: St
 @Composable
 private fun WaysOut(content: ContentBundle, lang: String, chosen: String?, onCard: (String) -> Unit, onSign: (() -> Unit)?, extra: String? = null) {
     val answer = LocalAnswerColors.current
-    Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    Row(Modifier.fillMaxWidth().height(Space.s64), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
         extra?.let { Way(it, content.cards[it]?.label?.get(lang), stringResource(R.string.stage_no_phone), Color.White, Ink, chosen == it) { onCard(it) } }
         Way("dont_know", content.subjectText("dont_know", lang), stringResource(R.string.stage_dont_know), answer.unsure, answer.onUnsure, chosen == "dont_know") { onCard("dont_know") }
         Way(DONT_UNDERSTAND, content.subjectText(DONT_UNDERSTAND, lang), stringResource(R.string.stage_dont_understand), answer.unsure, answer.onUnsure, chosen == DONT_UNDERSTAND) { onCard(DONT_UNDERSTAND) }
@@ -423,10 +148,10 @@ private fun WaysOut(content: ContentBundle, lang: String, chosen: String?, onCar
             val name = word ?: stringResource(R.string.officer_read_signs)
             val stage = LocalStageColors.current
             // A tool colour and a word, so the camera never reads as a second Stop beside it.
-            PressableSurface(onClick = it, shape = RoundedCornerShape(16.dp), color = stage.tool, border = stage.toolEdge, modifier = Modifier.weight(1f).fillMaxSize().semantics { contentDescription = name }) {
+            PressableSurface(onClick = it, shape = RoundedCornerShape(Radius.r16), color = stage.tool, border = stage.toolEdge, modifier = Modifier.weight(1f).fillMaxSize().semantics { contentDescription = name }) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Icon(painterResource(R.drawable.ic_videocam), contentDescription = null, tint = stage.onTool, modifier = Modifier.size(24.dp))
-                    word?.let { w -> Text(w, fontFamily = Baloo, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = stage.onTool, maxLines = 1) }
+                    Icon(painterResource(R.drawable.ic_videocam), contentDescription = null, tint = stage.onTool, modifier = Modifier.size(Space.xl))
+                    word?.let { w -> Text(w, fontFamily = Baloo, fontWeight = FontWeight.Bold, fontSize = TypeSize.s11, color = stage.onTool, maxLines = 1) }
                 }
             }
         }
@@ -438,14 +163,14 @@ private fun WaysOut(content: ContentBundle, lang: String, chosen: String?, onCar
 private fun RowScope.Way(cardId: String, label: String?, name: String, color: Color, onColor: Color, chosen: Boolean, onClick: () -> Unit) {
     PressableSurface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(Radius.r16),
         color = color,
-        border = if (chosen) BorderStroke(3.dp, onColor) else null,
+        border = if (chosen) BorderStroke(Space.s3, onColor) else null,
         modifier = Modifier.weight(1f).fillMaxSize().semantics { contentDescription = label ?: name },
     ) {
-        Column(Modifier.padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            CardImage(cardId, Modifier.size(if (label != null) 24.dp else 36.dp))
-            label?.let { Text(it, fontFamily = Baloo, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 12.sp, color = onColor, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        Column(Modifier.padding(Space.xxs), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            CardImage(cardId, Modifier.size(if (label != null) Space.xl else Space.s36))
+            label?.let { Text(it, fontFamily = Baloo, fontWeight = FontWeight.Bold, fontSize = TypeSize.s11, lineHeight = TypeSize.s12, color = onColor, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
     }
 }

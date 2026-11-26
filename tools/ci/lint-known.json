@@ -22,11 +22,6 @@
       "count": 1
     },
     {
-      "rule": "ComposableNaming",
-      "file": "app/src/androidTest/java/app/signsetu/WrapUpPathsDeviceTest.kt",
-      "count": 1
-    },
-    {
       "rule": "CustomX509TrustManager",
       "file": "app/src/main/java/app/signsetu/net/BrainClient.kt",
       "count": 1
@@ -105,11 +100,6 @@
       "rule": "Typos",
       "file": "app/src/main/res/values/strings_help.xml",
       "count": 1
-    },
-    {
-      "rule": "UnusedResources",
-      "file": "app/src/main/res/values/strings.xml",
-      "count": 20
     }
   ]
 }
