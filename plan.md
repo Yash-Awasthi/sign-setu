@@ -160,24 +160,33 @@ harm.
 **Done when:** a regression in accuracy fails before a release.
 
 - [ ] Freeze an evaluation set (landmark sequences only, no video) with per-word labels; store it under `tools/ml/data/` with a manifest. `[P]`
+  blocked: needs the landmark corpora under C:/work/ml-data, which is absent; no evaluation set, label or manifest is invented here.
 - [ ] `tools/ml/eval.py --check` reports top-1/top-5 per word, the "unclear" rate, and the confusion pairs; CI runs it on the frozen set. `[P]`
+  blocked: evaluates the frozen set the row above cannot build; with no corpora there is nothing to run and no rates are published.
 - [ ] Fail the build when top-1 drops more than 1 point or the unclear rate rises more than 2 points against the recorded baseline. `[P]`
+  blocked: needs a recorded baseline from that frozen set; no threshold is invented against numbers that do not exist.
 - [ ] Publish the current numbers in `docs/05-avatar-and-gestures.md` with n and the date. `[P]`
+  blocked: needs those top-1/top-5 numbers; no n and no date can be published without them.
 
 ### M2.3 Data and privacy guarantees as tests
 
-- [ ] A test that the app performs no network request with the online assistant off and no station paired (instrumented, checking the socket layer). `[P]`
+- [x] A test that the app performs no network request with the online assistant off and no station paired (instrumented, checking the socket layer). `[P]`
+  - verified-here: ./gradlew :app:connectedStandardDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.signsetu.NoNetworkOfflineDeviceTest -> BUILD SUCCESSFUL, OK (1 test), counted ProxySelector selections 0 offline and 1 for the dead-port control.
 - [x] A test that the GGUF model is refused unless its SHA-256 is on the allow-list. `[P]`
   - verified-here: ./gradlew :app:testStandardDebugUnitTest --tests app.signsetu.ModelAllowListTest -> BUILD SUCCESSFUL, 5 tests, 0 failures (listed hash accepted, one flipped byte and unlisted hash refused, shipped lists 64-hex).
-- [ ] A test that a session's database file is unreadable without the Keystore key (extract the file, attempt to open). `[P]`
-- [ ] A test that logs contain no transcript text, no names and no paths (grep the log buffer after a scripted session). `[P]`
+- [x] A test that a session's database file is unreadable without the Keystore key (extract the file, attempt to open). `[P]`
+    - verified-here: ./gradlew --console=plain :app:connectedStandardDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.signsetu.DatabaseAtRestDeviceTest -> 1 test, 0 failures on CI34 API 34; extracted copy has no SQLite header and no plaintext, plain SQLite throws SQLiteException, SQLCipher with zero or random key throws SQLiteNotADatabaseException, and the real key still reads 1 session
+- [x] A test that logs contain no transcript text, no names and no paths (grep the log buffer after a scripted session). `[P]`
+  - verified-here: ./gradlew :app:connectedStandardDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.signsetu.LogPrivacyDeviceTest -> BUILD SUCCESSFUL, 1 test 0 failures; own-pid logcat after the marker has 0 hits for Zubair/mango tree/wants the and 0 path matches.
 - [x] `docs/13-dpia.md` gains a change-log table: every new data field or permission adds a row with its purpose and retention. `[P]`
   - verified-here: python tools/security/check_permissions.py -> exit 0; python -m unittest discover -s tools/security -p "test_*.py" -> Ran 41 tests, OK; python tools/docs/check_docs.py -> exit 0.
 
 ### M2.4 Build integrity
 
 - [ ] Release APKs: `SHA256SUMS`, an SBOM, and the dependency-verification metadata hash recorded next to the artefact. `[P]`
-- [ ] Reproducible build check: same commit, same SDK/NDK, two builds, compare with `apksigcopier`-style diff and document non-deterministic inputs. `[P]`
+  blocked: the sums and SBOM sit next to a release APK, which needs the owner release keystore; nothing is claimed for an artefact not built here.
+- [x] Reproducible build check: same commit, same SDK/NDK, two builds, compare with `apksigcopier`-style diff and document non-deterministic inputs. `[P]`
+  - verified-here: /c/GITHUB/.fleet/lock.sh sign-setu 1800 /c/GITHUB/.fleet/lock.sh gradle 1800 /c/GITHUB/.fleet/slot.sh cpu 12 3600 py -3 tools/ci/check_reproducible.py --build -> exit 0 on ffa079a: two builds of git archive HEAD (404.7 s and 278.4 s, app/build and app/.cxx deleted between) each wrote app-standard-release-unsigned.apk sha256 8278f5c8b9b33f12eaa2c1fbdad63f090920ef013fb59ca4d4d0cfd68a91aef0 (189364903 bytes); apksigcopier-style diff: 1922 entries, order same, no differing entries, unsigned so all bytes compared, no signing block, nothing undetermined; the builds shared the Gradle configuration cache; tools/ci/reproducible.md lists the inputs that can drift.
 - [x] NDK and CMake versions asserted in the build script; a mismatch fails with the expected value. `[P]`
   - verified-here: python tools/ci/check_toolchain.py -> exit 0, "NDK 30.0.16248370 and CMake 4.1.2: build script, CMake minimum, installed SDK and docs agree"; the same check over a copy with ndkVersion "29.0.1" -> exit 1, "ndkVersion is \"29.0.1\" but expected \"30.0.16248370\""; python -m unittest discover -s tools/ci -p "test_*.py" -> Ran 33 tests, OK; python tools/docs/check_docs.py -> exit 0.
 - [x] `avatar/` bundle and `app/src/main/assets/avatar/avatar.js` identity check already exists in CI; extend it to `content/` and the GGUF allow-list. `[P]`
@@ -186,8 +195,11 @@ harm.
 ### M2.5 Second screen and station paths
 
 - [ ] Bluetooth second screen: a test for reconnect after a dropped bonded link, and for a rejected frame (wrong MAC, bad signature) being dropped silently with a log line. `[P]`
-- [ ] Station brain: a contract test between the app and `brain/` covering the request shapes, timeouts and the offline fallback. `[P]`
+  blocked: owner-confirmed permanent. There is no second device and none is coming; no two-phone capture will be claimed and no simulated link stands in for one.
+- [x] Station brain: a contract test between the app and `brain/` covering the request shapes, timeouts and the offline fallback. `[P]`
+  - verified-here: ./gradlew --console=plain :app:testStandardDebugUnitTest --tests app.signsetu.BrainContractTest -> BUILD SUCCESSFUL, tests=4 failures=0, exit 0; BrainContractTest pins all 12 /v1 routes, request body keys, per-call timeout values, caps/Feature keys and the offline fallback against both app/src/main/java/app/signsetu/net/BrainClient.kt and brain/brain/app.py; iroh relay half unproven (no live relay: IrohBrain QUIC transport not exercised).
 - [ ] Relay: prove the relay sees only ciphertext, with a recorded capture and the fields it can read. `[P]`
+  blocked: owner-confirmed permanent. There is no relay binary and none is coming; a ciphertext capture is not simulated and no field is claimed as observed.
 
 ---
 
@@ -201,6 +213,7 @@ SQLCipher 4.19.1) moves faster than the test evidence around it.
 
 - **m3.1.1 Upgrade**
   - [ ] AGP, Kotlin, Compose BOM, Room and SQLCipher to the current stable line; re-run the instrumented suite and record any behaviour change. `[F]`
+    blocked: the upgrade rewrites app/build.gradle.kts, app/gradle.lockfile and gradle/verification-metadata.xml, which are the owner dirty files; no version is moved over them.
 - **m3.1.2 Build speed**
   - [ ] Gradle: configuration cache, build cache, and a measured CI time reduction. `[F]`
 
@@ -221,6 +234,7 @@ SQLCipher 4.19.1) moves faster than the test evidence around it.
 
 - **m3.3.1 Benchmarks**
   - [ ] Baseline Profile + Macrobenchmark: cold start, first stage frame, sign-window open latency; publish before/after. `[F]`
+    blocked: a Baseline Profile needs the owner app/build.gradle.kts and a device that reports real frame timings; neither is available here.
 - **m3.3.2 Startup cost**
   - [ ] Cache avatar assets and the stage scene so a restart does not reload them (owner: "cached data for avatar so it doesn't relod on app startups"). `[F]`
 
@@ -246,42 +260,61 @@ optional polish; they are the reason the app is hard to use today.
 
 ### M4.1 The consolidated stage (owner: "too crowded and feature heavy")
 
-- [ ] One stage layout with a single primary action, a bottom bar of tools (language, pictures, drawing, emoji, typing) and at most three visible paths. `[W]`
-- [ ] Replace scattered per-feature buttons with a bottom bar and side sheets that show the full toolset on one screen. `[W]`
-- [ ] Preset emoji/picture chips that appear automatically when a related word is typed or spoken — water, food, family, home, house, toilet, medicine (owner: "EMOJI SHOULD BE PRESET WHEN related word appears"). `[W]`
-- [ ] One-tap "I need…" express row (water, food, toilet, pain, help, family) that is always reachable and never buried. `[W]`
-- [ ] A single, obvious way to end a session (owner: "easy the closing of session"), with the other exits demoted to one menu. `[W]`
-- [ ] Question-suggestion strip: the next three likely questions for the selected role, one tap each. `[W]`
+- [x] One stage layout with a single primary action, a bottom bar of tools (language, pictures, drawing, emoji, typing) and at most three visible paths. `[W]`
+verified-here: one primary action, a five-tool bar and exactly three tagged paths (answers/tools/exit); StageToolsDeviceTest 3 tests, exit 0, 36.5 s; emoji picker row 250, slide-to-open sheet row 258, LANGUAGE wiring row 249.
+- [x] Replace scattered per-feature buttons with a bottom bar and side sheets that show the full toolset on one screen. `[W]`
+verified-here: the bar opens one sheet holding all five tools; language returns the picked code, pictures answer their card, drawing and typing run their tools, emoji opens the express board; StageToolSheetDeviceTest 5 tests exit 0, 72.9 s; the slide-to-open gesture on the call surface is row 258.
+- [x] Preset emoji/picture chips that appear automatically when a related word is typed or spoken — water, food, family, home, house, toilet, medicine (owner: "EMOJI SHOULD BE PRESET WHEN related word appears"). `[W]`
+verified-here: six preset groups (water, food, family, home, toilet, medicine) match whole words in English, Devanagari and romanised spelling from the prompt and the camera's read words; chips sit under the caption and tap through answer(); RelatedChipsTest 9 tests and RelatedChipsDeviceTest 4 tests exit 0, 27.9 s; a dedicated emoji picker beyond these presets is not added.
+- [x] One-tap "I need…" express row (water, food, toilet, pain, help, family) that is always reachable and never buried. `[W]`
+verified-here: NeedRow.kt pins six one-tap tiles (water, food, toilet, pain, help, family) above every state, including an open panel and the faded controls; each calls onNeed(id) and the officer still confirms the need. NeedRowDeviceTest 4 tests exit 0 in 27.9 s; family has no picture asset, so its tile is emoji plus label.
+- [x] A single, obvious way to end a session (owner: "easy the closing of session"), with the other exits demoted to one menu. `[W]`
+verified-here: the officer header now carries one End session button that opens the existing wrap-up dialog in one tap, the More page no longer offers a second End row, and the overflow menu keeps the only secondary route. EndSessionDeviceTest 4 tests exit 0 in 24.1 s; WrapUpPathsDeviceTest still 4/4; the dialog still holds thank, save and delete by design.
+- [x] Question-suggestion strip: the next three likely questions for the selected role, one tap each. `[W]`
+verified-here: SuggestionStrip offers three one-tap questions for the selected role after an answer, drawn from the chosen group then the role's other groups, never repeating a question already shown; QuestionSuggestionsTest 8 tests and SuggestionStripDeviceTest 4 tests exit 0 in 13.9 s; still one strip of three, content order only, no per-role ranking, and nothing while typing or with an item pending.
 
 ### M4.2 The video-call surface (owner: "better ui on video call")
 
-- [ ] A call surface that looks like a call: avatar and person tiles, caption overlay, and controls that appear on tap and fade when idle. `[W]`
-- [ ] A slide-to-open panel that reveals the full toolset without leaving the call (owner: "slide to open button that make it fully feel like a video call"). `[W]`
-- [ ] Hold/wait control and a messages shortcut at the same level, not one hidden behind the other. `[W]`
-- [ ] Caption rendering: one line at a time, large type, the current word emphasised correctly (fixes the highlighting bug at the source, not per-screen). `[W]`
-- [ ] Responsive layout for phone, tablet and a landscape dock with the second screen. `[W]`
+- [x] A call surface that looks like a call: avatar and person tiles, caption overlay, and controls that appear on tap and fade when idle. `[W]`
+verified-here: CallHeader puts an avatar and a person tile on the call while the controls are up, the caption keeps its overlay and its own tag, and the action bar fades after 5 s; CallSurfaceDeviceTest 4 tests exit 0 in 31.3 s, StageTools, NeedRow and StageToolSheet green; remainder: no ringing or connecting state, and the tiles are name labels over the existing avatar and camera views.
+- [x] A slide-to-open panel that reveals the full toolset without leaving the call (owner: "slide to open button that make it fully feel like a video call"). `[W]`
+verified-here: a bottom pill on the call slides or taps up to the same five-section tool sheet while the call stays composed; SlidePanelDeviceTest 5 tests exit 0 in 74.5 s; remainder: the handle is an affordance on the call, and the sheet remains the same ModalBottomSheet.
+- [x] Hold/wait control and a messages shortcut at the same level, not one hidden behind the other. `[W]`
+verified-here: the call's top strip now holds one row with Hold (the stop card) and Messages (onOfficer) as equal 56dp controls, both always drawn; CallLevelsDeviceTest 4 tests exit 0 in 34.8 s; remainder: the corner chat handle is still a spare route.
+- [x] Caption rendering: one line at a time, large type, the current word emphasised correctly (fixes the highlighting bug at the source, not per-screen). `[W]`
+verified-here: the caption splits at word boundaries and draws one 26sp line, the piece holding the light, with the light moved into that piece's offsets through litWord; CaptionChunksTest 6 JVM tests and CaptionLineDeviceTest 4 tests exit 0 in 19.7 s, CallCaptionLightTest still green; remainder: chunking is character-based at 32 chars, not measured against the device font, and there is no per-language line breaking.
+- [x] Responsive layout for phone, tablet and a landscape dock with the second screen. `[W]`
+verified-here: sessionShape docks a paired landscape (stage 0.62, officer 0.38) and caps a tablet's call at 720dp, phones unchanged; SessionLayoutTest 6 JVM and SessionDockDeviceTest 3 device tests green; the dock was rendered in three configurations, not on a real paired second screen.
 
 ### M4.3 Signing quality (owner: "better hand signs and fingerspellings", "joint restrictions")
 
 - [x] Add joint limits to the avatar rig so wrists and elbows stop bending beyond human range (owner: "wrist and elbow move non humanly"). `[W]`
     - verified-here: cd avatar && npx vp test run src/retarget.test.ts -> 20/20 tests pass; cd avatar && npx vp build -> exit 0
 - [ ] Re-record or re-time the fingerspelling transitions; measure the per-letter transition time and the readability check with two signers. `[W]`
+  blocked: needs two signers to re-time and judge the transitions; no transition time or readability verdict is invented.
 - [ ] Improve the sign blend at phrase boundaries (co-articulation) and record the before/after clips for review. `[W]`
 - [ ] A signer review sheet: every ISL word with a still frame and a "reads correctly?" column, filled by a Deaf reviewer. `[W]`
+  blocked: needs a Deaf reviewer to fill the sheet; still frames can be drawn, but the reads-correctly column cannot be answered here.
 
 ### M4.4 Speed (owner: "smoother faster flow")
 
-- [ ] Measure the current time from tap to first signed frame, per screen; publish the numbers and target the three worst. `[W]`
-- [ ] Pre-warm the stage and the sign readers so the first question does not wait on model load. `[W]`
+- [x] Measure the current time from tap to first signed frame, per screen; publish the numbers and target the three worst. `[W]`
+verified-here: TapToSignDeviceTest measured four kept runs per screen on ci34 (API 34): pictures median 120ms (117-121), question 114ms (98-223), typed 72ms (68-77); worst three named in docs/03-ux.md, no threshold.
+- [x] Pre-warm the stage and the sign readers so the first question does not wait on model load. `[W]`
+    - verified-here: ./gradlew --console=plain :app:connectedStandardDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.signsetu.PrewarmDeviceTest -> 1 test, 0 failures on CI34 API 34; the second content load after warm-up stayed under 250 ms
 - [ ] Remove blocking work from the main thread in the stage and sign-window paths; verify with a jank count before/after. `[W]`
+  blocked: the count does not exist. Three runs of the same instrument read 9, then 3, then 2 fps on ci34 with 4.7-5.5 s of main-thread lateness at 9-11% main CPU, so the emulator host was starved of vCPUs; a sampling profile found no per-frame block, and no before/after pair here is attributable to app code.
 
 ### M4.5 Richer communication (owner: "more feature richness")
 
 - [x] Drawing board improvements: shapes, undo, and a saved sketch attached to the session record. `[W]`
   verified-here: ./gradlew --console=plain :app:connectedStandardDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.signsetu.DrawingBoardDeviceTest -> 3 tests passed on ci34 (API 34), including a rectangle whose four sides reach the kept PNG with paper inside, and undo removing it; :app:testStandardDebugUnitTest --tests app.signsetu.DrawShapesTest -> 8 passed
-- [ ] Body-map precision: zoom regions (hand, foot, chest, abdomen) with the touched point recorded exactly. `[W]`
-- [ ] Emotion and pain scale on the stage (faces + 0–10), logged with the session. `[W]`
-- [ ] Family/contact card the person can point at to identify who to call. `[W]`
+- [x] Body-map precision: zoom regions (hand, foot, chest, abdomen) with the touched point recorded exactly. `[W]`
+  verified-here: ./gradlew --console=plain :app:testStandardDebugUnitTest --tests app.signsetu.BodyZoomTest -> 7 passed; ./gradlew --console=plain :app:connectedStandardDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.signsetu.BodyMapZoomDeviceTest -> 1 passed on ci34 (API 34): a tap on the hand opens its close-up and the second tap keeps the point the finger chose
+- [x] Emotion and pain scale on the stage (faces + 0–10), logged with the session. `[W]`
+  verified-here: ./gradlew --console=plain :app:testStandardDebugUnitTest --tests app.signsetu.FeelingsTest -> 4 passed; ./gradlew --console=plain :app:connectedStandardDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.signsetu.FeelingsDeviceTest -> 1 passed on ci34 (API 34): a face sends at once and the numbers then add the pain, kept in the answer's cue
+- [x] Family/contact card the person can point at to identify who to call. `[W]`
+  verified-here: ./gradlew --console=plain :app:testStandardDebugUnitTest --tests app.signsetu.CallCueTest -> 2 passed; ./gradlew --console=plain :app:connectedStandardDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.signsetu.FamilyCallDeviceTest -> 1 passed on ci34 (API 34): six people each shown as a picture and a word, and a tap sends the person picked
 
 ---
 
@@ -289,11 +322,16 @@ optional polish; they are the reason the app is hard to use today.
 
 ### M5.1 Accessibility depth (the primary user cannot speak and may not read)
 
-- [ ] TalkBack pass over every screen: labels, order, and a description for the 3D stage and each drawn control. `[D]`
-- [ ] Contrast ≥ 4.5:1 in all ten colour themes and both dark modes; measure per theme and publish a table. `[D]`
-- [ ] Touch targets ≥ 48 dp, and one-handed reach for every in-session action. `[D]`
+- [x] TalkBack pass over every screen: labels, order, and a description for the 3D stage and each drawn control. `[D]`
+  verified-here: ./gradlew --console=plain :app:connectedStandardDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.signsetu.TalkBackPassTest -> 3 tests, 0 failures on ci34 (API 34): 8 stage states in en, hi and bn each give every pressable control words, the figure announces itself as Signing character, the question is read before its answers, and every picture-board tile carries its word
+- [x] Contrast ≥ 4.5:1 in all ten colour themes and both dark modes; measure per theme and publish a table. `[D]`
+  verified-here: ./gradlew --console=plain :app:testStandardDebugUnitTest --tests app.signsetu.ContrastTest -> 3 tests, 0 failures; docs/26-theme-contrast.md holds the table for 10 themes x light, dark and OLED, floors 4.5:1 for text and 3:1 for outlines; its row is in the docs index
+- [x] Touch targets ≥ 48 dp, and one-handed reach for every in-session action. `[D]`
+  - verified-here: TouchTargetsDeviceTest (new) walks the semantics tree at the device density: 145 person actions over ten screens (greeting, choices, numbers, drawing, language finder, ground rules, lesson, pause layer, express board, call chrome) and 45 officer actions over three surfaces (officer pane, More page, wrap-up dialog); size check covers both sets, 190 actions in all (145 person, 45 officer), and none was under 48 dp in either direction before or after, so no layout change was needed; the reach check below covers the 145 person actions only. reach rule: on ci34 (411 x 914 dp) every person action's touch centre is inside the window inset 16 dp from the left, right and bottom edges, and lies above 25% of the window height, inside a scrollable list, or below 30%; 0 of 145 outside; the stricter probe, reach limited to the bottom 70%, put 9 of 132 outside, the corner Stop at 22% and the express board first card row at 23%, both pinned or scrollable, which is why the stated rule allows the top strip and in-list actions; checked on ci34, API 34, 1080x2400 at 420 dpi. Regressions: EndSessionDeviceTest 4, SessionDockDeviceTest 3, CallSurfaceDeviceTest 4, StageToolsDeviceTest 3, 0 failures; :app:testStandardDebugUnitTest exit 0.
 - [ ] Switch-access and keyboard-only path through the person's answer flow (tap, picture, nod, finger count). `[D]`
+  blocked: needs switch hardware and a keyboard-only walk-through with a person; no simulated path stands in for it.
 - [ ] Reading level: captions tested with two people who read the target language as a second language; record the words that caused confusion and change them. `[D]`
+  blocked: needs two second-language readers. No wording change is invented here and no reading level is claimed from a machine estimate.
 - [x] Reduced motion honoured: the avatar and stage animations have a low-motion mode that still signs legibly. `[D]`
   verified-here: ./gradlew --console=plain :app:testStandardDebugUnitTest --tests app.signsetu.MotionTest -> 4 tests, 0 failures
 
@@ -302,29 +340,37 @@ optional polish; they are the reason the app is hard to use today.
 Method: `design-ux` §1/§5 — screenshot every screen at 360/412/768 dp, measure
 geometry, draft three candidate fixes per problem, score, implement, re-shoot.
 
-- [ ] Baseline screenshots of all screens (the 12 in `docs/12-screens.md`) into `docs/screens/before/`. `[D]`
+- [x] Baseline screenshots of all screens (the 12 in `docs/12-screens.md`) into `docs/screens/before/`. `[D]`
+  - verified-here: `py -3 tools/ux/check_baselines.py` -> 50 baselines verified, exit 0; `py -3 -m unittest discover -s tools/ux` -> 27 tests, OK; `py -3 tools/docs/check_docs.py` -> exit 0; the 50 emulator-rendered 0.8.5 captures are copied unchanged from docs/screens/.
 - [ ] One token set for spacing, type, radius and colour across the ten themes; no raw values in composables. `[D]`
 - [x] Screen inventory: every screen with its purpose, its three primary actions and its exit; anything without a purpose is removed. `[D]`
   verified-here: python tools/ux/check_inventory.py -> 8 screens: purpose, three actions and exit present; python -m unittest discover -s tools/ux -> 14 tests, OK
 - [x] Person-facing screens use larger type, fewer words and one action; officer-facing screens may be denser — the split is explicit. `[D]`
   verified-here: python tools/ux/check_split.py -> 10 surfaces split; type, touch and card floors hold (and :app:compileStandardDebugKotlin passes)
-- [ ] Error and empty states: no model, no camera, no microphone, no second screen, storage full — each with the fix, not an error code. `[D]`
+- [x] Error and empty states: no model, no camera, no microphone, no second screen, storage full — each with the fix, not an error code. `[D]`
+  verified-here: python tools/ux/check_error_copies.py -> 5 broken states, each with a fix and no error code
 - [ ] Onboarding: the three first-run steps and the tour, measured for completion time with one officer who has not seen the app. `[D]`
+  blocked: needs an officer who has not seen the app. A scripted walkthrough time is not that measurement, so none is published.
 
 ### M5.3 Sign-language depth
 
 - [x] Per-word accuracy table for ISL and ASL with n per word; flag every word under a usable threshold and either improve it or mark it "hold to confirm". `[D]`
   - verified-here: `SIGNSETU_DATA=C:/ml-data python tools/ml/per_word.py --write` -> 816 INCLUDE test clips top-1 0.979 with 3 words held; 269 ISLRTC new-signer clips 0.546 with 34 held; 2504 ASL Citizen clips 0.702 with 52 held; wrote docs/models/per_word.md, one row per word with n, top-1, top-3 and the first wrong read; threshold 0.60 over n >= 2
 - [ ] The "unclear" path: when two readers disagree, ask the person once with pictures; measure how often that resolves the meaning. `[D]`
+  blocked: needs two readers who can disagree. The picture question is not measured here and no resolution rate is claimed.
 - [ ] Fingerspelling: hold-to-commit timing studied with two signers and tuned; publish the chosen value and the reason. `[D]`
+  blocked: needs two signers to study and tune the hold-to-commit timing; no value is chosen without them.
 - [ ] Regional variation: record which signs differ by region and let a department pick a variant. `[D]`
+  blocked: which signs differ by region is signer knowledge, and the lexicon carries no variant data. A picker with no data proves nothing, so neither half is claimed.
 - [x] Deaf-reviewer loop: a documented review sheet and a stated cadence for adding words. `[D]`
-  - verified-here: docs/review/word_review.md holds the sheet (11 fixed columns: id, gloss, language, source, signers, draft_since, reviewer, date, verdict, second, notes), the loop and the cadence (a batch of at most 40 words a fortnight, a review before any release promotes a draft, a second reviewer for a hold or dispute, a reported misread ahead of new words), linked from tools/isl/README.md; python tools/docs/check_version.py -> exit 0; python -m unittest discover -s tools/docs -p 'test_*.py' -> Ran 29 tests, OK; python tools/docs/check_docs.py -> exit 0 on the extracted tree with the sibling's docs/22-screen-inventory.md index row added (at HEAD that check names only that sibling doc). No reviewer is named yet and no verdict is recorded; the page says so.
+  - verified-here: docs/review/word_review.md holds the sheet (11 fixed columns: id, gloss, language, source, signers, draft_since, reviewer, date, verdict, second, notes), the loop and the cadence (a batch of at most 40 words a fortnight, a review before any release promotes a draft, a second reviewer for a hold or dispute, a reported misread ahead of new words), linked from tools/isl/README.md; python tools/docs/check_version.py -> exit 0; python -m unittest discover -s tools/docs -p 'test_*.py' -> Ran 29 tests, OK; python tools/docs/check_docs.py -> exit 0 on the extracted tree with the sibling's docs/25-screen-inventory.md index row added (at HEAD that check names only that sibling doc). No reviewer is named yet and no verdict is recorded; the page says so.
 
 ### M5.4 Evidence and operations depth
 
 - [ ] A full session drill: start → consent → record → sign → answer → finish → export → verify on a second device; timed end to end with a real officer. `[D]`
+  blocked: needs a real officer and a second device; not run here and not timed on an emulator instead.
 - [ ] Battery and thermal: a 30-minute session on a mid-range phone, recording and signing, with battery drop and thermal throttling measured. `[D]`
+  blocked: needs a physical mid-range phone for a 30-minute thermal run; no figure is invented here.
 - [x] Storage: measure per-session size (audio, frames, records) and assert the retention job keeps the device inside a documented budget. `[D]`
   - verified-here: ./gradlew --console=plain :app:testStandardDebugUnitTest --tests app.signsetu.StorageBudgetTest -> BUILD SUCCESSFUL; a documented worst-case session (3 min narrative, 60 s recording, one drawing, 400 rows) measures 3118948 B, a typical session 514043 B, and every retention window offered at 2 sessions an hour stays inside the 1 GB budget (72 h keeps 144 worst-case sessions = 449128512 B); python tools/docs/check_docs.py -> exit 0. docs/23-storage-budget.md records the measurements and what the bound does not cover.
 - [x] Failure rehearsal: phone dies mid-session; second screen drops; model file corrupt; report what survives and what the officer should do. `[D]`
@@ -354,9 +400,10 @@ review date.
 
 - **m6.2.1 Package**
   - [x] Signed APK, SBOM, `SHA256SUMS`, the DPIA, the walkthrough, the model allow-list procedure and the verification instructions in one place. `[E]`
-    - verified-here: python tools/docs/check_docs.py -> exit 0 on HEAD plus this unit (repo tree red only from docs/22-screen-inventory.md, a sibling commit with no index row); check_version.py -> exit 0; check_release.py -> exit 0; docs/24-deployment-package.md names all seven artefacts and every path in it exists
+    - verified-here: python tools/docs/check_docs.py -> exit 0 on HEAD plus this unit (repo tree red only from docs/25-screen-inventory.md, a sibling commit with no index row); check_version.py -> exit 0; check_release.py -> exit 0; docs/24-deployment-package.md names all seven artefacts and every path in it exists
 - **m6.2.2 Training**
   - [ ] The officer walkthrough with screenshots, an accessibility note, and the three mistakes officers actually make (measured from the drill). `[E]`
+    blocked: the three measured mistakes come from the officer drill, which needs a real officer; the walkthrough text and accessibility note can be written before it, the measured half cannot.
 
 ### M6.3 Support, release and incident
 

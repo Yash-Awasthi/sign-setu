@@ -1,4 +1,4 @@
-# 22. Screen inventory
+# 25. Screen inventory
 
 Every screen the app can open, with its purpose, its three primary actions and its exit. A screen
 without a purpose is removed; this review found none: the debug-only Record signs screen is kept

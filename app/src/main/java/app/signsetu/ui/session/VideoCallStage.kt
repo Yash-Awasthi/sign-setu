@@ -5,8 +5,6 @@ import androidx.compose.runtime.setValue
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -18,6 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +27,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -76,14 +76,12 @@ import app.signsetu.data.content.or
 import app.signsetu.data.content.AnswerType
 import app.signsetu.data.content.ContentBundle
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.imePadding
-import app.signsetu.ui.theme.LocalStageColors
 import app.signsetu.ui.theme.Baloo
-import app.signsetu.ui.components.CardImage
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -116,6 +114,8 @@ internal fun VideoCallStage(
     onCue: (String) -> Unit,
     /** Water or food asked for by the subject: a request, not an answer to what is on screen. */
     onNeed: (String) -> Unit,
+    /** The messages shortcut, offered beside Hold at the same level. */
+    onMessages: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     cameraOn: Boolean = true,
     /** Set on the opening and ground rules, which move on only when the subject is ready. */
@@ -127,6 +127,10 @@ internal fun VideoCallStage(
     onDoneSigning: () -> Unit = {},
     onDraw: (() -> Unit)? = null,
     onWrite: (() -> Unit)? = null,
+    /** The language the subject picked in the tool sheet; LANGUAGE is shown only when this is set. */
+    onLanguage: ((String) -> Unit)? = null,
+    /** The item's picture cards, offered in the sheet's PICTURES group. */
+    pictureCards: List<String> = emptyList(),
     /** Drawing, writing, pictures and the other answer panels take the lower part of the call. */
     panel: (@Composable (Modifier) -> Unit)? = null,
     /** The share of the height the panel takes; the character gets the rest. */
@@ -141,10 +145,20 @@ internal fun VideoCallStage(
     val pending = ui.pending
     val signing = ui.reading != null
     val haptic = LocalHapticFeedback.current
+    // The pinned need row's labels, resolved once so its tap can name what was asked for.
+    val needNames = NEED_IDS.associateWith { needLabel(it, content, lang) }
 
     var pipOffsetX by remember { mutableFloatStateOf(0f) }
     var pipOffsetY by remember { mutableFloatStateOf(0f) }
     var swapped by rememberSaveable { mutableStateOf(false) }
+    // The unsure trio stays folded behind one button, so the call shows at most three paths at once.
+    var moreAnswers by remember(pending) { mutableStateOf(false) }
+    // One sheet holds the whole toolset; a tool tag names the group to show first.
+    var sheetFor by remember { mutableStateOf<StageTool?>(null) }
+    // The tool last picked from the bar, so a slide up opens the sheet on it; none means the default group.
+    var lastTool by remember { mutableStateOf<StageTool?>(null) }
+    // 0 to 1 while the handle is pulled up; past a quarter, letting go opens the sheet.
+    var slideUp by remember { mutableFloatStateOf(0f) }
 
     // A string resource and its optional argument, resolved where it is drawn so a language change is followed.
     var recentReaction by remember { mutableStateOf<Reaction?>(null) }
@@ -154,8 +168,9 @@ internal fun VideoCallStage(
             recentReaction = null
         }
     }
-    fun react(@StringRes reaction: Int, arg: Any? = null, feel: HapticFeedbackType = HapticFeedbackType.LongPress) {
-        haptic.performHapticFeedback(feel)
+    /** [feel] null is for a caller that has already ticked, so one tap buzzes once. */
+    fun react(@StringRes reaction: Int, arg: Any? = null, feel: HapticFeedbackType? = HapticFeedbackType.LongPress) {
+        feel?.let { haptic.performHapticFeedback(it) }
         recentReaction = Reaction.Text(reaction, arg)
     }
     fun reactCount(@PluralsRes reaction: Int, n: Int) {
@@ -232,6 +247,9 @@ internal fun VideoCallStage(
     val hint = content.subjectText("hint_answer", lang)
     // Their language is not known yet, so the prompt is in several scripts at once.
     val promptText = if (pending == Pending.LanguageFinder) LANGUAGE_PROMPT else caption ?: hint ?: stringResource(R.string.call_with_you)
+    // The preset chips follow the words on the call: what was asked, and what the camera has read so far.
+    val heard = (listOf(promptText) + ui.reading.orEmpty().mapNotNull { it.word }).joinToString(" ")
+    val related = remember(heard, content) { relatedCards(heard, content.cards.keys) }
 
     // Held-up fingers answer an age or count question without opening a keypad.
     val isNumberOrAgeQuestion = remember(pending) {
@@ -385,7 +403,8 @@ internal fun VideoCallStage(
         }
 
         if (panel != null) {
-            Column(Modifier.fillMaxSize().imePadding()) {
+            // Lifted clear of the pinned need row below it, so no panel button is covered.
+            Column(Modifier.fillMaxSize().imePadding().padding(bottom = NEED_ROW_HEIGHT)) {
                 Box(Modifier.weight(if (panelCollapsed) 1f else 1f - panelShare).fillMaxWidth()) { avatarView() }
                 Text(
                     litWord(promptText, captionLight?.inText(promptText)), fontFamily = Baloo, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color.White,
@@ -431,16 +450,91 @@ internal fun VideoCallStage(
             }
         }
 
-        // The open panel has its own Stop row; folded or absent, Stop waits in the corner.
+        // The call's own chrome, like a call app: who is on the line and the two ways forward, up on a tap and gone
+        // when idle. Hold and messages share one row, so neither sits behind the other.
+        if (controls) Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 6.dp, start = 12.dp, end = if (cameraOn) 148.dp else 12.dp)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            CallHeader(
+                avatarName = stringResource(R.string.call_avatar_name),
+                personName = stringResource(R.string.call_person_name),
+                signing = signing,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            CallLevelRow(
+                onHold = { answer("stop") },
+                onMessages = onMessages,
+                holdSelected = ui.answeredCard == "stop",
+                holdLabel = stringResource(R.string.call_hold),
+                messagesLabel = stringResource(R.string.call_messages),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        // The open panel has its own Stop row; folded or absent, Stop waits in the corner, below the chrome.
         if (panel == null || panelCollapsed) StopOctagon(content.subjectText("stop", lang) ?: stringResource(R.string.stage_stop), ui.answeredCard == "stop", { answer("stop") },
-            Modifier.align(Alignment.TopStart).padding(top = 72.dp, start = 12.dp))
+            Modifier.align(Alignment.TopStart).padding(top = 156.dp, start = 12.dp).testTag(StagePaths.EXIT))
+
+        // Pinned for every state: content, not a control, so it never fades and an open panel never buries it.
+        NeedRow(
+            content = content,
+            lang = lang,
+            selected = ui.answeredCard,
+            onNeed = { id ->
+                onNeed(id)
+                react(
+                    when (id) {
+                        "water" -> R.string.call_r_water
+                        "food" -> R.string.call_r_food
+                        else -> R.string.call_r_point
+                    },
+                    if (id == "water" || id == "food") null else needNames[id],
+                    feel = null, // The row already ticked for this tap.
+                )
+            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+        )
         if (panel != null) return@Box
+
+        // A pull up on the handle opens the whole toolset without leaving the call. It sits between the need row and
+        // the answer group and never fades with the chrome: it is the affordance that makes the call read as a call.
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = NEED_ROW_HEIGHT + 8.dp)
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            if (slideUp > 0.25f) sheetFor = lastTool ?: StageTool.TYPING
+                            slideUp = 0f
+                        },
+                        onVerticalDrag = { change, dy ->
+                            change.consume()
+                            slideUp = (slideUp - dy / 240.dp.toPx()).coerceIn(0f, 1f)
+                        },
+                    )
+                },
+        ) {
+            SlidePanelHandle(
+                onOpen = { sheetFor = lastTool ?: StageTool.TYPING },
+                dragFraction = slideUp,
+            )
+        }
 
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = if (controls) 124.dp else 16.dp, start = 16.dp, end = 16.dp)
+                .padding(bottom = 56.dp + NEED_ROW_HEIGHT, start = 16.dp, end = 16.dp)
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -475,13 +569,15 @@ internal fun VideoCallStage(
                 color = LocalCall.current.bg.copy(alpha = 0.87f),
                 border = BorderStroke(1.5.dp, Color(0x44FFFFFF)),
                 shadowElevation = 10.dp,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("call.caption"),
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     CallCaption(promptText, captionLight?.inText(promptText), onWordTap)
+                    // Preset chips for the related words on this call; content, so they stay after the controls fade.
+                    if (related.isNotEmpty()) RelatedChipRow(related, content, lang, { answer(it) }, Modifier.padding(top = 8.dp))
                     rightsNotice?.let {
                         Text(it, fontSize = 13.sp, color = LocalCall.current.accentSoft, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
                     }
@@ -494,68 +590,90 @@ internal fun VideoCallStage(
                 }
             }
 
-            // Stop has its own corner; Done stays while they sign, and the rest show on a tap.
+            // Path one, answers: one primary action and the needs; the unsure trio waits behind More.
             val answers = LocalAnswerColors.current
-            if (signing || (controls && (rightsNotice != null || onNext != null))) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (signing) {
-                    SmallAnswer("done", content.subjectText("done", lang), stringResource(R.string.stage_done), answers.yes, answers.onYes, false, onDoneSigning, Modifier.weight(1.6f), height = 48.dp, icon = rememberVectorPainter(Icons.Filled.Check))
+            if (signing || controls) Column(Modifier.fillMaxWidth().testTag(StagePaths.ANSWERS), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    when {
+                        signing -> StagePrimaryAction(stringResource(R.string.stage_primary_done), onDoneSigning, Modifier.weight(1.6f))
+                        onNext != null -> StagePrimaryAction(stringResource(R.string.stage_next), onNext, Modifier.weight(1.6f))
+                        !statement -> StagePrimaryAction(content.subjectText("yes", lang) ?: stringResource(R.string.stage_primary_yes), { answer("yes") }, Modifier.weight(1.6f))
+                    }
+                    if (!signing) {
+                        if (!statement && onNext == null) SmallAnswer("no", null, cardLabel(content, "no", lang), Color(0xFFB91C1C), Color.White, false, { answer("no") }, Modifier.weight(1f), height = 52.dp, icon = rememberVectorPainter(Icons.Filled.Close))
+                        if (rightsNotice != null) SmallAnswer(DONT_UNDERSTAND, content.subjectText(DONT_UNDERSTAND, lang), stringResource(R.string.stage_dont_understand), answers.unsure, answers.onUnsure, ui.answeredCard == DONT_UNDERSTAND, { answer(DONT_UNDERSTAND) }, Modifier.weight(1.6f), height = 52.dp)
+                    }
+                    if (controls) {
+                        SmallAnswer("water", null, cardLabel(content, "water", lang), Color(0xFF0369A1), Color.White, false, { answer("water") }, Modifier.weight(1f), height = 52.dp)
+                        SmallAnswer("food", null, cardLabel(content, "food", lang), Color(0xFFD97706), Color.White, false, { answer("food") }, Modifier.weight(1f), height = 52.dp)
+                        SmallAnswer("express", null, cardLabel(content, "help", lang), Color(0xFF7C3AED), Color.White, false, { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onOpenExpressBoard() }, Modifier.weight(1f), height = 52.dp, icon = rememberVectorPainter(Icons.Filled.Favorite))
+                        if (!signing && pending != null && !statement) StageMoreAnswers(moreAnswers, { moreAnswers = !moreAnswers }, Modifier.weight(1f))
+                    }
                 }
-                if (controls && rightsNotice != null) {
-                    SmallAnswer(DONT_UNDERSTAND, content.subjectText(DONT_UNDERSTAND, lang), stringResource(R.string.stage_dont_understand), answers.unsure, answers.onUnsure, ui.answeredCard == DONT_UNDERSTAND, { answer(DONT_UNDERSTAND) }, Modifier.weight(1.6f), height = 48.dp)
-                }
-                if (controls && onNext != null) {
-                    SmallAnswer("next", content.subjectText("next", lang), stringResource(R.string.stage_next), answers.yes, answers.onYes, false, onNext, Modifier.weight(1.6f), height = 48.dp, icon = rememberVectorPainter(Icons.AutoMirrored.Filled.ArrowForward))
+                // The trio keeps its old calls, haptics and selected states; only its visibility now waits on More.
+                if (!signing && pending != null && !statement && moreAnswers) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SmallAnswer("dont_know", null, content.subjectText("dont_know", lang) ?: stringResource(R.string.stage_dont_know), answers.unsure, answers.onUnsure, ui.answeredCard == "dont_know", { answer("dont_know") }, Modifier.weight(1f), height = 64.dp, caption = content.subjectText("dont_know", lang) ?: stringResource(R.string.stage_dont_know))
+                    SmallAnswer(DONT_UNDERSTAND, null, content.subjectText(DONT_UNDERSTAND, lang) ?: stringResource(R.string.stage_dont_understand), answers.unsure, answers.onUnsure, ui.answeredCard == DONT_UNDERSTAND, { answer(DONT_UNDERSTAND) }, Modifier.weight(1f), height = 64.dp, caption = content.subjectText(DONT_UNDERSTAND, lang) ?: stringResource(R.string.stage_dont_understand))
+                    SmallAnswer("wrong", null, content.subjectText("wrong", lang) ?: stringResource(R.string.stage_wrong), answers.unsure, answers.onUnsure, ui.answeredCard == "wrong", { answer("wrong") }, Modifier.weight(1f), height = 64.dp, caption = content.subjectText("wrong", lang) ?: stringResource(R.string.stage_wrong))
                 }
             }
-            // Their own row, so Next never changes size or place between items.
-            if (controls && pending != null && !signing && !statement) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SmallAnswer("dont_know", null, content.subjectText("dont_know", lang) ?: stringResource(R.string.stage_dont_know), answers.unsure, answers.onUnsure, ui.answeredCard == "dont_know", { answer("dont_know") }, Modifier.weight(1f), height = 64.dp, caption = content.subjectText("dont_know", lang) ?: stringResource(R.string.stage_dont_know))
-                SmallAnswer(DONT_UNDERSTAND, null, content.subjectText(DONT_UNDERSTAND, lang) ?: stringResource(R.string.stage_dont_understand), answers.unsure, answers.onUnsure, ui.answeredCard == DONT_UNDERSTAND, { answer(DONT_UNDERSTAND) }, Modifier.weight(1f), height = 64.dp, caption = content.subjectText(DONT_UNDERSTAND, lang) ?: stringResource(R.string.stage_dont_understand))
-                SmallAnswer("wrong", null, content.subjectText("wrong", lang) ?: stringResource(R.string.stage_wrong), answers.unsure, answers.onUnsure, ui.answeredCard == "wrong", { answer("wrong") }, Modifier.weight(1f), height = 64.dp, caption = content.subjectText("wrong", lang) ?: stringResource(R.string.stage_wrong))
-            }
-            if (controls && !signing && (onDraw != null || onWrite != null)) {
-                val stage = LocalStageColors.current
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    onDraw?.let { SmallAnswer("draw", content.subjectText("draw", lang), stringResource(R.string.stage_draw), stage.tool, stage.onTool, false, it, Modifier.weight(1f), height = 48.dp, icon = rememberVectorPainter(Icons.Filled.Create)) }
-                    onWrite?.let { SmallAnswer("write", content.subjectText("write", lang), stringResource(R.string.stage_write), stage.tool, stage.onTool, false, it, Modifier.weight(1f), height = 48.dp, icon = painterResource(R.drawable.ic_keyboard)) }
+
+            // Path two, tools: language and emoji always; drawing, typing and pictures only when this item offers them.
+            if (controls && !signing) {
+                // The fading action bar: its own node, so a test can watch it leave while the caption stays.
+                Box(Modifier.fillMaxWidth().testTag("call.controls")) {
+                    val available = buildSet {
+                        if (onLanguage != null) add(StageTool.LANGUAGE)
+                        if (pictureCards.isNotEmpty()) add(StageTool.PICTURES)
+                        if (onDraw != null) add(StageTool.DRAWING)
+                        add(StageTool.EMOJI)
+                        if (onWrite != null) add(StageTool.TYPING)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(32.dp),
+                        color = LocalCall.current.surface.copy(alpha = 0.93f),
+                        border = BorderStroke(1.dp, LocalCall.current.line),
+                        shadowElevation = 12.dp,
+                        modifier = Modifier.fillMaxWidth().testTag(StagePaths.TOOLS),
+                    ) {
+                        StageToolBar(
+                            selected = sheetFor,
+                            available = available,
+                            onSelect = { tool ->
+                                lastTool = tool
+                                when (tool) {
+                                    // The sheet shows the whole toolset; its group opens first for language, pictures and emoji.
+                                    StageTool.LANGUAGE, StageTool.PICTURES, StageTool.EMOJI -> sheetFor = tool
+                                    StageTool.DRAWING -> onDraw?.invoke()
+                                    StageTool.TYPING -> onWrite?.invoke()
+                                }
+                            },
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                        )
+                    }
                 }
             }
         }
 
-        AnimatedVisibility(controls, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) { Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = LocalCall.current.surface.copy(alpha = 0.93f),
-            border = BorderStroke(1.dp, LocalCall.current.line),
-            shadowElevation = 12.dp,
-            modifier = Modifier
-                .navigationBarsPadding()
-                .padding(bottom = 16.dp, start = 16.dp, end = 16.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CallActionButton("water", cardLabel(content, "water", lang), Color(0xFF0369A1), highlight = false) {
-                    answer("water")
-                }
-                CallActionButton("food", cardLabel(content, "food", lang), Color(0xFFD97706), highlight = false) {
-                    answer("food")
-                }
-                if (!statement) {
-                    CallActionButton("yes", cardLabel(content, "yes", lang), Color(0xFF15803D), highlight = false) {
-                        answer("yes")
-                    }
-                    CallActionButton("no", cardLabel(content, "no", lang), Color(0xFFB91C1C), highlight = false) {
-                        answer("no")
-                    }
-                }
-                CallActionButton("express", cardLabel(content, "help", lang), Color(0xFF7C3AED), highlight = false) {
+        if (sheetFor != null) {
+            StageToolSheet(
+                open = true,
+                initial = sheetFor,
+                content = content,
+                lang = lang,
+                pictureCards = pictureCards,
+                onLanguage = { code -> onLanguage?.invoke(code) },
+                onCard = { card -> answer(card) },
+                onDraw = onDraw,
+                onWrite = onWrite,
+                onExpress = {
+                    sheetFor = null
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onOpenExpressBoard()
-                }
-            }
-        } }
+                },
+                onDismiss = { sheetFor = null },
+            )
+        }
     }
 }
 
