@@ -2,9 +2,16 @@ package app.signsetu.assistant
 
 /** Swaps what the officer's phone knows to be personal for stand-ins before text leaves it, and swaps them back
  * in what returns. */
-class Pseudonymizer(names: Collection<String>, details: Collection<String> = emptyList()) {
+class Pseudonymizer(
+    names: Collection<String>,
+    details: Collection<String> = emptyList(),
+    /** Values that identify the officer or the phone: masked even when short, as a service number often is. */
+    identifiers: Collection<String> = emptyList(),
+) {
     private val known = names.map { it.trim() }.filter { it.length >= 2 }.distinct()
     private val extra = details.map { it.trim() }.filter { it.length >= 3 && it.any(Char::isLetter) && it !in known }.distinct()
+    // A service number or key is shorter than the digit rule below and has no letters, so it is masked by value.
+    private val ids = identifiers.map { it.trim() }.filter { it.length >= 2 && it !in known && it !in extra }.distinct()
     private var forward: Map<Regex, String>? = null
     private val back = LinkedHashMap<String, String>()
 
@@ -22,6 +29,11 @@ class Pseudonymizer(names: Collection<String>, details: Collection<String> = emp
             back[tag] = value
             standIn.putIfAbsent(value, tag)
         }
+        for ((i, value) in ids.withIndex()) {
+            val tag = "[id ${i + 1}]"
+            back[tag] = value
+            standIn.putIfAbsent(value, tag)
+        }
         // Longest first, so a full name is replaced before its parts.
         return standIn.entries.sortedByDescending { it.key.length }.associate { (part, tag) -> word(part, RegexOption.IGNORE_CASE) to tag }
     }
@@ -32,7 +44,8 @@ class Pseudonymizer(names: Collection<String>, details: Collection<String> = emp
         for ((re, tag) in map) out = re.replace(out, tag)
         for ((re, label) in PATTERNS) {
             out = re.replace(out) { m ->
-                if (label == "number" && m.value.count(Char::isDigit) < MIN_DIGITS) return@replace m.value
+                // A day-month-year shaped token (2026-11-20, 20/11/2026) survives; every other long digit run is masked.
+                if (label == "number" && (DATE.matches(m.value.trim()) || m.value.count(Char::isDigit) < MIN_DIGITS)) return@replace m.value
                 val tag = "[$label ${back.size + 1}]"
                 back[tag] = m.value
                 tag
@@ -54,6 +67,8 @@ class Pseudonymizer(names: Collection<String>, details: Collection<String> = emp
         val STAND_INS = listOf("Ravi", "Arun", "Kiran", "Gopal", "Mohan")
         fun word(text: String, vararg options: RegexOption) =
             Regex("""(?<![\p{L}\p{M}\p{N}])""" + Regex.escape(text) + """(?![\p{L}\p{M}\p{N}])""", options.toSet())
+        // A date has the hyphens the digit rule allows, so it would read as one long number; its shape is kept as it is.
+        val DATE = Regex("""\d{1,4}[-/]\d{1,2}[-/]\d{1,4}""")
         // Order matters: an email or address is masked before the digit rule can cut into it. \p{Nd} covers Devanagari digits.
         val PATTERNS = listOf(
             Regex("""[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.\p{L}{2,}""") to "email",

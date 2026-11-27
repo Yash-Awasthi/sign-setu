@@ -45,6 +45,7 @@ import app.signsetu.data.content.planText
 import app.signsetu.data.content.negatedText
 import app.signsetu.data.content.questionKind
 import app.signsetu.data.session.Profile
+import app.signsetu.data.settings.SwitchAccess
 import app.signsetu.sign.SignChoice
 import app.signsetu.sign.SignWindow
 import app.signsetu.ui.avatar.AVATAR_ASPECT
@@ -90,6 +91,10 @@ fun Stage(
     onNeed: (String) -> Unit = onCard,
     /** What the camera read, for the officer to accept (VideoCallStage). */
     onCameraRead: (card: String, cue: String?) -> Unit = { _, _ -> },
+    /** How the subject steps through the answers with one switch, from the accessibility settings. */
+    switchAccess: SwitchAccess = SwitchAccess.OFF,
+    /** The officer's under-18 mark; defaults to the event-derived value for callers on this phone. */
+    child: Boolean = ui.child,
 ) {
     val lang = ui.session.subjectLang
     val profile = ui.session.profile
@@ -102,7 +107,7 @@ fun Stage(
     val drawn = remember(pending) { mutableStateListOf<DrawStroke>() }
     // A young child is not asked to write; anyone else, signers above all, can answer in their own words.
     // A ground rule asks for no answer, so it opens no other way to answer.
-    val canWrite = pending != null && !ui.child && rule == null
+    val canWrite = pending != null && !child && rule == null
     // A Yes under a right would read as the person accepting or waiving it; it is only shown.
     val rightsNotice = (pending as? Pending.Ask)?.question?.takeIf(content::isRights)?.let { content.subjectText("rights_interpreter", lang) }
     // The introduction, ground rules and rights only tell; Yes and No under them would ask for an answer nobody asked for.
@@ -114,7 +119,7 @@ fun Stage(
     var replays by remember(pending) { mutableIntStateOf(0) }
     // Each time the character finishes an item it waits, then signs it again, a few times at most.
     var finishedPlays by remember(pending) { mutableIntStateOf(0) }
-    StagePace.forSession(ui.session.id, initialPace(profile, gestureSpeed, ui.child))
+    StagePace.forSession(ui.session.id, initialPace(profile, gestureSpeed, child))
     val pace = StagePace.speed.floatValue
     // A tapped word plays alone at half speed; the sentence clock waits until it is done.
     var focus by remember(pending) { mutableStateOf<WordBeat?>(null) }
@@ -132,9 +137,18 @@ fun Stage(
     val context = LocalContext.current
     var showExpressBoard by rememberSaveable { mutableStateOf(false) }
 
+    // Escape backs out of whatever the person opened over the answers, the same way the Back gesture does.
+    val escape: () -> Unit = {
+        when {
+            showExpressBoard -> showExpressBoard = false
+            drawing || drawingSent -> { drawing = false; drawingSent = false }
+            writing -> writing = false
+        }
+    }
+
     // A young child is not startled by a buzz in the hand.
     LaunchedEffect(ui.answeredYes, ui.answeredCard) {
-        if (!ui.child) buzzPattern(ui.answeredYes, ui.answeredCard)?.let { buzz(context, it) }
+        if (!child) buzzPattern(ui.answeredYes, ui.answeredCard)?.let { buzz(context, it) }
     }
 
     val speech = rememberSpeechPlayer()
@@ -149,7 +163,8 @@ fun Stage(
     LaunchedEffect(pending, lang) {
         val typed = (pending as? Pending.FreeText)?.text
         if (audio == null && typed != null) {
-            val online = cloud.speak(typed, lang)
+            // A sentence with a name or detail the session knows is never sent out to be spoken; it is said offline instead.
+            val online = cloud.speak(typed, lang, subjectNames(ui.events, content, lang), subjectDetails(ui.events, content, lang))
             if (online != null) speech.playBytes(online) else speech.speakOffline(typed, null)
         }
     }
@@ -294,7 +309,9 @@ fun Stage(
             while (true) {
                 val t = withFrameNanos { now -> (now - start) / 1e9f * pace } - LEAD_IN
                 if (t >= end) break
-                idleLit.value = p.beats.lastOrNull { t >= it.start }?.range?.takeIf { !it.isEmpty() }?.let { CaptionLight(idleShown, it) }
+                val lit = p.beats.lastOrNull { t >= it.start }?.range?.takeIf { !it.isEmpty() }?.let { CaptionLight(idleShown, it) }
+                // The light holds for a whole word: a new instance of the same word would recompose the stage every frame.
+                if (!sameLight(lit, idleLit.value)) idleLit.value = lit
             }
             idleLit.value = null
         }
@@ -402,10 +419,9 @@ fun Stage(
                 hearing = null
                 if (ui.chosenLanguage != null) return@LaunchedEffect
                 delay(1_500)
-                for (l in content.languages) {
-                    val audio = content.greetingAudio(l.code) ?: continue
-                    hearing = l.code
-                    speech.play(audio)
+                for (step in finderTour(content)) {
+                    hearing = step.code
+                    step.audio?.let { speech.play(it) }
                     delay(GREETING_STEP_MS)
                 }
                 hearing = null
@@ -420,7 +436,7 @@ fun Stage(
         }
         item.choices.isNotEmpty() && !signing && !settled -> { m ->
             Column(m, verticalArrangement = Arrangement.spacedBy(Space.md)) {
-                ChoiceGrid(item.choices, item.numbers, ui.answeredCard, content, lang, pick, Modifier.weight(1f), picked)
+                ChoiceGrid(item.choices, item.numbers, ui.answeredCard, content, lang, pick, Modifier.weight(1f), picked, switchAccess = switchAccess, onEscape = escape)
                 pauseRow()
             }
         }
@@ -451,7 +467,11 @@ fun Stage(
             onCameraRead = onCameraRead,
             onNeed = onNeed,
             onMessages = onOfficer,
+            switchAccess = switchAccess,
+            covered = paused || showExpressBoard,
+            onEscape = escape,
             cameraOn = cameraOn,
+            child = child,
             onNext = onNextRule.takeIf { rule != null },
             statement = statement,
             rightsNotice = rightsNotice,
@@ -507,6 +527,11 @@ private const val AUTO_REPEATS = 2
 
 /** Recorded speech below normal speed only goes to 0.75: slower than that, words smear. */
 private fun audioRate(pace: Float) = if (pace < 1f) 0.75f else 1f
+
+/** Whether [b] lights the same word of the same text as [a]. [CaptionLight] compares by identity, so the same word
+ * must be recognised by its text and range before it is stored again. */
+internal fun sameLight(a: CaptionLight?, b: CaptionLight?) =
+    a === b || (a != null && b != null && a.text == b.text && a.range == b.range)
 
 /** After the last picture tapped, how long the tiles wait for another before the call comes back. */
 private const val PICK_SETTLE_MS = 5_000L

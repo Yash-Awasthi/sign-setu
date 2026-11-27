@@ -52,8 +52,8 @@ class ReportSeal(val qr: String, val lines: List<String>)
 class ReportSection(val title: String, val header: List<String>, val rows: List<List<String>>)
 
 /** Writes the report beside its name and gives it the name only once every byte is on the disk: a full disk, a
- * write that fails or the app being killed mid-export leaves no half PDF for the share sheet to send, and no part file
- * behind once the next export starts (and none at all after a restart, which empties the export folder). */
+ * write that fails or the app being killed mid-export leaves no half PDF for the share sheet to send, and a part left by
+ * a dead write is cleared once it is past its grace period (and every one at a restart, which empties the folder). */
 internal fun writeReport(
     dir: File,
     name: String,
@@ -95,7 +95,14 @@ class SessionReport(private val context: Context) {
     ): File =
         withContext(Dispatchers.IO) {
             purgeStaleExports()
-            val pdf = render(rows, text, drawing, section, aiSummary, certificateText, chainDigest, seal, attachments)
+            // Closed here, not inside render(): a throw while laying out a page would otherwise leave the native
+            // document open until the collector ran.
+            val doc = PdfDocument()
+            val pdf = try {
+                render(doc, rows, text, drawing, section, aiSummary, certificateText, chainDigest, seal, attachments)
+            } finally {
+                doc.close()
+            }
             val dir = exportsDir(context).apply { mkdirs() }
             try {
                 writeReport(dir, "sign-setu-report-${System.currentTimeMillis()}.pdf", pdf)
@@ -105,6 +112,7 @@ class SessionReport(private val context: Context) {
         }
 
     private suspend fun render(
+        pdf: PdfDocument,
         rows: List<ReportRow>,
         text: ReportText,
         drawing: suspend (Long) -> ByteArray?,
@@ -115,7 +123,6 @@ class SessionReport(private val context: Context) {
         seal: ReportSeal?,
         attachments: List<Pair<String, ByteArray>>,
     ): ByteArray {
-        val pdf = PdfDocument()
         val pages = mutableListOf<PdfDocument.Page>()
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 17f; typeface = Typeface.DEFAULT_BOLD }
         val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f }
@@ -320,7 +327,7 @@ class SessionReport(private val context: Context) {
         page?.let { pdf.finishPage(it) }
 
         // Page numbers need the final count, so they are written after the PDF is laid out, by PdfBox.
-        val bytes = ByteArrayOutputStream().use { out -> pdf.writeTo(out); pdf.close(); out.toByteArray() }
+        val bytes = ByteArrayOutputStream().use { out -> pdf.writeTo(out); out.toByteArray() }
         return numberPages(bytes, text, recordDigest(rows), chainDigest, seal?.qr, attachments)
     }
 
@@ -359,9 +366,16 @@ class SessionReport(private val context: Context) {
 
     /** a report left behind by an earlier export is deleted after 15 minutes. */
     private fun purgeStaleExports() {
-        val cutoff = System.currentTimeMillis() - 15 * 60 * 1000L
-        // A part file is never shareable, so it goes whatever its age: it can only be a write that never finished.
-        exportsDir(context).listFiles()?.forEach { if (it.isFile && (it.name.endsWith(PART) || it.lastModified() < cutoff)) it.delete() }
+        val now = System.currentTimeMillis()
+        val cutoff = now - 15 * 60 * 1000L
+        // A part file can be this export's own write, or another one still running, so only a part older than the grace
+        // period is a write that died.
+        val partCutoff = now - ExportSweeper.PART_GRACE_MS
+        exportsDir(context).listFiles()?.forEach {
+            if (!it.isFile) return@forEach
+            val dead = if (it.name.endsWith(PART)) it.lastModified() < partCutoff else it.lastModified() < cutoff
+            if (dead) it.delete()
+        }
     }
 
     companion object {
@@ -392,7 +406,9 @@ private fun decodeForPage(bytes: ByteArray, width: Int): android.graphics.Bitmap
 fun recordDigest(rows: List<ReportRow>): String {
     val md = MessageDigest.getInstance("SHA-256")
     for (r in rows) with(r.event) {
-        md.update(listOf(id, ts, type, source, lang, text, cardId, lexiconId, drawingId, itemId, reason, shownId, via, r.detail).joinToString("").toByteArray())
+        // Each field carries its length, so ab+c and a+bc cannot hash the same: the boundary is in the bytes.
+        md.update(listOf(id, ts, type, source, lang, text, cardId, lexiconId, drawingId, itemId, reason, shownId, via, r.detail)
+            .joinToString("") { field -> field?.let { "${it.toString().length}:$it" } ?: "-1:" }.toByteArray())
         md.update(byteArrayOf(0x1e))
     }
     return md.digest().copyOf(8).toHexString().chunked(4).joinToString("-")

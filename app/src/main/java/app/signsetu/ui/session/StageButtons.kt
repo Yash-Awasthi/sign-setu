@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -64,13 +65,14 @@ import app.signsetu.ui.theme.Radius
 import app.signsetu.ui.theme.StageTones
 
 @Composable
-internal fun ChoiceTile(cardId: String, label: String?, chosen: Boolean, onClick: () -> Unit, modifier: Modifier, name: String? = label) {
+internal fun ChoiceTile(cardId: String, label: String?, chosen: Boolean, onClick: () -> Unit, modifier: Modifier, name: String? = label, focused: Boolean = false) {
     val answer = LocalAnswerColors.current
     PressableSurface(
         onClick = onClick,
         shape = RoundedCornerShape(Radius.r20),
         color = Color.White,
         border = if (chosen) BorderStroke(Space.xs, answer.selection) else TileEdge,
+        focused = focused,
         modifier = modifier.heightIn(min = Space.s96).semantics {
             role = Role.Button
             (label ?: name)?.let { contentDescription = it }
@@ -92,13 +94,14 @@ internal fun ChoiceTile(cardId: String, label: String?, chosen: Boolean, onClick
 }
 
 @Composable
-internal fun NumberButton(digit: String, chosen: Boolean, onClick: () -> Unit, modifier: Modifier) {
+internal fun NumberButton(digit: String, chosen: Boolean, onClick: () -> Unit, modifier: Modifier, focused: Boolean = false) {
     val answer = LocalAnswerColors.current
     PressableSurface(
         onClick = onClick,
         shape = CircleShape,
         color = if (chosen) answer.selection else Color.White,
         border = if (chosen) null else TileEdge,
+        focused = focused,
         modifier = modifier.aspectRatio(1f).semantics {
             role = Role.Button
             contentDescription = digit
@@ -120,13 +123,14 @@ internal fun PauseRow(content: ContentBundle, lang: String, chosenCard: String?,
 
 /** A picture over its word, for the three answers that keep a conversation honest. */
 @Composable
-internal fun StripAnswer(cardId: String, label: String?, name: String, chosen: Boolean, onClick: () -> Unit, modifier: Modifier) {
+internal fun StripAnswer(cardId: String, label: String?, name: String, chosen: Boolean, onClick: () -> Unit, modifier: Modifier, focused: Boolean = false) {
     val answer = LocalAnswerColors.current
     PressableSurface(
         onClick = onClick,
         shape = RoundedCornerShape(Radius.r20),
         color = answer.unsure,
         border = if (chosen) BorderStroke(Space.s3, answer.onUnsure) else null,
+        focused = focused,
         modifier = modifier.height(Space.s76).semantics {
             role = Role.Button
             contentDescription = label ?: name
@@ -149,12 +153,14 @@ internal fun SmallAnswer(
     icon: Painter? = null,
     /** A short word under the picture, for buttons too narrow for a label beside it. */
     caption: String? = null,
+    focused: Boolean = false,
 ) {
     PressableSurface(
         onClick = onClick,
         shape = Radius.pill,
         color = color,
         border = if (chosen) BorderStroke(Space.s3, onColor) else null,
+        focused = focused,
         modifier = modifier.height(height).semantics {
             role = Role.Button
             contentDescription = label ?: name
@@ -163,11 +169,11 @@ internal fun SmallAnswer(
     ) {
         if (caption != null) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             CardImage(cardId, Modifier.size(Space.s26))
-            Text(caption, fontSize = TypeSize.s11, lineHeight = TypeSize.s12, color = onColor, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(horizontal = Space.xs))
+            Text(caption, fontSize = TypeSize.s11, lineHeight = TypeSize.s12, color = onColor, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(horizontal = Space.xs), style = LocalTextStyle.current.copy(textDirection = LocalSubjectTextDirection.current))
         } else Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) Icon(icon, null, tint = onColor, modifier = Modifier.size(Space.s30))
             else CardImage(cardId, Modifier.size(if (label != null) Space.s30 else Space.s40))
-            label?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = onColor, modifier = Modifier.padding(start = Space.sm)) }
+            label?.let { Text(it, style = MaterialTheme.typography.labelLarge.copy(textDirection = LocalSubjectTextDirection.current), color = onColor, modifier = Modifier.padding(start = Space.sm)) }
         }
     }
 }
@@ -181,6 +187,8 @@ internal fun PressableSurface(
     modifier: Modifier = Modifier,
     border: BorderStroke? = null,
     shadowElevation: Dp = Space.none,
+    /** A keyboard or switch is on this control: it wears the focus ring round its own shape. */
+    focused: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -195,7 +203,7 @@ internal fun PressableSurface(
         border = border,
         shadowElevation = shadowElevation,
         interactionSource = interaction,
-        modifier = modifier.graphicsLayer {
+        modifier = modifier.focusRing(focused, shape).graphicsLayer {
             scaleX = scale
             scaleY = scale
         },
@@ -207,7 +215,7 @@ internal fun PressableSurface(
 internal fun LanguageGrid(content: ContentBundle, chosen: String?, modifier: Modifier, onLanguage: (String) -> Unit) {
     val answer = LocalAnswerColors.current
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-        content.languages.chunked(3).forEach { row ->
+        languageTiles(content).chunked(3).forEach { row ->
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                 row.forEach { l ->
                     val selected = chosen == l.code
@@ -217,7 +225,10 @@ internal fun LanguageGrid(content: ContentBundle, chosen: String?, modifier: Mod
                         color = Color.White,
                         border = if (selected) BorderStroke(Space.xs, answer.selection) else TileEdge,
                         shadowElevation = Space.hair,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        modifier = Modifier.weight(1f).fillMaxHeight().semantics {
+                            role = Role.Button
+                            this.selected = selected
+                        },
                     ) {
                         Column(Modifier.padding(horizontal = Space.s6), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             Text(l.name, fontFamily = Baloo, fontWeight = FontWeight.SemiBold, fontSize = TypeSize.s19, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)

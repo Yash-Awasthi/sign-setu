@@ -22,9 +22,12 @@ import app.signsetu.data.content.ContentRepository
 import app.signsetu.data.session.DatabaseKey
 import app.signsetu.data.session.DeviceSeal
 import app.signsetu.net.BrainClient
+import app.signsetu.net.IrohBrain
 import app.signsetu.data.session.RetentionJob
 import app.signsetu.data.session.SessionDatabase
 import app.signsetu.data.session.SessionRepository
+import app.signsetu.data.session.LocalRetention
+import app.signsetu.data.session.Provenance
 import app.signsetu.data.settings.SettingsStore
 import app.signsetu.camera.LandmarkTracker
 import app.signsetu.camera.LandmarkTrackers
@@ -32,6 +35,10 @@ import app.signsetu.data.content.SignLanguage
 import app.signsetu.sign.SignReader
 import app.signsetu.sign.SignReaders
 import app.signsetu.export.SessionReport
+import app.signsetu.export.ExportSweeper
+import app.signsetu.export.FileExportStore
+import app.signsetu.export.MediaStoreExportStore
+import app.signsetu.gloss.DebugRecorder
 import app.signsetu.pair.ByeReason
 import app.signsetu.pair.Identity
 import app.signsetu.pair.LinkRole
@@ -66,7 +73,7 @@ class SignSetuApp : Application() {
         // iroh reads network state through the app's context; nothing connects until a brain is paired by ticket.
         app.signsetu.net.IrohBrain.init(this)
         // Debug builds record sign windows for the evaluation set (docs/15-gloss-to-text.md); release builds never do.
-        if (BuildConfig.DEBUG) app.signsetu.gloss.DebugRecorder.dir = getExternalFilesDir("recordings")
+        if (BuildConfig.DEBUG) app.signsetu.gloss.DebugRecorder.dir = app.signsetu.gloss.DebugRecorder.folder(this)
         container = AppContainer(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(container)
         RetentionJob.schedule(this)
@@ -81,7 +88,19 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
     val models = ModelStore(app)
     /** The optional sentence helper, imported separately from the assistant's model. */
     val sentenceModel = ModelStore(app, "sentence", ModelStore.KNOWN_SENTENCE_MODELS)
-    val onlineAssistant = OnlineAssistant({ settings.current().onlineAssistant }, BuildConfig.GATEWAY_URL, UrlHttp(), KeystoreVault(app), Direct(BuildConfig.ASSIST_URL, BuildConfig.ASSIST_MODEL, ""), KeystoreVault(app, "assist.bin", "signsetu.assist.key")) { isOnline(app) }
+    /** The gateway enrolment token and the officer's own service key, held as fields so Clear all data can erase them. */
+    private val gatewayVault = KeystoreVault(app)
+    private val assistVault = KeystoreVault(app, "assist.bin", "signsetu.assist.key")
+    val onlineAssistant = OnlineAssistant(
+        { settings.current().onlineAssistant },
+        BuildConfig.GATEWAY_URL,
+        UrlHttp(),
+        gatewayVault,
+        Direct(BuildConfig.ASSIST_URL, BuildConfig.ASSIST_MODEL, ""),
+        assistVault,
+        online = { isOnline(app) },
+        identifiers = { listOfNotNull(officerId.takeIf { it.isNotBlank() }, deviceKeyId) },
+    )
     val assistant = Assistant(models, onlineAssistant)
     /** The station's local brain, when paired (Settings, Local AI brain). */
     val brain = BrainClient(KeystoreVault(app, "brain.bin", "signsetu.brain.key"))
@@ -126,6 +145,10 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
     /** Signs recorded for training, uploaded only on the signer's opt-in. */
     val contributions = Contributions(File(app.filesDir, "contrib"), BuildConfig.GATEWAY_URL, UrlHttp(), KeystoreVault(app), { isOnline(app) }, scope)
 
+    /** The officer's service number as last read from Settings; short enough to escape a digit rule, so masked by value. */
+    @Volatile private var officerId = ""
+    private val deviceKeyId: String? by lazy { DeviceSeal.fingerprint()?.take(16) }
+
     private val warmStarted = AtomicBoolean(false)
     private val _warmDone = MutableStateFlow(false)
     /** True once the content bundle, the landmark model and every sign reader finished loading, or failed to. */
@@ -150,7 +173,13 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
         scope.launch(Dispatchers.IO) { settings.current().let { onlineAssistant.restoreCustom(it.devAiUrl, it.devAiModel); brain.setOn(it.stationLink) } }
         // The officer's choice of what goes to the station applies as soon as it changes in Settings.
         scope.launch {
-            settings.settings.collect { s -> brain.setAllowed(BrainClient.Feature.entries.filter { it == BrainClient.Feature.GLOSS || (if (it == BrainClient.Feature.PLAN) "llm" else it.key) !in s.stationOff }.toSet()) }
+            settings.settings.collect { s ->
+                officerId = s.officerId
+                brain.setAllowed(BrainClient.Feature.entries.filter { it == BrainClient.Feature.GLOSS || (if (it == BrainClient.Feature.PLAN) "llm" else it.key) !in s.stationOff }.toSet())
+                // The store is the truth for the officer's switch too: Clear all data resets it, so a live client must
+                // not keep sending. Only on a real change, because setOn restarts the heartbeat.
+                if (brain.state.value.on != s.stationLink) brain.setOn(s.stationLink)
+            }
         }
         onlineAssistant.station = { system, user, maxTokens, timeoutMs, names, details -> brain.chat(system, user, maxTokens, timeoutMs, names, details) }
         onlineAssistant.stationUp = { brain.can(BrainClient.Feature.LLM) }
@@ -164,7 +193,14 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
                 }
             })
         }
-        contributions.kick()
+        // A release build records nothing; a queue left by a debug install is discarded rather than sent. Both touch
+        // files, so they start off the main thread; plaintext copies and local captures are swept with them.
+        scope.launch(Dispatchers.IO) {
+            contributions.restrictToDebug(BuildConfig.DEBUG)
+            contributions.kick()
+            sweepExports(settings.current().retentionHours)
+            sweepLocalCaptures()
+        }
         warm()
     }
     private var database: SessionDatabase? = null
@@ -209,11 +245,13 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
             if (epoch != started) { db.close(); return@withContext }
             val repo = SessionRepository(
                 db.dao(), onSessionStarted = { settings.setNewestSessionAt(it) },
-                provenance = { provenanceLine(app, settings.current().officerId) }, signer = { line -> DeviceSeal.sign(line) },
+                provenance = { provenance().line() }, signer = { line -> DeviceSeal.sign(line) },
+                // Saved once, the training record and debug capture folders do not wait for the next start.
+                onSessionEnded = { withContext(Dispatchers.IO) { sweepLocalCaptures() } },
             )
             repo.purgeExpired(settings.current().retentionHours)
-            // Exported reports are only needed while the share sheet hands them over.
-            SessionReport.exportsDir(app).deleteRecursively()
+            // A cached share copy is no longer needed once the app is locked; saved copies follow retention.
+            sweepExports(settings.current().retentionHours, cacheMaxAgeMs = 0)
             withContext(Dispatchers.Main) {
                 if (epoch != started) { db.close(); return@withContext }
                 database = db
@@ -226,8 +264,8 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
         if (unwrapped.reset) _keyReset.value = true
         // Once per process: an officer without a lock screen is not stopped at every unlock.
         if (databaseKey.unbound && !unboundTold) { unboundTold = true; _keyUnbound.value = true }
-        // SQLCipher clears the key bytes itself once the database is open.
-        SessionDatabase.open(app, unwrapped.key, onDestructiveMigration = { _downgraded.value = true }).also { db ->
+        // SQLCipher keeps this array to key any later connection, so it gets its own copy; `use` then zeroes ours.
+        SessionDatabase.open(app, unwrapped.key.copyOf(), onDestructiveMigration = { _downgraded.value = true }).also { db ->
             runCatching { db.openHelper.writableDatabase }.onFailure { db.close(); throw it }
         }
     }
@@ -285,6 +323,8 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
         _sessions.value = null
         officerLink?.let { endLink() }
         scope.launch { models.release() }
+        // The raw station identity is not left in memory for the rest of the process; key() reads it back from the vault.
+        scope.launch(Dispatchers.IO) { IrohBrain.dropKey() }
         landmarkTrackerOrNull()?.let { scope.launch(Dispatchers.Default) { it.close() } }
         val db = database
         database = null
@@ -292,14 +332,70 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
         scope.launch { delay(1_000); db?.close() }
     }
 
-    fun clearAllData() {
+    /** The wipe in Settings. [credentials] also erases the gateway enrolment token, the officer's own service key and the
+     * station pairing; the automatic retention wipe passes false, so it never forces the officer to enrol again. */
+    fun clearAllData(credentials: Boolean = true) {
         val open = database
         lock()
         // Delete the file only once nothing has it open: an unlinked SQLite file stays readable until it is closed.
         runCatching { open?.close() }
         databaseKey.destroy()
+        // A wipe destroys the key, so the next unlock may create an unbound one and must warn again.
+        unboundTold = false
+        _keyUnbound.value = false
         SessionReport.exportsDir(app).deleteRecursively()
+        // The stores outside the database are swept off the main thread; the saved Documents copies need MediaStore.
+        val now = System.currentTimeMillis()
+        scope.launch(Dispatchers.IO) {
+            settings.clear()
+            // After the settings store, so its collector cannot turn the station back on between the two clears.
+            if (credentials) {
+                gatewayVault.clear()
+                assistVault.clear()
+                onlineAssistant.clearCustom()
+                brain.forget()
+                // Last: the phone's own station identity goes too, so the station no longer knows the wiped phone.
+                IrohBrain.forget()
+            }
+            ExportSweeper.sweep(MediaStoreExportStore(app), now, 0)
+            contributions.discardAll()
+            DebugRecorder.folder(app)?.let { LocalRetention.purgeAll(it) }
+        }
     }
+
+    /** Cached share PDFs live briefly; the saved Documents copies follow the session retention, and 0 keeps them. */
+    private suspend fun sweepExports(retentionHours: Int, cacheMaxAgeMs: Long = ExportSweeper.CACHE_MAX_AGE_MS) =
+        withContext(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            ExportSweeper.sweep(FileExportStore(SessionReport.exportsDir(app)), now, cacheMaxAgeMs)
+            if (retentionHours > 0) {
+                ExportSweeper.sweep(MediaStoreExportStore(app), now, retentionHours.toLong() * 3_600_000L)
+            }
+        }
+
+    /** Training landmarks and debug captures sit outside the encrypted database, so retention has to reach them here. */
+    private fun sweepLocalCaptures(nowMs: Long = System.currentTimeMillis()) {
+        contributions.purgeExpired(nowMs)
+        DebugRecorder.folder(app)?.let {
+            // A release build over an old debug install clears the landmark captures it will never read.
+            if (BuildConfig.DEBUG) LocalRetention.purge(it, nowMs, LocalRetention.DEBUG_RECORDING_MAX_AGE_MS)
+            else LocalRetention.purgeAll(it)
+        }
+    }
+
+    /** What every record says about the phone and the officer, as named fields; the same line is stored and exported. */
+    private suspend fun provenance() = Provenance(
+        app = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        content = contentHash(),
+        deviceKey = deviceKeyId,
+        officer = settings.current().officerId.takeIf { it.isNotBlank() },
+    )
+
+    private fun contentHash(): String = runCatching {
+        app.assets.open("content/manifest.json").use {
+            java.security.MessageDigest.getInstance("SHA-256").digest(it.readBytes()).toHexString().take(16)
+        }
+    }.getOrDefault("none")
 
     init {
         app.registerComponentCallbacks(this)
@@ -339,13 +435,17 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
      * Runs at every return to the foreground and hourly from [RetentionJob]. */
     fun sweepRetention() = scope.launch {
         val current = settings.current()
+        withContext(Dispatchers.IO) {
+            sweepExports(current.retentionHours)
+            sweepLocalCaptures()
+        }
         sessions.value?.let { repo ->
             repo.purgeExpired(current.retentionHours)
             return@launch
         }
         if (allSessionsExpired(System.currentTimeMillis(), current.newestSessionAt, current.retentionHours)) {
             // lock() touches the link and the UI's state, which live on the main thread.
-            withContext(Dispatchers.Main) { clearAllData() }
+            withContext(Dispatchers.Main) { clearAllData(credentials = false) }
             settings.setNewestSessionAt(0L)
         }
     }
@@ -363,14 +463,4 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
         const val RELOCK_IN_SESSION_MS = 30 * 60 * 1000L
         const val TAG = "SignSetu"
     }
-}
-
-/** App build, content bundle and device key, so a record names what produced it, and the officer when they chose to be named. */
-private fun provenanceLine(context: android.content.Context, officerId: String): String {
-    val content = runCatching {
-        context.assets.open("content/manifest.json").use { java.security.MessageDigest.getInstance("SHA-256").digest(it.readBytes()).toHexString().take(16) }
-    }.getOrDefault("none")
-    val key = DeviceSeal.fingerprint()?.take(16) ?: "none"
-    return "app ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}), content $content, device key $key" +
-        (officerId.takeIf { it.isNotBlank() }?.let { ", officer $it" } ?: "")
 }
