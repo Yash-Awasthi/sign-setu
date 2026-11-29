@@ -104,6 +104,8 @@ private fun noticeText(context: Context, n: Notice) = context.getString(when (n)
 fun AppRoot(container: AppContainer) {
     val repo by container.sessions.collectAsStateWithLifecycle()
     val content by produceState<ContentBundle?>(null) { value = container.content.load() }
+    // The home needs languages and the greeting, not the sign bundle: it paints while the rest is parsed.
+    val fastContent by produceState<ContentBundle?>(null) { value = container.content.loadHome() }
     val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
     val link by container.link.collectAsStateWithLifecycle()
     LaunchedEffect(settings?.avatarStyle) {
@@ -114,6 +116,15 @@ fun AppRoot(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val activity = LocalActivity.current
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        // Constructing the WebView blocks the main thread for a second, so it waits for one more frame: the home's
+        // character then takes this warm view instead of building its own.
+        androidx.compose.runtime.withFrameNanos { }
+        if (app.signsetu.ui.avatar.AvatarRenderer.style.value == app.signsetu.ui.avatar.AvatarStyle.AUTO) {
+            app.signsetu.ui.avatar.AvatarViews.prewarm(context)
+        }
+    }
     LaunchedEffect(settings?.appLock) { OfficerAuth.required = settings?.appLock != false }
     LaunchedEffect(settings?.blockScreenshots) {
         val block = settings?.blockScreenshots ?: return@LaunchedEffect
@@ -147,6 +158,7 @@ fun AppRoot(container: AppContainer) {
         SignSetuTheme(dark = dark, theme = settings?.colorTheme ?: ColorTheme.EMERALD, amoled = settings?.amoled == true) {
             val r = repo
             val c = content
+            val f = fastContent
             val s = settings
             val stage = link?.takeIf { it.role == LinkRole.STAGE }
             var tour by rememberSaveable { mutableStateOf(false) }
@@ -158,7 +170,7 @@ fun AppRoot(container: AppContainer) {
                 // The tour holds no records, so it opens before the first unlock.
                 !s.firstRunDone && tour -> app.signsetu.ui.help.HelpScreen(onBack = { tour = false }, startTopic = "tour")
                 !s.firstRunDone -> firstRunState.SaveableStateProvider("firstRun") {
-                    FirstRunScreen(c?.gestures.orEmpty(), onDone = { scope.launch { container.settings.setFirstRunDone() } }, onTour = { tour = true })
+                    FirstRunScreen((c ?: f)?.gestures.orEmpty(), onDone = { scope.launch { container.settings.setFirstRunDone() } }, onTour = { tour = true })
                 }
                 // A stage device never opens the session database or the navigation.
                 stage != null && c != null -> StageDeviceScreen(stage, c, container)
@@ -168,8 +180,8 @@ fun AppRoot(container: AppContainer) {
                     autoPrompt = !s.stageDevice,
                     stageButton = { UseAsStageButton(container) },
                 )
-                c == null -> ScreenSkeleton()
-                else -> Navigation(r, c, s, container)
+                c == null && f == null -> ScreenSkeleton()
+                else -> Navigation(r, c, f, s, container)
             }
             val keyReset by container.keyReset.collectAsStateWithLifecycle()
             if (keyReset && r != null) {
@@ -220,7 +232,7 @@ private fun NoPersonalisedLearning(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Navigation(repo: SessionRepository, content: ContentBundle, settings: AppSettings, container: AppContainer) {
+private fun Navigation(repo: SessionRepository, content: ContentBundle?, fast: ContentBundle?, settings: AppSettings, container: AppContainer) {
     val backStack = rememberNavBackStack(StartKey)
     val scope = rememberCoroutineScope()
     val activity = LocalActivity.current
@@ -254,9 +266,11 @@ private fun Navigation(repo: SessionRepository, content: ContentBundle, settings
         entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
         entryProvider = entryProvider {
             entry<StartKey> {
+                // Languages and the greeting come from the fast load; a session waits for the rest.
+                val shown = content ?: fast ?: return@entry
                 StartScreen(
                     repo = repo,
-                    content = content,
+                    content = shown,
                     expired = container.buildExpired,
                     rooted = container.deviceLooksRooted,
                     cameraWanted = settings.cameraEnabled,
@@ -271,7 +285,7 @@ private fun Navigation(repo: SessionRepository, content: ContentBundle, settings
                         val ctx = LocalContext.current
                         val lang = if (LocalConfiguration.current.locales[0].language == "hi") "hi" else "en"
                         app.signsetu.ui.start.SavedActions(
-                            download = { s -> app.signsetu.ui.session.saveToPhone(ctx, repo, content, lang, container.report, s) },
+                            download = { s -> content?.let { app.signsetu.ui.session.saveToPhone(ctx, repo, it, lang, container.report, s) } },
                             upload = { s, progress ->
                                 // The seal it is sent at: the "i" shows while the session still has that seal.
                                 val root = s.rootHash ?: repo.head(s.id)
@@ -286,13 +300,13 @@ private fun Navigation(repo: SessionRepository, content: ContentBundle, settings
                 )
             }
             entry<PracticeKey> {
-                PracticeScreen(content, onBack = { backStack.removeLastOrNull() })
+                content?.let { PracticeScreen(it, onBack = { backStack.removeLastOrNull() }) }
             }
             entry<SettingsKey> {
                 SettingsScreen(container.settings, container.models, container.sentenceModel, onBack = { backStack.removeLastOrNull() }, onClearAll = { OfficerAuth.confirm(activity, container::clearAllData) }, onPractice = { backStack.add(PracticeKey) }, onSignToType = { backStack.add(SignToTypeKey); Unit }.takeIf { tracker != null }, onAppearance = { backStack.add(AppearanceKey) }, onCallInterpreter = interpreterCall, onRecordSigns = { backStack.add(RecordSignsKey); Unit }.takeIf { tracker != null && app.signsetu.BuildConfig.DEBUG }, repo = repo, onHelp = { backStack.add(HelpKey()) })
             }
             entry<SignToTypeKey> {
-                app.signsetu.ui.practice.SignToTypeScreen(content, tracker, reader, onBack = { backStack.removeLastOrNull() })
+                content?.let { app.signsetu.ui.practice.SignToTypeScreen(it, tracker, reader, onBack = { backStack.removeLastOrNull() }) }
             }
             entry<RecordSignsKey> {
                 app.signsetu.ui.practice.RecordSignsScreen(tracker, container.contributions, onBack = { backStack.removeLastOrNull() })
@@ -304,15 +318,18 @@ private fun Navigation(repo: SessionRepository, content: ContentBundle, settings
                 AppearanceScreen(container.settings, onBack = { backStack.removeLastOrNull() })
             }
             entry<SessionKey> { key ->
-                SessionRoute(
-                    key.id, repo, content, settings, container.report, tracker, reader,
-                    onFavourite = { id -> scope.launch { container.settings.toggleFavourite(id) } },
-                    assistant = container.assistant,
-                    onClosed = { backStack.removeLastOrNull() },
-                    container = container,
-                    onSecondScreen = onSecondScreen,
-                    onCallInterpreter = interpreterCall,
-                )
+                val ready = content
+                if (ready == null) ScreenSkeleton() else {
+                    SessionRoute(
+                        key.id, repo, ready, settings, container.report, tracker, reader,
+                        onFavourite = { id -> scope.launch { container.settings.toggleFavourite(id) } },
+                        assistant = container.assistant,
+                        onClosed = { backStack.removeLastOrNull() },
+                        container = container,
+                        onSecondScreen = onSecondScreen,
+                        onCallInterpreter = interpreterCall,
+                    )
+                }
             }
         },
     )

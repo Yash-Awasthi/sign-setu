@@ -5,8 +5,6 @@ import app.signsetu.ui.session.AnswerAction
 import app.signsetu.ui.session.AnswerKey
 import app.signsetu.ui.session.AnswerOrder
 import app.signsetu.ui.session.DONT_UNDERSTAND
-import app.signsetu.ui.session.MORE
-import app.signsetu.ui.session.NEED_IDS
 import app.signsetu.ui.session.SWITCH_DWELL_MS
 import app.signsetu.ui.session.SWITCH_HOLD_MS
 import app.signsetu.ui.session.SwitchAction
@@ -24,6 +22,12 @@ import org.junit.Test
  */
 class AnswerKeysTest {
 
+    /** The first row: the three ways to say something and the way out. */
+    private val FIRST_ROW = listOf("emoji", "typing", "drawing", "stop")
+
+    /** The second row, after the answers: water and food. */
+    private val NEEDS = listOf("water", "food")
+
     /** Feed [keys] to the order, recording what each did. */
     private fun walk(order: AnswerOrder, from: String, keys: List<AnswerKey>): List<AnswerAction> {
         var at = from
@@ -36,42 +40,36 @@ class AnswerKeysTest {
 
     @Test
     fun theAnswerBarIsWalkedInTheOrderItIsDrawn() {
-        // Every control VideoCallStage can draw: Yes, No, Help and More, the trio, then the pinned needs row.
-        val ids = answerBarIds(signing = false, statement = false, next = false, rights = false, controls = true, moreOpen = true)
-        assertEquals(listOf("yes", "no", "express", MORE, "dont_know", DONT_UNDERSTAND, "wrong") + NEED_IDS, ids)
+        // Every control StageFooter draws: emoji, type, draw and Stop, then Yes, No, water and food.
+        val ids = answerBarIds(signing = false, statement = false, next = false, rights = false)
+        assertEquals(FIRST_ROW + listOf("yes", "no") + NEEDS, ids)
         assertEquals("an id must not appear twice, or two controls share one stop", ids.size, ids.distinct().size)
     }
 
     @Test
-    fun aStatementOffersNoYesAndNoAndNoTrio() {
-        assertEquals(listOf("next") + NEED_IDS, answerBarIds(signing = false, statement = true, next = true, rights = false, controls = false, moreOpen = false))
+    fun aStatementOffersOnlyItsNextAndTheNeeds() {
+        assertEquals(FIRST_ROW + listOf("next") + NEEDS, answerBarIds(signing = false, statement = true, next = true, rights = false))
         assertEquals(
-            "the needs stay reachable while a ground rule is read",
-            listOf("next", "express") + NEED_IDS,
-            answerBarIds(signing = false, statement = true, next = true, rights = false, controls = true, moreOpen = false),
+            "a statement never offers yes or no",
+            FIRST_ROW + NEEDS,
+            answerBarIds(signing = false, statement = true, next = false, rights = false),
         )
-        assertEquals(
-            "a statement never offers yes, no or More",
-            listOf("express") + NEED_IDS,
-            answerBarIds(signing = false, statement = true, next = false, rights = false, controls = true, moreOpen = true),
-        )
-        assertEquals(listOf("done") + NEED_IDS, answerBarIds(signing = true, statement = false, next = false, rights = false, controls = true, moreOpen = false))
+        assertEquals(FIRST_ROW + listOf("done") + NEEDS, answerBarIds(signing = true, statement = false, next = false, rights = false))
     }
 
     @Test
-    fun theExpressBoardKeepsOneSwitchStopAndOnlyWhenTheControlsShow() {
-        val shown = answerBarIds(signing = false, statement = false, next = false, rights = false, controls = true, moreOpen = false)
-        // One step on from No, where the answer row draws it: a dwell or step switch reaches the board.
-        assertEquals("the walk reaches the board from the row", AnswerAction.Move("express"), AnswerOrder(shown, 7).key("no", AnswerKey.NEXT))
-        val hidden = answerBarIds(signing = false, statement = false, next = false, rights = false, controls = false, moreOpen = false)
-        assertTrue("no tile is drawn without the controls, so the walk must not offer it", "express" !in hidden)
+    fun dontUnderstandIsOnTheRowOnlyWhenItCanBeAnswered() {
+        val plain = answerBarIds(signing = false, statement = false, next = false, rights = false)
+        assertTrue("no rights notice, so no unsure answer", DONT_UNDERSTAND !in plain)
+        val rights = answerBarIds(signing = false, statement = false, next = false, rights = true)
+        assertEquals("right after No, where the footer draws it", "no", rights[rights.indexOf(DONT_UNDERSTAND) - 1])
     }
 
     @Test
     fun everyAnswerOnTheBarIsReachedByTabAloneAndTabLeavesAtTheEnd() {
-        val ids = answerBarIds(signing = false, statement = false, next = false, rights = false, controls = true, moreOpen = true)
-        val order = AnswerOrder(ids, 7)
-        val actions = walk(order, "yes", List(ids.size - 1) { AnswerKey.NEXT })
+        val ids = answerBarIds(signing = false, statement = false, next = false, rights = false)
+        val order = AnswerOrder(ids, 4)
+        val actions = walk(order, ids.first(), List(ids.size - 1) { AnswerKey.NEXT })
         assertEquals("every control, in reading order", ids.drop(1), actions.map { (it as AnswerAction.Move).id })
         assertEquals("Tab leaves the bar instead of trapping the person on it", AnswerAction.Ignore, order.key(ids.last(), AnswerKey.NEXT))
     }
@@ -134,20 +132,21 @@ class AnswerKeysTest {
 
     @Test
     fun theWholeBarIsWalkedByKeysToAnAnswer() {
-        val ids = answerBarIds(signing = false, statement = false, next = false, rights = false, controls = true, moreOpen = true)
-        val order = AnswerOrder(ids, 7)
-        // Tab past the trio to "wrong", then Space chooses it.
-        val keys = List(6) { AnswerKey.NEXT } + listOf(AnswerKey.SELECT)
+        val ids = answerBarIds(signing = false, statement = false, next = false, rights = true)
+        val order = AnswerOrder(ids, 4)
+        // Tab past No to Don't understand, then Space chooses it.
+        val keys = List(2) { AnswerKey.NEXT } + listOf(AnswerKey.SELECT)
         val actions = walk(order, "yes", keys)
-        assertEquals(AnswerAction.Choose("wrong"), actions.last())
-        assertEquals(6, actions.count { it is AnswerAction.Move })
+        assertEquals(AnswerAction.Choose(DONT_UNDERSTAND), actions.last())
+        assertEquals(2, actions.count { it is AnswerAction.Move })
     }
 
     @Test
-    fun theMoreControlOpensTheTrioWithOneKey() {
-        val order = AnswerOrder(answerBarIds(signing = false, statement = false, next = false, rights = false, controls = true, moreOpen = true), 6)
-        assertEquals(AnswerAction.Choose(MORE), order.key(MORE, AnswerKey.SELECT))
-        assertEquals(AnswerAction.Move("dont_know"), order.key(MORE, AnswerKey.NEXT))
+    fun theUnsureAnswerIsReachedFromNo() {
+        val order = AnswerOrder(answerBarIds(signing = false, statement = false, next = false, rights = true), 4)
+        assertEquals(AnswerAction.Move("no"), order.key("yes", AnswerKey.NEXT))
+        assertEquals(AnswerAction.Move(DONT_UNDERSTAND), order.key("no", AnswerKey.NEXT))
+        assertEquals(AnswerAction.Choose(DONT_UNDERSTAND), order.key(DONT_UNDERSTAND, AnswerKey.SELECT))
     }
 
     @Test
@@ -203,8 +202,8 @@ class AnswerKeysTest {
 
     @Test
     fun theSwitchWalksTheSameBarTheKeyboardDoes() {
-        val ids = answerBarIds(signing = false, statement = false, next = false, rights = false, controls = true, moreOpen = true)
-        val order = AnswerOrder(ids, 7)
+        val ids = answerBarIds(signing = false, statement = false, next = false, rights = false)
+        val order = AnswerOrder(ids, 4)
         val scan = SwitchScan(order, SwitchAccess.STEP)
         var state = scan.start(0)
         val seen = mutableListOf(scan.id(state))

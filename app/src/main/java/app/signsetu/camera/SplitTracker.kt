@@ -69,7 +69,6 @@ class SplitTracker(private val context: Context, private val fallback: () -> Lan
     // The face task's own clock: video mode needs its timestamps to rise, and it skips frames the others see.
     private var faceLast = Long.MIN_VALUE
     internal val delegates = HashMap<String, Delegate>()
-
     private class FaceRead(val points: List<Offset>, val yaw: Float?, val pitch: Float?, val mouth: List<Float>?)
 
     override fun warm() {
@@ -81,18 +80,18 @@ class SplitTracker(private val context: Context, private val fallback: () -> Lan
         if (opened) return
         opened = true
         // The photo need not show hands: the hand task only has to run on it.
-        hands = hands ?: task(HANDS, { it.detectForVideo(probe(), 0); true }) { m, d ->
+        hands = hands ?: task(HANDS, { probe { image -> it.detectForVideo(image, 0); true } }) { m, d ->
             HandLandmarker.createFromOptions(context, HandLandmarker.HandLandmarkerOptions.builder().setBaseOptions(base(m, d))
                 .setRunningMode(RunningMode.VIDEO).setNumHands(2)
                 // 0.3 let a ghost hand appear in an empty corner; 0.5 is MediaPipe's own default.
                 .setMinHandDetectionConfidence(HAND_CONFIDENCE).setMinHandPresenceConfidence(HAND_CONFIDENCE).setMinTrackingConfidence(HAND_CONFIDENCE).build())
         }
-        pose = pose ?: task(POSE, { it.detectForVideo(probe(), 0).landmarks().isNotEmpty() }) { m, d ->
+        pose = pose ?: task(POSE, { probe { image -> it.detectForVideo(image, 0).landmarks().isNotEmpty() } }) { m, d ->
             PoseLandmarker.createFromOptions(context, PoseLandmarker.PoseLandmarkerOptions.builder().setBaseOptions(base(m, d))
                 .setRunningMode(RunningMode.VIDEO).setNumPoses(1)
                 .setMinPoseDetectionConfidence(0.3f).setMinPosePresenceConfidence(0.3f).setMinTrackingConfidence(0.3f).build())
         }
-        face = face ?: task(FACE, { it.detectForVideo(probe(), 0).faceLandmarks().isNotEmpty() }) { m, d ->
+        face = face ?: task(FACE, { probe { image -> it.detectForVideo(image, 0).faceLandmarks().isNotEmpty() } }) { m, d ->
             FaceLandmarker.createFromOptions(context, FaceLandmarker.FaceLandmarkerOptions.builder().setBaseOptions(base(m, d))
                 .setRunningMode(RunningMode.VIDEO).setNumFaces(1)
                 .setMinFaceDetectionConfidence(0.3f).setMinFacePresenceConfidence(0.3f).setMinTrackingConfidence(0.3f)
@@ -102,11 +101,15 @@ class SplitTracker(private val context: Context, private val fallback: () -> Lan
 
     private fun base(model: ByteBuffer, d: Delegate) = BaseOptions.builder().setModelAssetBuffer(model).setDelegate(d).build()
 
-    // detectForVideo copies nothing, so the bitmap goes once the builder has wrapped it.
-    private fun probe(): MPImage {
-        val bmp = context.assets.open("content/$PROBE").use(BitmapFactory::decodeStream)
-        return try { BitmapImageBuilder(bmp).build() } finally { bmp.recycle() }
+    // The image wraps the bitmap without copying it, and closing the image recycles it, so it lives around the run.
+    private fun probe(run: (MPImage) -> Boolean): Boolean {
+        val bmp = context.assets.open("content/$PROBE").use(BitmapFactory::decodeStream) ?: return false
+        return BitmapImageBuilder(bmp).build().use(run)
     }
+
+    /** A copy for a task to read: MediaPipe recycles the bitmap its image was built from when that image closes. */
+    private fun owned(frame: Bitmap): Bitmap = frame.copy(Bitmap.Config.ARGB_8888, false)
+        ?: error("camera frame cannot be copied")
 
     /** The task on the GPU, kept only if it finds the person in the bundled photo (some GPUs run the graph yet find
      * nothing), else the CPU; once a task has failed on the GPU it stays on the CPU. Null when its file is missing or
@@ -131,7 +134,7 @@ class SplitTracker(private val context: Context, private val fallback: () -> Lan
         val h = hands?.takeIf { pose != null } ?: return instead?.track(frame, timestampMs)
         last = timestampMs
         frameNo++
-        // The face reads its own smaller copy, since the caller reuses [frame] once this returns.
+        // The face reads its own smaller copy: the image recycles the bitmap it closes.
         val f = face
         if (f != null && !faceBusy && frameNo % FACE_EVERY == 0L) {
             faceBusy = true
@@ -140,13 +143,19 @@ class SplitTracker(private val context: Context, private val fallback: () -> Lan
                 try {
                     val ms = maxOf(timestampMs, faceLast + 1).also { faceLast = it }
                     BitmapImageBuilder(copy).build().use { readFaceOr(f, it, ms) }?.let { lastFace = it }
-                } finally { copy.recycle(); faceBusy = false }
+                } finally { faceBusy = false }
             }
         }
         // The body beside the hands, on the same frame, so the arms never trail them.
         val p = pose
-        val body = p?.let { poseThread.submit<List<Offset>?> { BitmapImageBuilder(frame).build().use { image -> it.detectForVideo(image, timestampMs).landmarks().firstOrNull()?.points() } } }
-        val r = runOr(HANDS) { BitmapImageBuilder(frame).build().use { h.detectForVideo(it, timestampMs) } }
+        val body = if (p == null) null else {
+            val copy = owned(frame)
+            poseThread.submit<List<Offset>?> { BitmapImageBuilder(copy).build().use { image ->
+                p.detectForVideo(image, timestampMs).landmarks().firstOrNull()?.points()
+            } }
+        }
+        val handCopy = owned(frame)
+        val r = runOr(HANDS) { BitmapImageBuilder(handCopy).build().use { h.detectForVideo(it, timestampMs) } }
         // A failure on the body thread is handled here, under the lock this thread already holds.
         lastPose = runOr(POSE) { try { body?.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause as? RuntimeException ?: RuntimeException(e.cause) } }
         if (r == null) return null

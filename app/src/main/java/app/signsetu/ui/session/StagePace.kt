@@ -10,6 +10,9 @@ internal val Paces = listOf(0.5f, 0.75f, 1f)
 
 internal fun nextPace(pace: Float): Float = Paces.firstOrNull { it > pace + 0.01f } ?: Paces.first()
 
+/** How a speed reads on a button or a menu row: ½×, ¾× or 1×. */
+internal fun paceLabel(pace: Float): String = when { pace < 0.6f -> "½×"; pace < 0.9f -> "¾×"; else -> "1×" }
+
 /** A young child starts slow; everyone else starts at the officer's setting. */
 internal fun initialPace(profile: Profile, setting: Float, child: Boolean = profile == Profile.YOUNG_CHILD): Float =
     if (child) minOf(setting, 0.75f) else setting

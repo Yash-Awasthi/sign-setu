@@ -580,8 +580,6 @@ A report leaves the phone only when you export and share it, protected by a pass
     <string name="call_r_water">Water</string>
     <string name="call_r_food">Food</string>
     <string name="ai_followups_title">Suggested follow-up questions (non-leading)</string>
-    <string name="call_skeleton_on">Skeleton</string>
-    <string name="call_skeleton_off">Camera</string>
     <string name="wrap_title">Finish this session</string>
     <string name="wrap_thank">Thank them on the stage</string>
     <string name="wrap_keep_going">Keep going</string>

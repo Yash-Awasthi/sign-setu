@@ -85,6 +85,7 @@ import app.signsetu.data.session.Role as SessionRole
 import app.signsetu.data.session.Session
 import app.signsetu.data.session.SessionRepository
 import app.signsetu.ui.avatar.Avatar
+import app.signsetu.ui.avatar.FlatAvatar
 import app.signsetu.ui.avatar.MiniFace
 import app.signsetu.ui.components.BrandButton
 import app.signsetu.ui.components.OfficerCard
@@ -134,6 +135,8 @@ fun StartScreen(
     }
     var refresh by remember { mutableIntStateOf(0) }
     val open by produceState<Session?>(null, refresh) { value = repo.openSession() }
+    // Kept from the fast load so the greeting does not replay when the full content replaces it.
+    val greeting = remember { content.gestures["namaste"] }
     var lang by rememberSaveable { mutableStateOf("hi") }
     // The officer does not know the language: the session opens on the language finder.
     var langUnknown by rememberSaveable { mutableStateOf(false) }
@@ -168,10 +171,22 @@ fun StartScreen(
             var resting by remember { mutableStateOf<Offset?>(null) }
             var avatarReady by remember { mutableStateOf(false) }
             val avatarIn by animateFloatAsState(if (avatarReady) 1f else 0f, motion(tween(500)), label = "avatar")
+            // The drawn character paints on the first frame, so the band is never empty while the model loads.
+            val threeD = app.signsetu.ui.avatar.AvatarRenderer.style.value == app.signsetu.ui.avatar.AvatarStyle.AUTO &&
+                !app.signsetu.ui.avatar.AvatarRenderer.vrmFailed.value
             Box(Modifier.background(ink.brush).statusBarsPadding().height(Space.s230).fillMaxWidth().clip(RectangleShape).onGloballyPositioned { centre = it.boundsInRoot().center }) {
+                if (threeD && avatarIn < 0.999f) {
+                    FlatAvatar(
+                        gesture = greeting,
+                        playKey = Unit,
+                        idle = motionOn,
+                        modifier = Modifier.align(Alignment.BottomCenter).requiredSize(Space.s243, Space.s277).offset(y = Space.s27)
+                            .graphicsLayer { alpha = 1f - avatarIn },
+                    )
+                }
                 // Shown head and shoulders only: the officer's screen, where the character just says hello.
                 Avatar(
-                    gesture = content.gestures["namaste"],
+                    gesture = greeting,
                     playKey = Unit,
                     onReady = { avatarReady = true },
                     modifier = Modifier.align(Alignment.BottomCenter).requiredSize(Space.s243, Space.s277).offset(y = Space.s27)

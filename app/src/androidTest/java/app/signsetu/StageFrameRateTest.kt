@@ -43,7 +43,9 @@ class StageFrameRateTest {
     @Test
     fun animatedStageScreensKeepToTheFrameBudget() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as SignSetuApp
-        val content = runBlocking { app.container.content.load() }
+        val content = runBlocking {
+            app.container.content.load().also { app.container.content.awaitClips() }
+        }
         val clip = content.clips.values.maxBy { it.frames.size }
         // Only while the sentence plays: between motions the character idles at 30 fps by design.
         val window = ((clip.seconds - 0.5f) * 1000).toLong().coerceIn(1_500, 4_000)

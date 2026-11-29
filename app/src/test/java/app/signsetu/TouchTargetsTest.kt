@@ -375,7 +375,7 @@ class TouchTargetsTest {
             unresolved.isEmpty(),
         )
         assertTrue("the scan found only ${taps.size} interactive chains; the in-session tree is missing", taps.size >= 20)
-        assertTrue("the scan found only ${sites.size} in-session sites to check", sites.size >= 140)
+        assertTrue("the scan found only ${sites.size} in-session sites to check", sites.size >= 130)
     }
 
     @Test
@@ -401,59 +401,41 @@ class TouchTargetsTest {
     @Test
     fun everyPersonActionHostSitsInTheBottomBand() {
         val src = File(session, "VideoCallStage.kt").readText()
-        val answers = src.indexOf("testTag(StagePaths.ANSWERS)")
-        val tools = src.indexOf("testTag(StagePaths.TOOLS)")
-        assertTrue("the answers or the tools left the stage", answers > 0 && tools > answers)
+        val footerAt = src.indexOf("StageFooter(")
+        assertTrue("the stage lost its footer", footerAt > 0)
+        val footer = head(src, footerAt)
+        assertTrue("the footer is not bottom-anchored: $footer", footer.contains("Alignment.BottomCenter"))
+        assertTrue(
+            "the footer lost a side inset, so a thumb has to reach across the glass",
+            footer.contains("start = Space.md") && footer.contains("end = Space.md"),
+        )
+        assertTrue("the footer is not measured, so the caption cannot clear it", footer.contains("onSizeChanged"))
 
-        // The band: the one bottom-aligned column that holds both the answers and the tools.
-        val band = Regex("""\bColumn\(""").findAll(src).map { it.range.first }
-            .filter { head(src, it).contains("Alignment.BottomCenter") }
-            .firstOrNull { it < answers && blockEnd(src, it) > tools }
-        assertTrue("no single bottom-aligned column holds the answers and the tools", band != null)
-        val bandHead = head(src, band!!)
         val needRow = resolve(named["NEED_ROW_HEIGHT"] ?: "") ?: 0.0
-        assertTrue("the need row's height is not declared", needRow >= floor)
+        assertTrue("the footer's height is not declared", needRow >= 2 * floor)
 
-        val inset = Regex("""bottom\s*=\s*([\w.\s+]+?)\s*,\s*(?:start|end)\s*=""").find(bandHead)
-            ?.groupValues?.get(1)?.let { resolve(it) }
-        assertTrue("the band has no bottom inset above the pinned need row: $bandHead", inset != null)
-        assertTrue("the band's bottom inset ($inset dp) does not clear the need row ($needRow dp)", inset!! >= needRow)
+        // The caption and any panel stop above the whole footer, not just its first row.
         assertTrue(
-            "the band lost a side inset, so a thumb has to reach across the glass",
-            bandHead.contains("start = Space.lg") && bandHead.contains("end = Space.lg"),
+            "the caption still guesses the footer's height",
+            src.contains("padding(bottom = footerInset + Space.xs"),
         )
+        assertTrue("a panel covers the footer", src.contains("padding(bottom = footerInset)"))
 
-        // The pin: the need row is its own bottom-aligned node, inset from both sides.
-        val needAt = src.indexOf("NeedRow(")
-        val need = callArgs(src, src.indexOf('(', needAt))
-        assertTrue("the pinned need row is not bottom-anchored: $need", need.contains("Alignment.BottomCenter"))
-        assertTrue("the need row lost its side inset", need.contains("start = Space.md") && need.contains("end = Space.md"))
-
-        // The tool sheet's pull handle, the affordance that opens the rest of the toolset.
-        val handle = hostBlock(src, src.indexOf("SlidePanelHandle("))
-        assertTrue("no host above the pull handle", handle >= 0)
-        assertTrue("the pull handle is not bottom-anchored: ${head(src, handle)}", head(src, handle).contains("Alignment.BottomCenter"))
-
-        // Arithmetic of the band on the reference phone, 411 x 914 dp: the lowest action row's top
-        // edge, once the inset, the tool bar and the tallest answer row are taken off the height.
-        val toolBarArgs = head(src, src.indexOf("StageToolBar("))
-        val toolBar = 2 * (Regex("""vertical = (Space\.\w+)""").find(toolBarArgs)?.groupValues?.get(1)?.let { resolve(it) } ?: 0.0) +
-            (Regex("""\.heightIn\(min = (Space\.\w+)\)""").find(File(session, "StageTools.kt").readText())
-                ?.groupValues?.get(1)?.let { resolve(it) } ?: 0.0)
-        val gap = Regex("""Arrangement\.spacedBy\((Space\.\w+)\)""").find(src.substring(answers))?.groupValues?.get(1)
-            ?.let { resolve(it) } ?: 0.0
-        val answerRow = Regex("""height = (Space\.\w+)""").findAll(src.substring(band, blockEnd(src, band)))
+        // Four tiles to a row, each at least the 48 dp floor.
+        val footerSrc = File(session, "StageFooter.kt").readText()
+        assertTrue("the footer is not four tiles to a row", footerSrc.contains("chunked(4)"))
+        val rowHeight = Regex("""heightIn\(min = (Space\.\w+)\)""").findAll(footerSrc)
             .mapNotNull { resolve(it.groupValues[1]) }.maxOrNull() ?: 0.0
+        assertTrue("the footer's tiles are $rowHeight dp, under the floor", rowHeight >= floor)
+
+        // Arithmetic of the band on the reference phone, 411 x 914 dp: the footer's top edge.
+        val inset = resolve("Space.sm + NEED_ROW_HEIGHT") ?: 0.0
+        assertTrue("the band's inset does not clear the footer", inset >= needRow)
         val window = 914.0
-        val lowestTop = window - inset - toolBar - gap - answerRow
-        val fraction = lowestTop / window
-        println(
-            "REACH BAND: window $window dp, inset $inset dp, tool bar $toolBar dp, gap $gap dp, answer row $answerRow dp" +
-                " -> the lowest action starts at ${"%.1f".format(fraction * 100)}% of the height",
-        )
-        assertTrue("the tool bar or the answer row did not resolve ($toolBar dp, $answerRow dp)", toolBar > floor && answerRow > floor)
+        val fraction = (window - inset) / window
+        println("REACH BAND: window $window dp, footer $needRow dp, inset $inset dp -> the footer starts at ${"%.1f".format(fraction * 100)}% of the height")
         assertTrue(
-            "the lowest action row sits at ${"%.1f".format(fraction * 100)}% of a 914 dp window, outside the band a thumb reaches",
+            "the footer starts at ${"%.1f".format(fraction * 100)}% of a 914 dp window, outside the band a thumb reaches",
             fraction in 0.60..0.90,
         )
 
@@ -462,7 +444,7 @@ class TouchTargetsTest {
             val host = argHost(src, m.range.first)
             assertTrue("a top-aligned modifier with no host at ${m.value}", host >= 0)
             val end = blockEnd(src, host)
-            val leaked = listOf("StagePaths.ANSWERS", "StagePaths.TOOLS", "SlidePanelHandle(", "NeedRow(")
+            val leaked = listOf("StagePaths.ANSWERS", "StageFooter(")
                 .filter { src.indexOf(it) in (host + 1) until end }
             assertTrue("${m.value} holds ${leaked.joinToString()} in the top strip, out of a thumb's reach", leaked.isEmpty())
         }

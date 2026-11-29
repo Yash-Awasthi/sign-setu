@@ -260,6 +260,7 @@ class SessionViewModel(
 
     /** Officer-side drafts and sign modes; the officer pane leaves composition while the stage is shown. */
     val drafts = androidx.compose.runtime.mutableStateMapOf<String, String>()
+    /** A need the subject tapped, waiting for the officer's composer; the pane takes it and clears it. */
     private val modes = androidx.compose.runtime.mutableStateListOf<SignMode>()
     private var modesProfile: Profile? = null
 

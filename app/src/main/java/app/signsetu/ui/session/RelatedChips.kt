@@ -44,7 +44,7 @@ private val RelatedWords: Map<String, String> = linkedMapOf(
 private val RelatedOrder = listOf("water", "food", "family", "home", "toilet", "medicine")
 
 private val ChipGlyphs = mapOf(
-    "water" to "\uD83D\uDCA7",
+    "water" to "\uD83E\uDD5B",
     "food" to "\uD83C\uDF5A",
     "family" to "\uD83D\uDC6A",
     "home" to "\uD83C\uDFE0",

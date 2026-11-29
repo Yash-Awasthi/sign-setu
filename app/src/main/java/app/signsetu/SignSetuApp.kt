@@ -215,8 +215,7 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
     private val _keyUnbound = MutableStateFlow(false)
     /** True after an unlock on a phone with no secure lock screen: records are then not tied to unlocking it. */
     val keyUnbound: StateFlow<Boolean> = _keyUnbound.asStateFlow()
-    fun acknowledgeKeyUnbound() { _keyUnbound.value = false }
-    @Volatile private var unboundTold = false
+    fun acknowledgeKeyUnbound() { _keyUnbound.value = false; scope.launch { settings.setUnboundWarned() } }
 
     private val _downgraded = MutableStateFlow(false)
     /** True after stored sessions were reset because of a database downgrade; the officer is notified. */
@@ -260,10 +259,16 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
         }
     }
 
-    private fun openDatabase(): SessionDatabase = databaseKey.unwrap().use { unwrapped ->
+    private suspend fun openDatabase(): SessionDatabase = databaseKey.unwrap().use { unwrapped ->
         if (unwrapped.reset) _keyReset.value = true
-        // Once per process: an officer without a lock screen is not stopped at every unlock.
-        if (databaseKey.unbound && !unboundTold) { unboundTold = true; _keyUnbound.value = true }
+        val warned = settings.current().unboundWarned
+        if (databaseKey.unbound) {
+            // Once per device: an officer without a lock screen is told, then not stopped at every launch.
+            if (!warned) _keyUnbound.value = true
+        } else if (warned) {
+            // The phone has a lock screen again; losing it later is worth a fresh warning.
+            settings.setUnboundWarned(false)
+        }
         // SQLCipher keeps this array to key any later connection, so it gets its own copy; `use` then zeroes ours.
         SessionDatabase.open(app, unwrapped.key.copyOf(), onDestructiveMigration = { _downgraded.value = true }).also { db ->
             runCatching { db.openHelper.writableDatabase }.onFailure { db.close(); throw it }
@@ -341,7 +346,6 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
         runCatching { open?.close() }
         databaseKey.destroy()
         // A wipe destroys the key, so the next unlock may create an unbound one and must warn again.
-        unboundTold = false
         _keyUnbound.value = false
         SessionReport.exportsDir(app).deleteRecursively()
         // The stores outside the database are swept off the main thread; the saved Documents copies need MediaStore.

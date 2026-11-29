@@ -5,11 +5,8 @@ import androidx.compose.runtime.setValue
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
-import android.content.Context
-import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,6 +57,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -81,10 +80,6 @@ import app.signsetu.data.settings.SwitchAccess
 import app.signsetu.data.content.AnswerType
 import app.signsetu.data.content.ContentBundle
 import app.signsetu.data.content.Language
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.imePadding
 import app.signsetu.ui.theme.Baloo
@@ -122,11 +117,9 @@ internal fun VideoCallStage(
     onStartSigning: () -> Unit,
     onOpenExpressBoard: () -> Unit,
     onCue: (String) -> Unit,
-    /** Water or food asked for by the subject: a request, not an answer to what is on screen. */
+    /** Water, food, toilet or help asked for by the subject: a request, not an answer to what is on screen. */
     onNeed: (String) -> Unit,
     modifier: Modifier = Modifier,
-    /** The messages shortcut, offered beside Hold at the same level. */
-    onMessages: (() -> Unit)? = null,
     cameraOn: Boolean = true,
     /** Set on the opening and ground rules, which move on only when the subject is ready. */
     onNext: (() -> Unit)? = null,
@@ -137,9 +130,7 @@ internal fun VideoCallStage(
     onDoneSigning: () -> Unit = {},
     onDraw: (() -> Unit)? = null,
     onWrite: (() -> Unit)? = null,
-    /** The language the subject picked in the tool sheet; LANGUAGE is shown only when this is set. */
-    onLanguage: ((String) -> Unit)? = null,
-    /** The item's picture cards, offered in the sheet's PICTURES group. */
+    /** The item's picture cards, which decide whether the panel opens on its tiles. */
     pictureCards: List<String> = emptyList(),
     /** Drawing, writing, pictures and the other answer panels take the lower part of the call. */
     panel: (@Composable (Modifier) -> Unit)? = null,
@@ -163,20 +154,10 @@ internal fun VideoCallStage(
     val pending = ui.pending
     val signing = ui.reading != null
     val haptic = LocalHapticFeedback.current
-    // The pinned need row's labels, resolved without composition, so its tap can name what was asked for.
-    val needNames = remember(content, lang) { NEED_IDS.associateWith { needWord(it, content, lang) } }
 
     var pipOffsetX by remember { mutableFloatStateOf(0f) }
     var pipOffsetY by remember { mutableFloatStateOf(0f) }
     var swapped by rememberSaveable { mutableStateOf(false) }
-    // The unsure trio stays folded behind one button, so the call shows at most three paths at once.
-    var moreAnswers by remember(pending) { mutableStateOf(false) }
-    // One sheet holds the whole toolset; a tool tag names the group to show first.
-    var sheetFor by remember { mutableStateOf<StageTool?>(null) }
-    // The tool last picked from the bar, so a slide up opens the sheet on it; none means the default group.
-    var lastTool by remember { mutableStateOf<StageTool?>(null) }
-    // 0 to 1 while the handle is pulled up; past a quarter, letting go opens the sheet.
-    var slideUp by remember { mutableFloatStateOf(0f) }
 
     // A string resource and its optional argument, resolved where it is drawn so a language change is followed.
     var recentReaction by remember { mutableStateOf<Reaction?>(null) }
@@ -203,48 +184,28 @@ internal fun VideoCallStage(
     // once per quiet spell, and a touch or a signed answer starts the wait again. No yes or no signs: they read as answers.
     var guideStep by remember { mutableIntStateOf(-1) }
     var touches by remember { mutableIntStateOf(0) }
-    // Avatar and caption only until a touch: every button shows on a tap and fades CONTROLS_MS after the last one.
-    // A screen reader user explores by touch without taps landing here, so their buttons always stay.
-    val context = LocalContext.current
-    val explore = remember { (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager).isTouchExplorationEnabled }
-    var tapped by remember { mutableStateOf(false) }
-    // A keyboard or a switch also counts as reaching for the controls; once used, they stay put for this item.
-    var keyboard by remember(pending) { mutableStateOf(false) }
-    // A key on the stage itself (not inside a panel) opens the bar and lands on its first answer.
+    // The footer is always on screen: no touch or idle wait decides whether the person's controls exist.
+    // A key on the stage itself (not inside a panel) lands on the footer's first answer.
     var reveal by remember(pending) { mutableStateOf(false) }
     // The stage itself is the first Tab stop; a key there opens the controls before any of them can be reached.
     val gate = remember { FocusRequester() }
     var atGate by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { gate.requestFocus() } }
-    LaunchedEffect(touches) {
-        if (touches == 0) return@LaunchedEffect
-        tapped = true
-        delay(CONTROLS_MS)
-        tapped = false
-    }
-    val controls = tapped || explore || keyboard || switchAccess != SwitchAccess.OFF
-    // The answer bar's stops, in the order the row draws them, so Tab order is what the eye sees.
-    val barIds = if (signing || controls) answerBarIds(signing, statement, onNext != null, rightsNotice != null, controls, moreAnswers) else emptyList()
+    val barIds = answerBarIds(signing, statement, onNext != null, rightsNotice != null)
     val bar = rememberAnswerFlow(
         ids = barIds,
-        columns = 7,
+        columns = 4,
         switch = switchAccess,
-        onKeyboard = { keyboard = true },
-        // A tool sheet, a break layer or the express board covers the answers: the dwell scan must not move or choose behind it.
-        paused = covered || sheetFor != null,
-        onLeave = {
-            when {
-                moreAnswers -> moreAnswers = false
-                sheetFor != null -> sheetFor = null
-                else -> onEscape()
-            }
-        },
+        onKeyboard = {},
+        // A break layer or the express board covers the answers: the dwell scan must not move or choose behind it.
+        paused = covered,
+        onLeave = onEscape,
     )
     // A picture question opens on its tiles, so a key there must not jump to the bar's Yes instead.
     val pictureOpen = panel != null && !panelCollapsed && pictureCards.isNotEmpty()
-    // The first key that opens the bar also lands on its first answer, so Enter answers without another Tab.
-    LaunchedEffect(controls, reveal) {
-        if (!controls || !reveal) return@LaunchedEffect
+    // A key on the stage opens the footer and lands on its first answer, so Enter answers without another Tab.
+    LaunchedEffect(reveal) {
+        if (!reveal) return@LaunchedEffect
         reveal = false
         if (pictureOpen || barIds.isEmpty()) return@LaunchedEffect
         bar.focus(barIds.first())
@@ -295,6 +256,19 @@ internal fun VideoCallStage(
     }
 
     fun courtesyRead(seen: Everyday) = if (seen == Everyday.THANKS) propose("thank_you", "thanks") else propose("namaste", seen.name.lowercase())
+
+    /** A need tapped on the pinned row: it becomes the subject's own message, never an answer to the item. */
+    fun askNeed(id: String) {
+        if (id == "stop") {
+            answer("stop")
+            return
+        }
+        onNeed(id)
+        when (id) {
+            "water" -> react(R.string.call_r_water)
+            "food" -> react(R.string.call_r_food)
+        }
+    }
 
     val hint = content.subjectText("hint_answer", lang)
     // Their language is not known yet, so the prompt greets them in every script the bundle writes.
@@ -377,6 +351,13 @@ internal fun VideoCallStage(
         else main.post { analyzeFrame(frame) }
     }
 
+    // The footer's own height, so the caption and a panel stop just above it instead of guessing.
+    var footerPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val footerInset = with(density) {
+        (if (footerPx > 0) footerPx else (NEED_ROW_HEIGHT + Space.sm + Space.xs).roundToPx()).toDp()
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -386,10 +367,7 @@ internal fun VideoCallStage(
             .onFocusChanged { atGate = it.isFocused }
             .focusable()
             .onKeyEvent {
-                if (atGate) {
-                    keyboard = true
-                    reveal = true
-                }
+                if (atGate) reveal = true
                 false
             }
             .pointerInput(Unit) {
@@ -441,24 +419,6 @@ internal fun VideoCallStage(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(Radius.r12),
-                    color = if (showVictimSkeleton) LocalCall.current.bg.copy(alpha = 0.87f) else StageTones.chromeVeil,
-                    border = BorderStroke(Space.hair, if (showVictimSkeleton) StageTones.victimBorder else StageTones.hairline),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(Space.s6)
-                        .toggleable(value = showVictimSkeleton, role = Role.Switch) { showVictimSkeleton = it },
-                ) {
-                    Text(
-                        text = stringResource(if (showVictimSkeleton) R.string.call_skeleton_on else R.string.call_skeleton_off),
-                        fontSize = TypeSize.s9,
-                        color = if (showVictimSkeleton) StageTones.victimInk else LocalCall.current.text,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = Space.s6, vertical = Space.s3),
-                    )
-                }
-
-                Surface(
                     shape = RoundedCornerShape(Radius.r8),
                     color = if (signing) StageTones.signing else StageTones.veil,
                     modifier = Modifier
@@ -477,8 +437,8 @@ internal fun VideoCallStage(
         }
 
         if (panel != null) {
-            // Lifted clear of the pinned need row below it, so no panel button is covered.
-            Column(Modifier.fillMaxSize().imePadding().padding(bottom = NEED_ROW_HEIGHT)) {
+            // Lifted clear of the footer below it, so no panel button is covered.
+            Column(Modifier.fillMaxSize().imePadding().padding(bottom = footerInset)) {
                 Box(Modifier.weight(if (panelCollapsed) 1f else 1f - panelShare).fillMaxWidth()) { avatarView() }
                 Text(
                     litWord(promptText, captionLight?.inText(promptText)), fontFamily = Baloo, fontWeight = FontWeight.Bold, fontSize = TypeSize.s17, color = Color.White,
@@ -525,92 +485,46 @@ internal fun VideoCallStage(
             }
         }
 
-        // The call's own chrome, like a call app: who is on the line and the two ways forward, up on a tap and gone
-        // when idle. Hold and messages share one row, so neither sits behind the other.
-        if (controls) Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = Space.s6, start = Space.md, end = if (cameraOn) Space.s148 else Space.md)
-                .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(Space.xs),
-        ) {
-            CallHeader(
-                avatarName = stringResource(R.string.call_avatar_name),
-                personName = stringResource(R.string.call_person_name),
-                signing = signing,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            CallLevelRow(
-                onHold = { answer("stop") },
-                onMessages = onMessages,
-                holdSelected = ui.answeredCard == "stop",
-                holdLabel = stringResource(R.string.call_hold),
-                messagesLabel = stringResource(R.string.call_messages),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        // The call's own chrome is the footer; who is on the line is the picture itself.
 
-        // The open panel has its own Stop row; folded or absent, Stop waits in the corner, below the chrome.
-        if (panel == null || panelCollapsed) StopOctagon(content.subjectText("stop", lang) ?: stringResource(R.string.stage_stop), ui.answeredCard == "stop", { answer("stop") },
-            Modifier.align(Alignment.TopStart).padding(top = Space.s156, start = Space.md).testTag(StagePaths.EXIT))
-
-        // Pinned for every state: content, not a control, so it never fades and an open panel never buries it.
-        NeedRow(
+        // Pinned for every state, a grid of four to a row: content, not a fadeable control, never buried by a panel.
+        StageFooter(
             content = content,
             lang = lang,
-            selected = ui.answeredCard,
+            signing = signing,
+            statement = statement,
+            rights = rightsNotice != null,
+            next = onNext != null,
+            answered = ui.answeredCard,
+            canDraw = onDraw != null,
+            canWrite = onWrite != null,
             flow = if (barIds.isEmpty()) null else bar,
-            onNeed = { id ->
-                onNeed(id)
-                react(
-                    when (id) {
-                        "water" -> R.string.call_r_water
-                        "food" -> R.string.call_r_food
-                        else -> R.string.call_r_point
-                    },
-                    if (id == "water" || id == "food") null else needNames[id] ?: needFallback(context, id),
-                    feel = null, // The row already ticked for this tap.
-                )
+            onYes = { answer("yes") },
+            onNo = { answer("no") },
+            onNext = { onNext?.invoke() },
+            onDone = onDoneSigning,
+            onUnsure = { answer(DONT_UNDERSTAND) },
+            onEmoji = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onOpenExpressBoard()
             },
+            onDraw = { onDraw?.invoke() },
+            onWrite = { onWrite?.invoke() },
+            // The footer is the subject's own half of the conversation: a tap sends the need as their message.
+            onNeed = { id -> askNeed(id) },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
+                .onSizeChanged { footerPx = it.height }
                 .padding(start = Space.md, end = Space.md, bottom = Space.sm),
         )
         if (panel != null) return@Box
-
-        // A pull up on the handle opens the whole toolset without leaving the call. It sits between the need row and
-        // the answer group and never fades with the chrome: it is the affordance that makes the call read as a call.
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = NEED_ROW_HEIGHT + Space.sm)
-                .pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onDragEnd = {
-                            if (slideUp > 0.25f) sheetFor = lastTool ?: StageTool.TYPING
-                            slideUp = 0f
-                        },
-                        onVerticalDrag = { change, dy ->
-                            change.consume()
-                            slideUp = (slideUp - dy / Space.s240.toPx()).coerceIn(0f, 1f)
-                        },
-                    )
-                },
-        ) {
-            SlidePanelHandle(
-                onOpen = { sheetFor = lastTool ?: StageTool.TYPING },
-                dragFraction = slideUp,
-            )
-        }
 
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = Space.s56 + NEED_ROW_HEIGHT, start = Space.lg, end = Space.lg)
+                .padding(bottom = footerInset + Space.xs, start = Space.lg, end = Space.lg)
                 .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Space.sm),
@@ -665,120 +579,9 @@ internal fun VideoCallStage(
                     }
                 }
             }
-
-            // Path one, answers: one primary action and the needs; the unsure trio waits behind More.
-            // [bar] walks this row in the order it is drawn, so Tab and the arrows follow the eye.
-            val answers = LocalAnswerColors.current
-            if (signing || controls) CompositionLocalProvider(LocalSubjectTextDirection provides captionDirection(lang)) {
-                Column(Modifier.fillMaxWidth().testTag(StagePaths.ANSWERS), verticalArrangement = Arrangement.spacedBy(Space.s6)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s6), verticalAlignment = Alignment.CenterVertically) {
-                        val yes = { answer("yes") }
-                        when {
-                            signing -> StagePrimaryAction(
-                                stringResource(R.string.stage_primary_done), onDoneSigning,
-                                Modifier.weight(1.6f).answerTarget(bar, "done", onDoneSigning), focused = bar.focused == "done",
-                            )
-                            onNext != null -> StagePrimaryAction(
-                                stringResource(R.string.stage_next), onNext,
-                                Modifier.weight(1.6f).answerTarget(bar, "next", onNext), focused = bar.focused == "next",
-                            )
-                            !statement -> StagePrimaryAction(
-                                content.subjectText("yes", lang) ?: stringResource(R.string.stage_primary_yes), yes,
-                                Modifier.weight(1.6f).answerTarget(bar, "yes", yes), focused = bar.focused == "yes",
-                            )
-                        }
-                        if (!signing) {
-                            val no = { answer("no") }
-                            if (!statement && onNext == null) SmallAnswer("no", null, cardLabel(content, "no", lang), StageTones.answerNo, Color.White, false, no, Modifier.weight(1f).answerTarget(bar, "no", no), height = Space.s52, icon = rememberVectorPainter(Icons.Filled.Close), focused = bar.focused == "no")
-                            val unsure = { answer(DONT_UNDERSTAND) }
-                            if (rightsNotice != null) SmallAnswer(DONT_UNDERSTAND, content.subjectText(DONT_UNDERSTAND, lang), stringResource(R.string.stage_dont_understand), answers.unsure, answers.onUnsure, ui.answeredCard == DONT_UNDERSTAND, unsure, Modifier.weight(1.6f).answerTarget(bar, DONT_UNDERSTAND, unsure), height = Space.s52, focused = bar.focused == DONT_UNDERSTAND)
-                        }
-                        if (controls) {
-                            // Here as well as in the tool sheet, so a single switch can reach the board from the row.
-                            val express = {
-                                sheetFor = null
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                onOpenExpressBoard()
-                            }
-                            SmallAnswer("express", null, cardLabel(content, "help", lang), StageTones.answerExpress, Color.White, false, express, Modifier.weight(1f).answerTarget(bar, "express", express), height = Space.s52, icon = rememberVectorPainter(Icons.Filled.Favorite), focused = bar.focused == "express")
-                            if (!signing && pending != null && !statement) {
-                                val more = { moreAnswers = !moreAnswers }
-                                StageMoreAnswers(moreAnswers, more, Modifier.weight(1f).answerTarget(bar, MORE, more), focused = bar.focused == MORE)
-                            }
-                        }
-                    }
-                    // The trio keeps its old calls, haptics and selected states; only its visibility now waits on More.
-                    if (!signing && pending != null && !statement && moreAnswers) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s6)) {
-                        val dontKnow = { answer("dont_know") }
-                        val unsure = { answer(DONT_UNDERSTAND) }
-                        val wrong = { answer("wrong") }
-                        SmallAnswer("dont_know", null, content.subjectText("dont_know", lang) ?: stringResource(R.string.stage_dont_know), answers.unsure, answers.onUnsure, ui.answeredCard == "dont_know", dontKnow, Modifier.weight(1f).answerTarget(bar, "dont_know", dontKnow), height = Space.s64, caption = content.subjectText("dont_know", lang) ?: stringResource(R.string.stage_dont_know), focused = bar.focused == "dont_know")
-                        SmallAnswer(DONT_UNDERSTAND, null, content.subjectText(DONT_UNDERSTAND, lang) ?: stringResource(R.string.stage_dont_understand), answers.unsure, answers.onUnsure, ui.answeredCard == DONT_UNDERSTAND, unsure, Modifier.weight(1f).answerTarget(bar, DONT_UNDERSTAND, unsure), height = Space.s64, caption = content.subjectText(DONT_UNDERSTAND, lang) ?: stringResource(R.string.stage_dont_understand), focused = bar.focused == DONT_UNDERSTAND)
-                        SmallAnswer("wrong", null, content.subjectText("wrong", lang) ?: stringResource(R.string.stage_wrong), answers.unsure, answers.onUnsure, ui.answeredCard == "wrong", wrong, Modifier.weight(1f).answerTarget(bar, "wrong", wrong), height = Space.s64, caption = content.subjectText("wrong", lang) ?: stringResource(R.string.stage_wrong), focused = bar.focused == "wrong")
-                    }
-                }
-            }
-
-            // Path two, tools: language and emoji always; drawing, typing and pictures only when this item offers them.
-            if (controls && !signing) {
-                // The fading action bar: its own node, so a test can watch it leave while the caption stays.
-                Box(Modifier.fillMaxWidth().testTag("call.controls")) {
-                    val available = buildSet {
-                        if (onLanguage != null) add(StageTool.LANGUAGE)
-                        if (pictureCards.isNotEmpty()) add(StageTool.PICTURES)
-                        if (onDraw != null) add(StageTool.DRAWING)
-                        add(StageTool.EMOJI)
-                        if (onWrite != null) add(StageTool.TYPING)
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(Radius.r32),
-                        color = LocalCall.current.surface.copy(alpha = 0.93f),
-                        border = BorderStroke(Space.hair, LocalCall.current.line),
-                        shadowElevation = Space.md,
-                        modifier = Modifier.fillMaxWidth().testTag(StagePaths.TOOLS),
-                    ) {
-                        StageToolBar(
-                            selected = sheetFor,
-                            available = available,
-                            onSelect = { tool ->
-                                lastTool = tool
-                                when (tool) {
-                                    // The sheet shows the whole toolset; its group opens first for language, pictures and emoji.
-                                    StageTool.LANGUAGE, StageTool.PICTURES, StageTool.EMOJI -> sheetFor = tool
-                                    StageTool.DRAWING -> onDraw?.invoke()
-                                    StageTool.TYPING -> onWrite?.invoke()
-                                }
-                            },
-                            modifier = Modifier.padding(horizontal = Space.sm, vertical = Space.s6),
-                        )
-                    }
-                }
-            }
-        }
-
-        if (sheetFor != null) {
-            StageToolSheet(
-                open = true,
-                initial = sheetFor,
-                content = content,
-                lang = lang,
-                pictureCards = pictureCards,
-                onLanguage = { code -> onLanguage?.invoke(code) },
-                onCard = { card -> answer(card) },
-                onDraw = onDraw,
-                onWrite = onWrite,
-                onExpress = {
-                    sheetFor = null
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onOpenExpressBoard()
-                },
-                onDismiss = { sheetFor = null },
-            )
         }
     }
 }
-
-private const val CONTROLS_MS = 5_000L
 
 /** One idle beat: the subject line shown ("hint_answer" lights the hint) and for how long. */
 private class IdleStep(val line: String, val ms: Long)
@@ -794,19 +597,8 @@ private const val SAME_READ_MS = 3_000L
 
 private val FINGERS = Regex("n\\d+")
 
-private fun cardLabel(content: ContentBundle, card: String, lang: String): String =
+internal fun cardLabel(content: ContentBundle, card: String, lang: String): String =
     content.cards[card]?.label?.or(lang) ?: card.removePrefix("n").takeIf { card.matches(FINGERS) } ?: card
-
-/** The row's own word for a need the bundle does not name, never a blank or a bare id; the tap that needs it is not composable. */
-private fun needFallback(context: Context, id: String): String = context.getString(
-    when (id) {
-        "family" -> R.string.need_family
-        "toilet" -> R.string.need_toilet
-        "help" -> R.string.need_help
-        "pain" -> R.string.need_pain
-        else -> return id
-    },
-)
 
 private const val HANDS_HOLD_MS = 800L
 private const val REOPEN_MS = 10_000L

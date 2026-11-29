@@ -34,7 +34,7 @@ object AvatarRenderer {
     /** False on phones with no usable WebView provider, where constructing one throws. */
     fun webViewAvailable(): Boolean = webViewChecked ?: runCatching { WebView.getCurrentWebViewPackage() != null }.getOrDefault(false).also { webViewChecked = it }
 
-    fun riveAvailable(context: Context): Boolean = RiveCharacter.present(context)
+    fun riveAvailable(context: Context): Boolean = RiveCharacter.fileIn(context) != null
 }
 
 /** The signing character: plays [gesture], or [clip] when given, each time [playKey] changes; speed below 1 plays
@@ -78,5 +78,7 @@ fun Avatar(
     }
 }
 
-/** Milliseconds the 3D model may take to load before the drawn character replaces it. */
-internal const val VRM_READY_MS = 12_000L
+/** Milliseconds the 3D model may take to load before the drawn character replaces it. Reading ten megabytes of model
+ * and textures off a cold phone is slower than it looks; the drawn character covers the whole wait, so a phone that
+ * needs longer still gets its 3D character. */
+internal const val VRM_READY_MS = 60_000L

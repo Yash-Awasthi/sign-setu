@@ -146,7 +146,7 @@ private fun OfficerHandle(onClick: () -> Unit, modifier: Modifier) {
 }
 
 @Composable
-internal fun ReplayControls(pace: Float, onReplay: () -> Unit, onPace: () -> Unit, modifier: Modifier) {
+internal fun ReplayControls(onReplay: () -> Unit, modifier: Modifier) {
     val stage = LocalStageColors.current
     Surface(
         shape = RoundedCornerShape(Radius.r28),
@@ -158,17 +158,6 @@ internal fun ReplayControls(pace: Float, onReplay: () -> Unit, onPace: () -> Uni
         Column(Modifier.padding(vertical = Space.xs), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.size(Space.s48).clip(CircleShape).clickable(role = Role.Button, onClick = onReplay), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.show_replay), modifier = Modifier.size(Space.s26))
-            }
-            val shown = when { pace < 0.6f -> "½×"; pace < 0.9f -> "¾×"; else -> "1×" }
-            val paceName = stringResource(R.string.show_pace, shown)
-            Box(Modifier.size(Space.s48).clip(CircleShape).clickable(role = Role.Button, onClick = onPace).semantics { contentDescription = paceName }, contentAlignment = Alignment.Center) {
-                Text(
-                    shown,
-                    fontFamily = Baloo,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = TypeSize.s16,
-                    modifier = Modifier.clearAndSetSemantics { },
-                )
             }
         }
     }

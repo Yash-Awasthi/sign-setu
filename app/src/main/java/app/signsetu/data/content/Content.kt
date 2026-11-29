@@ -6,19 +6,21 @@ import android.util.LruCache
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.signsetu.data.session.Profile
 import app.signsetu.data.session.Role
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.decodeFromStream
 import java.io.InputStream
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicBoolean
 
 typealias Localized = Map<String, String>
 
@@ -128,8 +130,9 @@ data class Phrase(val id: String, val label: Localized, val signs: List<String>,
 @Serializable private data class Manifest(val files: Map<String, String>)
 
 /** Files hashed on every load: the JSON a subject's words come from. Pictures and recordings are hashed on first
- * use ([ContentRepository.intact]), and models by their loaders, so a cold start does not hash 25 MB. */
-internal fun eagerlyChecked(path: String) = path.endsWith(".json")
+ * use ([ContentRepository.intact]), and models by their loaders, so a cold start does not hash 25 MB. The ten
+ * megabytes of recorded frames are checked when they are decoded, after the first screen. */
+internal fun eagerlyChecked(path: String) = path.endsWith(".json") && path != "clips.json"
 @Serializable private data class GesturesFile(val gestures: List<Gesture>)
 @Serializable private data class ClipsFile(val clips: List<Clip>)
 @Serializable private data class WordsFile(val words: List<WordEntry>)
@@ -176,9 +179,15 @@ data class ContentBundle(
     val language: SignLanguage = SignLanguage.ISL,
     /** ASL reader labels to a written form in [words] (asl_words.json). */
     val aslWords: Map<String, String> = emptyMap(),
-    /** Recorded sentences by [clipKey] (clips.json). */
-    val clips: Map<String, Clip> = emptyMap(),
 ) {
+    /**
+     * Recorded sentences by [clipKey], decoded after the first screen so a launch never waits on ten megabytes of
+     * frames. Until then a caption with no signs of its own shows none; the next one finds them.
+     */
+    @Volatile internal var lateClips: Map<String, Clip> = emptyMap()
+
+    val clips: Map<String, Clip> get() = lateClips
+
     fun clipFor(text: String): Clip? = clips[clipKey(text)]
 
     /** A group with no roles listed is for everyone. */
@@ -244,32 +253,94 @@ class ContentRepository(private val open: (String) -> InputStream) {
     private val json = Json { ignoreUnknownKeys = true }
     @Volatile private var bundle: ContentBundle? = null
     private val images = LruCache<String, ImageBitmap>(160)
-    private val loading = Mutex()
+    // Parsing content is one hot thread for seconds; at a low priority the first screen keeps the core it needs.
+    private val loader = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "content").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }
+    }.asCoroutineDispatcher()
+    // Recorded clips are read after the first screen; this scope outlives a cancelled caller.
+    private val background = CoroutineScope(SupervisorJob() + loader)
+    private val clipsLoaded = CompletableDeferred<Unit>()
     @Volatile private var hashes: Map<String, String> = emptyMap()
     private val checked = ConcurrentHashMap<String, Boolean>()
+    // The first screen's content, before the sign bundle and clips; the full load reuses these parsed files.
+    @Volatile private var fast: ContentBundle? = null
+    private val parsed = ConcurrentHashMap<String, Any>()
+    @Volatile private var checkedRejected: Set<String>? = null
+    // One loader hands out the first screen's bundle before it finishes the sign bundle and the clips.
+    private val started = AtomicBoolean(false)
+    private val fastDone = CompletableDeferred<ContentBundle>()
+    private val allDone = CompletableDeferred<ContentBundle>()
 
     /** A picture or recording matches the manifest; hashed once, on first use. One that fails is never shown or played. */
     fun intact(path: String): Boolean = checked.getOrPut(path) { hashes[path]?.let { sha256(path) == it } == true }
 
-    suspend fun load(): ContentBundle = bundle ?: loading.withLock { bundle ?: loadOnce() }
+    suspend fun load(): ContentBundle {
+        bundle?.let { return it }
+        start()
+        return allDone.await()
+    }
 
-    private suspend fun loadOnce(): ContentBundle = withContext(Dispatchers.IO) {
+    /** Everything the start screen draws: languages, the greeting and the notices. A session waits for [load]. */
+    suspend fun loadHome(): ContentBundle {
+        fast?.let { return it }
+        start()
+        return fastDone.await()
+    }
+
+    private fun start() {
+        if (!started.compareAndSet(false, true)) return
+        background.launch {
+            try {
+                val first = loadOnce(withSigns = false, home = true)
+                fast = first
+                fastDone.complete(first)
+                loadOnce(withSigns = true).also { bundle = it }.also { allDone.complete(it) }
+            } catch (e: Exception) {
+                // A load that fails still answers, so no caller waits forever; nothing is cached.
+                val empty = ContentBundle(rejected = setOf("manifest.json"))
+                fastDone.complete(fast ?: empty)
+                allDone.complete(empty)
+            }
+        }
+    }
+
+    private suspend fun loadOnce(withSigns: Boolean, home: Boolean = false): ContentBundle = withContext(loader) {
         // Without a readable manifest no file can be trusted. Return the damaged state instead of crashing before
         // the first-run screen can explain that this copy must be replaced.
         val manifestBytes = runCatching { open("manifest.json").use { it.readBytes() } }.getOrNull()
-            ?: return@withContext ContentBundle(rejected = setOf("manifest.json")).also { bundle = it }
+            ?: return@withContext ContentBundle(rejected = setOf("manifest.json"))
         val manifestDigest = MessageDigest.getInstance("SHA-256").digest(manifestBytes)
         val manifest = runCatching { json.decodeFromString<Manifest>(manifestBytes.decodeToString()) }.getOrNull()
-            ?: return@withContext ContentBundle(rejected = setOf("manifest.json")).also { bundle = it }
+            ?: return@withContext ContentBundle(rejected = setOf("manifest.json"))
         hashes = manifest.files
-        val rejected = manifest.files.filter { (path, hash) -> eagerlyChecked(path) && sha256(path) != hash }.keys.toMutableSet()
+        val rejected: MutableSet<String> = (checkedRejected ?: java.util.concurrent.ConcurrentHashMap.newKeySet<String>().apply {
+            addAll(manifest.files.filter { (path, hash) -> eagerlyChecked(path) && sha256(path) != hash }.keys)
+            checkedRejected = this
+        }).toMutableSet()
+        // The start screen shows the greeting, the language names and the notices; the rest is a session's.
+        if (home) {
+            val everyday = verified<GesturesFile>("gestures.json", rejected)?.gestures.orEmpty()
+            val languages = verified("languages.json", rejected) ?: LanguagesFile(emptyList())
+            val subjectUi = verified<Map<String, Localized>>("subject_ui.json", rejected).orEmpty()
+            return@withContext ContentBundle(
+                languages = languages.languages,
+                subjectUi = subjectUi,
+                rejected = rejected.toSet(),
+                files = manifest.files.keys - rejected,
+                gestures = everyday.associateBy { it.id },
+                everyday = everyday.associateBy { it.id },
+                manifestHash = manifestDigest.toHexString(),
+                version = manifestDigest.copyOf(6).toHexString(),
+            )
+        }
+        // The sign bundle is the longest file after the clips; a session needs it, the start screen does not.
+        val isl = if (withSigns) verified<IslSigns>("isl_signs.json", rejected) ?: IslSigns() else IslSigns()
         // A file that fails its check is never parsed: no content beats wrong content.
         val triage = verified("triage.json", rejected) ?: TriageFile(emptyList(), emptyList())
         val cards = verified("cards.json", rejected) ?: CardsFile(emptyList(), emptyList())
         val lexicon = verified("lexicon.json", rejected) ?: LexiconFile(emptyList())
         val languages = verified("languages.json", rejected) ?: LanguagesFile(emptyList())
         val subjectUi = verified<Map<String, Localized>>("subject_ui.json", rejected).orEmpty()
-        val isl = verified<IslSigns>("isl_signs.json", rejected) ?: IslSigns()
         val everyday = verified<GesturesFile>("gestures.json", rejected)?.gestures.orEmpty()
         val gestures = everyday + verified<GesturesFile>("signs.json", rejected)?.gestures.orEmpty() + isl.gestures.map { it.gesture }
         val aslOff = rejected.any { it in LANGUAGE_FILES }
@@ -278,7 +349,7 @@ class ContentRepository(private val open: (String) -> InputStream) {
         val words = verified<WordsFile>("words.json", rejected)?.words.orEmpty()
         val phrases = verified<PhrasesFile>("phrases.json", rejected)?.phrases.orEmpty()
         val states = verified<PlacesFile>("places.json", rejected)?.states.orEmpty()
-        ContentBundle(
+        val built = ContentBundle(
             groups = triage.groups,
             questions = triage.questions,
             categories = cards.categories,
@@ -299,13 +370,38 @@ class ContentRepository(private val open: (String) -> InputStream) {
             signWords = verified<SignWordsFile>("sign_words.json", rejected)?.words.orEmpty(),
             version = manifestDigest.copyOf(6).toHexString(),
             states = states,
-            clips = verified<ClipsFile>("clips.json", rejected)?.clips.orEmpty().associateBy { clipKey(it.sentence) },
-        ).withSignedQuestions().also {
-            bundle = it
+        )
+        if (!withSigns) return@withContext built
+        // Signed questions are planned from the sign bundle that only this load has.
+        built.withSignedQuestions().also {
             // The answers every session offers paint on their first frame.
             for (id in PRELOADED_CARDS) cardImage(id)
+            loadClipsLater(it, rejected)
         }
     }
+
+    /** Ten megabytes of recorded frames, decoded once the screen is up. A caption without signs shows none till then. */
+    private fun loadClipsLater(into: ContentBundle, rejected: Set<String>) {
+        if ("clips.json" in rejected) {
+            clipsLoaded.complete(Unit)
+            return
+        }
+        background.launch {
+            try {
+                // A recording that no longer matches its hash is never decoded.
+                val hash = hashes["clips.json"]
+                val clips = if (hash != null && sha256("clips.json") == hash) runCatching {
+                    open("clips.json").use { it.readBytes() }.decodeToString().let { json.decodeFromString<ClipsFile>(it) }
+                }.getOrNull()?.clips else null
+                if (clips != null) into.lateClips = clips.associateBy { clipKey(it.sentence) }
+            } finally {
+                clipsLoaded.complete(Unit)
+            }
+        }
+    }
+
+    /** The recorded sentences are there; a caller that needs them now (a test, an export) waits on this. */
+    suspend fun awaitClips() = clipsLoaded.await()
 
     /** Memory-only peek, so a cached card paints on the first frame with no placeholder. */
     fun cachedCardImage(id: String): ImageBitmap? = images.get(id)
@@ -322,11 +418,14 @@ class ContentRepository(private val open: (String) -> InputStream) {
     }
 
     /** A file that matches its hash can still be unreadable or malformed; mark it rejected rather than crashing the app. */
-    @OptIn(ExperimentalSerializationApi::class)
+    @Suppress("UNCHECKED_CAST")
     private inline fun <reified T> verified(name: String, rejected: MutableSet<String>): T? {
         if (name in rejected) return null
+        (parsed[name] as? T)?.let { return it }
         return try {
-            open(name).use { json.decodeFromStream<T>(it) }
+            // A string parses faster than a stream on the device, and these bytes are read once here already.
+            val text = open(name).use { it.readBytes() }.decodeToString()
+            json.decodeFromString<T>(text).also { parsed[name] = it as Any }
         } catch (_: Exception) {
             rejected += name
             null

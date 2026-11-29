@@ -117,16 +117,21 @@ class SwitchScan(val order: AnswerOrder, val mode: SwitchAccess) {
     }
 }
 
-/** The six needs the pinned row always offers, in the order they are drawn; "family" has no picture card yet. */
-internal val NEED_IDS = listOf("water", "food", "toilet", "pain", "help", "family")
+/** The way out, drawn as the first row's fourth tile so a thumb reaches it without leaving the grid. */
+internal const val STOP_ID = "stop"
+
+/** What the footer offers to the person's body, in the order the second row draws it after the answers. */
+internal val NEED_IDS = listOf("water", "food")
 
 /**
- * The controls a key or a switch walks, in the order VideoCallStage draws them: the answer row
- * first, then the pinned needs row, so the walk and the picture agree. Water and food are drawn
- * once, in the needs row; the express board has a tile in the answer row as well as the tool
- * sheet, so one switch still reaches it.
+ * The controls a key or a switch walks, in the order [StageFooter] draws them: four to a row.
+ * Emoji, typing, drawing and Stop first; then the answers, water and food.
  */
-fun answerBarIds(signing: Boolean, statement: Boolean, next: Boolean, rights: Boolean, controls: Boolean, moreOpen: Boolean): List<String> = buildList {
+fun answerBarIds(signing: Boolean, statement: Boolean, next: Boolean, rights: Boolean): List<String> = buildList {
+    add("emoji")
+    add("typing")
+    add("drawing")
+    add(STOP_ID)
     if (signing) {
         add("done")
     } else {
@@ -136,24 +141,9 @@ fun answerBarIds(signing: Boolean, statement: Boolean, next: Boolean, rights: Bo
             add("no")
         }
         if (rights) add(DONT_UNDERSTAND)
-        if (controls) {
-            add("express")
-            // The trio exists only behind More, and a statement has no More.
-            if (!statement) {
-                add(MORE)
-                if (moreOpen) {
-                    add("dont_know")
-                    add(DONT_UNDERSTAND)
-                    add("wrong")
-                }
-            }
-        }
     }
     addAll(NEED_IDS)
 }
-
-/** The More control's id; it opens the unsure trio, so it is a way on, not an answer. */
-const val MORE = "more"
 
 /** The picture or number tiles of a question, in the rows they are drawn in. */
 fun choiceIds(choices: List<String>, numbers: Boolean): AnswerOrder = AnswerOrder(choices, if (numbers) 5 else 3)

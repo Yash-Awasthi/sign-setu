@@ -37,7 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The six needs sit at the bottom of every state: never faded away, never buried by a panel. */
+/** The needs and the way out sit at the bottom of every state: never faded away, never buried by a panel. */
 @RunWith(AndroidJUnit4::class)
 class NeedRowDeviceTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
@@ -84,7 +84,7 @@ class NeedRowDeviceTest {
         }
     }
 
-    /** A question with pictures, so the stage opens its picture panel and stops composing its bottom bar. */
+    /** A question with pictures, so the stage opens its picture panel over the footer. */
     private fun pictureQuestion() = Pending.Ask(
         Question(id = "row251", group = "safety", text = mapOf("en" to "What do you need?"), cards = listOf("water", "food")),
     )
@@ -94,46 +94,44 @@ class NeedRowDeviceTest {
     private fun count(matcher: androidx.compose.ui.test.SemanticsMatcher) =
         rule.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().size
 
-    private fun assertAllSixTiles() {
+    private fun assertAllTiles() {
         NEED_IDS.forEach { id -> assertEquals("tile " + id, 1, count(hasTestTag("stage.need." + id))) }
+        assertEquals("tile stop", 1, count(hasTestTag(StagePaths.EXIT)))
     }
 
     @Test
-    fun theRowAndAllSixTilesAreOnEveryCall() {
+    fun theRowAndItsTilesAreOnEveryCall() {
         showStage(pictureQuestion())
 
         assertEquals("one need row", 1, count(hasTestTag("stage.needs")))
-        assertAllSixTiles()
+        assertAllTiles()
     }
 
     @Test
-    fun theRowOutlivesTheFadingControls() {
+    fun theRowNeverFadesAway() {
         rule.mainClock.autoAdvance = false
         showStage(spokenQuestion())
         rule.mainClock.advanceTimeBy(100)
 
-        // A touch brings the answers group up; the need row was already there.
-        rule.onRoot().performTouchInput { click() }
-        rule.mainClock.advanceTimeBy(200)
-        assertEquals("answers up after a touch", 1, count(hasTestTag(StagePaths.ANSWERS)))
-        assertAllSixTiles()
+        assertEquals("answers up at once", 1, count(hasTestTag(StagePaths.ANSWERS)))
+        assertAllTiles()
 
-        // Six seconds later the answers group is gone again; the need row is not.
-        rule.mainClock.advanceTimeBy(6_000)
-        assertEquals("answers faded", 0, count(hasTestTag(StagePaths.ANSWERS)))
+        // The idle time that used to hide the answers leaves both rows where they are.
+        rule.mainClock.advanceTimeBy(10_000)
+        assertEquals("the answers stay", 1, count(hasTestTag(StagePaths.ANSWERS)))
         assertEquals("the need row stays", 1, count(hasTestTag("stage.needs")))
-        assertAllSixTiles()
+        assertAllTiles()
     }
 
     @Test
-    fun tappingFamilySendsItOnce() {
-        val asked = mutableListOf<String>()
-        showStage(spokenQuestion(), onNeed = { asked += it })
+    fun tappingWaterSendsItAsTheSubjectsOwnMessage() {
+        val needs = mutableListOf<String>()
+        showStage(spokenQuestion(), onNeed = { needs += it })
 
-        rule.onNode(hasTestTag("stage.need.family"), useUnmergedTree = true).performClick()
+        rule.onNode(hasTestTag("stage.need.water"), useUnmergedTree = true).performClick()
         rule.waitForIdle()
 
-        assertEquals(listOf("family"), asked)
+        assertEquals("one request, for water", listOf("water"), needs)
     }
 
     @Test
@@ -141,7 +139,7 @@ class NeedRowDeviceTest {
         showStage(pictureQuestion())
 
         assertEquals("the need row is still there", 1, count(hasTestTag("stage.needs")))
-        assertAllSixTiles()
+        assertAllTiles()
 
         // The picture panel opens folded, as a strip; opening it keeps the row and makes its tiles reachable.
         val strip = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.stage_show_answers)
@@ -149,7 +147,7 @@ class NeedRowDeviceTest {
         rule.waitForIdle()
 
         assertEquals("the panel is open, not folded", 1, count(hasTestTag("stage.needs"))) // still pinned above it
-        assertEquals("the panel is open", 0, count(hasTestTag(StagePaths.EXIT)))
+        assertEquals("stop stays with the row, out of the panel", 1, count(hasTestTag(StagePaths.EXIT)))
         val water = content.cards.getValue("water").label.getValue("en")
         assertEquals("panel tile and need tile", 2, count(hasContentDescription(water)))
         rule.onAllNodes(hasContentDescription(water), useUnmergedTree = true)[0].assertIsDisplayed()

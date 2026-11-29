@@ -77,6 +77,8 @@ data class AppSettings(
     val stationOff: Set<String> = emptySet(),
     /** The officer's service number, sealed into each new session's first row; empty keeps it out of the record. */
     val officerId: String = "",
+    /** The officer has been told this phone has no screen lock, so the records are not tied to one; told once. */
+    val unboundWarned: Boolean = false,
 ) {
     val interpreterConfigured get() = interpreterApp != InterpreterApp.NONE && interpreterContact.isNotBlank()
 
@@ -132,6 +134,7 @@ class SettingsStore(private val context: Context) {
         val stationLink = booleanPreferencesKey("station_link")
         val stationOff = stringSetPreferencesKey("station_off")
         val officerId = stringPreferencesKey("officer_id")
+        val unboundWarned = booleanPreferencesKey("unbound_warned")
     }
 
     // A read error (not corruption, which the handler repairs) falls back to defaults instead of crashing collectors.
@@ -169,6 +172,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setStationLink(on: Boolean) = context.store.edit { it[Keys.stationLink] = on }
     suspend fun setStationOff(keys: Set<String>) = context.store.edit { it[Keys.stationOff] = keys }
     suspend fun setOfficerId(id: String) = context.store.edit { it[Keys.officerId] = storedOfficerId(id) }
+    suspend fun setUnboundWarned(on: Boolean = true) = context.store.edit { it[Keys.unboundWarned] = on }
     /** Clear all data: every setting returns to its default, as on a fresh install. */
     suspend fun clear() = context.store.edit { it.clear() }
     suspend fun toggleFavourite(cardId: String) = context.store.edit {
@@ -203,6 +207,7 @@ class SettingsStore(private val context: Context) {
         stationLink = this[Keys.stationLink] ?: false,
         stationOff = this[Keys.stationOff] ?: emptySet(),
         officerId = this[Keys.officerId]?.let(::storedOfficerId) ?: "",
+        unboundWarned = this[Keys.unboundWarned] ?: false,
     )
 }
 

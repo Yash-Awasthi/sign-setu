@@ -67,7 +67,13 @@ internal fun VrmAvatar(
     DisposableEffect(web) { onDispose { AvatarViews.give(web) } }
     // A phone whose WebView never draws the model gets the drawn character from then on.
     // Wall time, off the frame clock: a test clock that skips ahead must not count as a model that failed to load.
-    LaunchedEffect(web) { withContext(Dispatchers.Default) { delay(VRM_READY_MS) }; if (!web.isReady) AvatarRenderer.vrmFailed.value = true }
+    LaunchedEffect(web) {
+        withContext(Dispatchers.Default) { delay(VRM_READY_MS) }
+        if (!web.isReady) {
+            android.util.Log.w("Avatar", "the model did not load in $VRM_READY_MS ms; drawing the character")
+            AvatarRenderer.vrmFailed.value = true
+        }
+    }
     LaunchedEffect(view) { web.run("signsetu.view('${view.js}')") }
     // Breathing and glancing change as the person starts and stops signing; that must not restart the signs.
     LaunchedEffect(idle, glance) { web.run("signsetu.mode({\"idle\": $idle, \"glance\": $glance})") }
@@ -126,6 +132,14 @@ object AvatarViews {
         idle.addLast(web)
     }
 
+    /** Builds the kept view early, while the content bundle is still loading, so the first screen shows the
+     * character at once instead of waiting on the model. */
+    fun prewarm(context: Context) {
+        hookTrim(context)
+        if (idle.isNotEmpty() || AvatarRenderer.vrmFailed.value) return
+        idle.addLast(AvatarWebView(MutableContextWrapper(context.applicationContext)))
+    }
+
     private fun hookTrim(context: Context) {
         if (trimHooked) return
         trimHooked = true
@@ -176,8 +190,7 @@ internal class AvatarWebView(context: Context) : WebView(context) {
                     "js" -> "text/javascript"
                     else -> "application/octet-stream"
                 }
-                // The cache's copy on every start after the first: the APK's entries are deflated.
-                return AvatarAssets.of(context).stream(path)?.let { WebResourceResponse(type, "utf-8", it) } ?: NOT_FOUND()
+                return runCatching { WebResourceResponse(type, "utf-8", context.assets.open(path)) }.getOrElse { NOT_FOUND() }
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true

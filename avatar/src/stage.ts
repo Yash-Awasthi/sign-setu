@@ -251,10 +251,12 @@ export class AvatarStage {
       const h = side === R ? p.r : p.l;
       const turn = handTurn(h, side, wrist.clone().sub(elbow).applyQuaternion(turnChest.clone().invert()), body.fingerRest);
       // The forearm takes half the twist and the wrist the rest; all of it in one bone wrings the skin at that joint.
+      // Only the bend off the forearm axis is limited, or a large twist drags the palm round with it.
       const local = lowerWorld.invert().multiply(turnChest.clone().multiply(turn));
-      const half = new THREE.Quaternion().slerp(splitTwist(local, armRest(side)).twist, 0.5);
+      const { twist, swing } = splitTwist(local, armRest(side));
+      const half = new THREE.Quaternion().slerp(twist, 0.5);
       lower.quaternion.multiply(half);
-      hand.quaternion.copy(limitSwing(half.invert().multiply(local)));
+      hand.quaternion.copy(half.clone().invert().multiply(twist).multiply(limitSwing(swing)));
       for (const [name, [x, y, z]] of Object.entries(fingerAngles(h.shape, side))) {
         bone(`${prefix}${name}`)?.rotation.set(x, y, z, name.endsWith("Proximal") && !name.startsWith("Thumb") ? "YZX" : "XYZ");
       }

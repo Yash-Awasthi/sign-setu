@@ -5,16 +5,21 @@ import app.signsetu.ui.components.GuardedAlertDialog
 import app.signsetu.camera.SkeletonOverlay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.saveable.rememberSaveable
 import app.signsetu.ui.help.HelpScreen
@@ -66,6 +71,7 @@ internal fun OfficerMenu(
     var menu by remember { mutableStateOf(false) }
     var askSwitch by rememberSaveable { mutableStateOf(false) }
     var help by rememberSaveable { mutableStateOf(false) }
+    var languages by rememberSaveable { mutableStateOf(false) }
     val signLanguage = ui.signLanguage
     val langs = SignLanguage.entries.filter { it == SignLanguage.ISL || !vm.content.aslDisabled }
     val next = langs[(langs.indexOf(signLanguage) + 1) % langs.size]
@@ -77,6 +83,23 @@ internal fun OfficerMenu(
             confirmButton = { TextButton(onClick = { askSwitch = false; vm.setSignLanguage(next) }) { Text(stringResource(R.string.switch_sign_confirm)) } },
             dismissButton = { TextButton(onClick = { askSwitch = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+    if (languages) {
+        Dialog(onDismissRequest = { languages = false }) {
+            Surface(shape = RoundedCornerShape(Radius.r20)) {
+                Column(
+                    Modifier.padding(Space.md).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Space.xxs),
+                ) {
+                    Text(stringResource(R.string.start_language), style = MaterialTheme.typography.titleMedium)
+                    vm.content.languages.forEach { language ->
+                        TextButton(onClick = { languages = false; vm.chooseLanguage(language.code) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("${language.name}  ·  ${language.english}")
+                        }
+                    }
+                }
+            }
+        }
     }
     if (help) {
         Dialog(
@@ -93,7 +116,7 @@ internal fun OfficerMenu(
             // Fixed while something is on a second screen, like the profile and language.
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.officer_sign_language)) },
-                leadingIcon = { Icon(painterResource(R.drawable.ic_videocam), contentDescription = null) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_hand), contentDescription = null) },
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                         Text(signLanguage.name)
@@ -124,6 +147,17 @@ internal fun OfficerMenu(
                 modifier = Modifier.toggleState(ui.rotated, Role.Checkbox),
             )
             SwitchMenuItem(R.string.officer_skeleton_show, painterResource(R.drawable.ic_videocam), SkeletonOverlay.on.value) { SkeletonOverlay.on.value = !SkeletonOverlay.on.value }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.start_language)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_translate), contentDescription = null) },
+                trailingIcon = { Text(vm.content.language(ui.session.subjectLang)?.name.orEmpty()) },
+                onClick = { menu = false; languages = true },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.show_pace, paceLabel(StagePace.speed.floatValue))) },
+                leadingIcon = { Icon(Icons.Filled.PlayArrow, contentDescription = null) },
+                onClick = { StagePace.speed.floatValue = nextPace(StagePace.speed.floatValue) },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.stage_help)) },
                 leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) },

@@ -58,7 +58,7 @@ class HolisticTracker(private val context: Context) : LandmarkTracker {
         val model = model() ?: return null
         lastTimestampMs = timestampMs
         val r = try {
-            BitmapImageBuilder(frame).build().use { model.detectForVideo(it, timestampMs) }
+            BitmapImageBuilder(owned(frame)).build().use { model.detectForVideo(it, timestampMs) }
         } catch (e: RuntimeException) {
             // A GPU that opened but cannot run the graph: the next frame reopens it on the CPU.
             if (delegate == Delegate.CPU) throw e
@@ -92,9 +92,13 @@ class HolisticTracker(private val context: Context) : LandmarkTracker {
         return open(model, Delegate.CPU)
     }
 
+    /** A copy for the task to read: MediaPipe recycles the bitmap its image was built from when that image closes. */
+    private fun owned(frame: Bitmap): Bitmap = frame.copy(Bitmap.Config.ARGB_8888, false)
+        ?: error("camera frame cannot be copied")
+
     private fun findsPerson(model: HolisticLandmarker): Boolean {
         val probe = context.assets.open("content/$PROBE").use(BitmapFactory::decodeStream) ?: return false
-        return try { model.detectForVideo(BitmapImageBuilder(probe).build(), 0).poseLandmarks().isNotEmpty() } finally { probe.recycle() }
+        return BitmapImageBuilder(probe).build().use { model.detectForVideo(it, 0).poseLandmarks().isNotEmpty() }
     }
 
     private fun open(model: ByteBuffer, delegate: Delegate): HolisticLandmarker = HolisticLandmarker.createFromOptions(

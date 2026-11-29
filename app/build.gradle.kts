@@ -134,7 +134,7 @@ android {
     androidResources {
         // The detection pipeline is never compressed, so every file it reads can be memory-mapped like the models.
         noCompress += listOf(
-            "webp", "ogg", "mp4", "task", "bin",
+            "webp", "ogg", "mp4", "task", "bin", "vrm",
             "_reader.json", "_spell.json", "_ctc.json", "sign_words.json", "asl_words.json", "sign_confusion.json", "intents.json", "names.txt",
         )
     }

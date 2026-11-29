@@ -87,7 +87,7 @@ fun Stage(
     onGiven: ((Given?) -> Unit)? = null,
     /** Called just before a tap that matches a gesture proposal: nod, shake, point or palm. */
     onCue: (String) -> Unit = {},
-    /** Water or food the subject asks for by themselves; a second screen sends it as a card. */
+    /** Water, food, toilet or help the subject asks for by themselves; a second screen sends it as a card. */
     onNeed: (String) -> Unit = onCard,
     /** What the camera read, for the officer to accept (VideoCallStage). */
     onCameraRead: (card: String, cue: String?) -> Unit = { _, _ -> },
@@ -346,16 +346,7 @@ fun Stage(
             Column(Modifier.align(Alignment.CenterStart).padding(start = Space.sm), verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                 if (pending != null && !drawing && replayable) {
                     ReplayControls(
-                        pace = pace,
                         onReplay = { focus = null; moving = true; replays++; audio?.let { speech.play(it, audioRate(pace)) } },
-                        onPace = {
-                            val next = nextPace(pace)
-                            StagePace.speed.floatValue = next
-                            focus = null
-                            moving = true
-                            replays++
-                            audio?.let { speech.play(it, audioRate(next)) }
-                        },
                         modifier = Modifier,
                     )
                 }
@@ -466,7 +457,6 @@ fun Stage(
             onCue = onCue,
             onCameraRead = onCameraRead,
             onNeed = onNeed,
-            onMessages = onOfficer,
             switchAccess = switchAccess,
             covered = paused || showExpressBoard,
             onEscape = escape,
@@ -475,9 +465,8 @@ fun Stage(
             onNext = onNextRule.takeIf { rule != null },
             statement = statement,
             rightsNotice = rightsNotice,
-            onDraw = { drawing = true }.takeIf { item.canDraw && panel == null },
+            onDraw = { drawing = true }.takeIf { pending != null && !statement && panel == null },
             onWrite = { writing = true }.takeIf { canWrite && panel == null },
-            onLanguage = onLanguage,
             pictureCards = item.choices,
             panel = panel,
             // Picture tiles need little height; the character keeps the rest instead of an empty gap.
@@ -500,7 +489,6 @@ fun Stage(
                 onCard = { id -> onCard(id); reacting = true },
                 onDismiss = { showExpressBoard = false },
                 onBodyTouch = { t -> onCue(t.cue); onCard(HURT_CARD); reacting = true },
-                onFeeling = { f -> onCue(f.cue); onCard(f.mood.card); reacting = true },
                 onCall = { id -> onCue(callCue(id)); onCard(id); reacting = true },
                 // Faces the subject like the rest of the stage.
                 modifier = Modifier.graphicsLayer { rotationZ = if (ui.rotated) 180f else 0f },

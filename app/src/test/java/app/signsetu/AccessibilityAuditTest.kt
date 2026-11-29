@@ -17,7 +17,7 @@ import java.io.File
  * The behaviour test walks [SwitchScan] the way the stage does: dwell for a while, a sheet opens
  * over the stage, and time under the sheet must not count against the scan. The three source tests
  * hold the wiring that no JVM unit test can compose: the flow is told when a sheet is open, the
- * language tiles say which one is chosen, and the tool bar says which tool is showing.
+ * language tiles say which one is chosen, and the footer's tiles say which answer is showing.
  */
 class AccessibilityAuditTest {
 
@@ -54,14 +54,14 @@ class AccessibilityAuditTest {
     }
 
     @Test
-    fun answer_flow_is_told_when_a_sheet_is_open() {
+    fun answer_flow_is_told_when_a_layer_covers_it() {
         val remember = bodyOf("AnswerFlow", "rememberAnswerFlow")
         assertTrue("the flow takes a paused flag", remember.contains("paused: Boolean"))
 
         val call = File(session, "VideoCallStage.kt").readText()
         assertTrue(
-            "the stage pauses the scan while a tool sheet, a break or the board covers it",
-            call.contains("paused = covered || sheetFor != null"),
+            "the stage pauses the scan while a break or the board covers it, and for nothing else",
+            call.contains("paused = covered") && !call.contains("sheetFor"),
         )
         val stage = File(session, "Stage.kt").readText()
         assertTrue(
@@ -82,8 +82,8 @@ class AccessibilityAuditTest {
     }
 
     @Test
-    fun tool_bar_reports_which_tool_is_open() {
-        val bar = bodyOf("StageTools", "StageToolBar")
-        assertTrue("the open tool is announced as selected", bar.contains("selected = chosen"))
+    fun footer_tiles_report_which_answer_is_chosen() {
+        val tile = bodyOf("StageFooter", "FooterTile")
+        assertTrue("a chosen tile is announced as selected", tile.contains("this.selected = selected"))
     }
 }

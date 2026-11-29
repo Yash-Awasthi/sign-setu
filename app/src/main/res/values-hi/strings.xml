@@ -579,8 +579,6 @@
     <string name="cloud_consent_body">सत्र का लॉग, इस फ़ोन को ज्ञात नाम छिपाकर, मसौदा लिखने के लिए विभाग के गेटवे पर जाता है। क्या बाकी सत्र के लिए इसकी अनुमति है?</string>
     <string name="cloud_consent_allow">अनुमति दें</string>
     <string name="ai_followups_title">सुझाए गए अगले प्रश्न (बिना संकेत वाले)</string>
-    <string name="call_skeleton_on">ढाँचा</string>
-    <string name="call_skeleton_off">कैमरा</string>
     <string name="wrap_title">यह सत्र पूरा करें</string>
     <string name="wrap_thank">स्टेज पर धन्यवाद कहें</string>
     <string name="wrap_keep_going">जारी रखें</string>
