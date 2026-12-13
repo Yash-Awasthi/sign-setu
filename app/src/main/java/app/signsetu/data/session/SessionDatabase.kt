@@ -6,7 +6,10 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import net.zetetic.database.sqlcipher.SQLiteDatabase
+import net.zetetic.database.sqlcipher.SQLiteNotADatabaseException
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import java.io.File
 
 /** Schema history is in app/schemas; every version from 1 migrates forward without losing a row. */
 @Database(entities = [SessionEntity::class, EventEntity::class, DrawingEntity::class, AudioEntity::class, LandmarksEntity::class], version = 9, exportSchema = true)
@@ -79,8 +82,10 @@ abstract class SessionDatabase : RoomDatabase() {
 
         fun open(context: Context, key: ByteArray, onDestructiveMigration: () -> Unit = {}, fileName: String = FILE_NAME): SessionDatabase {
             System.loadLibrary("sqlcipher")
+            val raw = rawKey(key)
+            useRawKey(context, fileName, key, raw)
             return Room.databaseBuilder(context, SessionDatabase::class.java, fileName)
-                .openHelperFactory(SupportOpenHelperFactory(key))
+                .openHelperFactory(SupportOpenHelperFactory(raw))
                 // Purged rows are overwritten in place, and no write-ahead log keeps old pages around.
                 .setJournalMode(JournalMode.TRUNCATE)
                 .addMigrations(*MIGRATIONS)
@@ -97,6 +102,45 @@ abstract class SessionDatabase : RoomDatabase() {
                     }
                 })
                 .build()
+        }
+
+        /** SQLCipher takes a passphrase of the form x'<hex>' as the key itself and skips its key stretching. The key is
+         * already random bytes from the Keystore, so stretching added nothing but most of a second to every unlock. */
+        internal fun rawKey(key: ByteArray): ByteArray {
+            val digits = "0123456789abcdef"
+            val out = ByteArray(3 + key.size * 2)
+            out[0] = 'x'.code.toByte()
+            out[1] = '\''.code.toByte()
+            key.forEachIndexed { i, b ->
+                out[2 + i * 2] = digits[(b.toInt() shr 4) and 0xf].code.toByte()
+                out[3 + i * 2] = digits[b.toInt() and 0xf].code.toByte()
+            }
+            out[out.size - 1] = '\''.code.toByte()
+            return out
+        }
+
+        /** A file made with the stretched passphrase is re-keyed once to the raw key; a marker beside it says it is done.
+         * A file neither key opens throws, as a wrong key always has. */
+        private fun useRawKey(context: Context, fileName: String, key: ByteArray, raw: ByteArray) {
+            val file = context.getDatabasePath(fileName)
+            val marker = File(file.path + "-rawkey")
+            if (marker.exists()) return
+            if (file.exists()) {
+                val flags = SQLiteDatabase.OPEN_READWRITE
+                try {
+                    SQLiteDatabase.openDatabase(file.path, key, null, flags, null, null).use { db ->
+                        db.rawQuery("SELECT count(*) FROM sqlite_master", null).use { it.moveToFirst() }
+                        db.changePassword(raw)
+                    }
+                } catch (_: SQLiteNotADatabaseException) {
+                    // Re-keyed before the marker was written: the raw key already opens it.
+                    SQLiteDatabase.openDatabase(file.path, raw, null, flags, null, null).use { db ->
+                        db.rawQuery("SELECT count(*) FROM sqlite_master", null).use { it.moveToFirst() }
+                    }
+                }
+            }
+            file.parentFile?.mkdirs()
+            marker.createNewFile()
         }
     }
 }

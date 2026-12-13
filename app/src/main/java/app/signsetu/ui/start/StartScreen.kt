@@ -169,13 +169,15 @@ fun StartScreen(
             LaunchedEffect(Unit) { introPlayed = true; intro.animateTo(1f, tween(1000, easing = FastOutSlowInEasing)) }
             var centre by remember { mutableStateOf<Offset?>(null) }
             var resting by remember { mutableStateOf<Offset?>(null) }
-            var avatarReady by remember { mutableStateOf(false) }
-            val avatarIn by animateFloatAsState(if (avatarReady) 1f else 0f, motion(tween(500)), label = "avatar")
-            // The drawn character paints on the first frame, so the band is never empty while the model loads.
             val threeD = app.signsetu.ui.avatar.AvatarRenderer.style.value == app.signsetu.ui.avatar.AvatarStyle.AUTO &&
                 !app.signsetu.ui.avatar.AvatarRenderer.vrmFailed.value
+            // A kept picture of the 3D character stands in from the first frame; only without one does it fade in.
+            val cached = remember { threeD && app.signsetu.ui.avatar.AvatarSnapshots.has(app.signsetu.ui.avatar.AvatarView.Body) }
+            var avatarReady by remember { mutableStateOf(cached) }
+            val avatarIn by animateFloatAsState(if (avatarReady) 1f else 0f, motion(tween(500)), label = "avatar")
             Box(Modifier.background(ink.brush).statusBarsPadding().height(Space.s230).fillMaxWidth().clip(RectangleShape).onGloballyPositioned { centre = it.boundsInRoot().center }) {
-                if (threeD && avatarIn < 0.999f) {
+                // The drawn character paints on the first frame, so the band is never empty while the model loads.
+                if (threeD && !cached && avatarIn < 0.999f) {
                     FlatAvatar(
                         gesture = greeting,
                         playKey = Unit,

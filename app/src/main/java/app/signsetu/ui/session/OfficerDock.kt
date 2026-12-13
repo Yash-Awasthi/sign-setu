@@ -52,6 +52,8 @@ import app.signsetu.data.content.Phrase
 import app.signsetu.data.content.Question
 import app.signsetu.data.content.SignMode
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.signsetu.data.session.EventType
 import app.signsetu.data.session.Profile
 import app.signsetu.ui.components.CardImage
@@ -128,6 +130,8 @@ internal fun Dock(
         nextQuestions(content, ui.selectedGroup, ui.session.role, ui.session.profile, askedIds)
     }
     val suggesting = answeredLast && pending == null && run.isEmpty() && !typing
+    val appContext = LocalContext.current.applicationContext
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { EmojiSuggest.warm(appContext) } }
     Surface(color = colors.surfaceContainerLowest, shape = RoundedCornerShape(topStart = Space.xl, topEnd = Space.xl), shadowElevation = Space.sm) {
         Column(Modifier.navigationBarsPadding().padding(top = Space.md)) {
             if (suggesting) SuggestionStrip(suggestions, officerLang, onAsk = onAskNow)
@@ -214,13 +218,24 @@ internal fun Dock(
             }
 
             if (typing || attached.isNotEmpty()) {
-                FlowRow(
+                // How the typed words reach the subject, on one labelled row that scrolls rather than wraps.
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(Space.s6),
+                    verticalAlignment = Alignment.CenterVertically,
+                    contentPadding = PaddingValues(horizontal = Space.lg),
+                    modifier = Modifier.padding(bottom = Space.sm),
+                ) {
+                    item(key = "show_as") {
+                        Text(stringResource(R.string.mode_title), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                    }
+                    items(ModeLabels, key = { it.first.name }) { (mode, label) -> ModeChip(stringResource(label), mode in modes) { onMode(mode) } }
+                    if (assistant && typing) item(key = "assist") { AssistChip(thinking, onAssist) }
+                }
+                if (attached.isNotEmpty()) FlowRow(
                     Modifier.padding(horizontal = Space.lg).padding(bottom = Space.sm),
                     horizontalArrangement = Arrangement.spacedBy(Space.s6),
                     verticalArrangement = Arrangement.spacedBy(Space.s6),
                 ) {
-                    if (assistant && typing) AssistChip(thinking, onAssist)
-                    ModeLabels.forEach { (mode, label) -> ModeChip(stringResource(label), mode in modes) { onMode(mode) } }
                     attached.forEach { id ->
                         Surface(shape = Radius.pill, color = colors.secondaryContainer, contentColor = colors.onSecondaryContainer, modifier = Modifier.height(Space.xxl)) {
                             Row(Modifier.padding(horizontal = Space.s10), verticalAlignment = Alignment.CenterVertically) {

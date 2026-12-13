@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -280,6 +281,23 @@ fun Stage(
             spelledIndex(b, playClock.floatValue - LEAD_IN)
         }
     }
+    // While a line is heard, the word of the caption being said is lit; once the voice stops, the word being signed is.
+    val spokenWord by produceState<IntRange?>(null, speech, shownText, pending) {
+        while (true) {
+            value = speech.spokenRange(shownText)
+            delay(SPOKEN_POLL_MS)
+        }
+    }
+    // A translated caption is signed from the English typed; each signed word lights its caption word through words.json.
+    val translatedLights = remember(plan, typed, shownText, content) {
+        if (typed?.caption == null || plan == null) emptyMap()
+        else plan.beats.associateWith { b -> captionRange(content, typed.text.substring(b.range), shownText) }
+    }
+    val signedLight = when {
+        typed == null -> beat?.range?.takeIf { !it.isEmpty() }?.let { CaptionLight(shownText, it) }
+        highlightable -> (focus?.range ?: beat?.range)?.let { CaptionLight(typed.text, it) }
+        else -> beat?.let { translatedLights[it] }?.let { CaptionLight(shownText, it) }
+    }
     val onWordTap: ((Int) -> Unit)? = when {
         stageLine != null -> null
         pending is Pending.FreeText && highlightable && plan != null -> { offset ->
@@ -441,8 +459,7 @@ fun Stage(
             tracker = tracker,
             avatar = avatar,
             caption = caption,
-            captionLight = (if (typed != null) (focus?.range ?: beat?.range)?.takeIf { highlightable } else beat?.range?.takeIf { !it.isEmpty() })
-                ?.let { CaptionLight(if (typed != null) typed.text else shownText, it) },
+            captionLight = spokenWord?.let { CaptionLight(shownText, it) } ?: signedLight,
             idleHighlight = idleLit.value,
             onWordTap = onWordTap,
             onCard = onCard,
@@ -523,6 +540,8 @@ internal fun sameLight(a: CaptionLight?, b: CaptionLight?) =
 
 /** After the last picture tapped, how long the tiles wait for another before the call comes back. */
 private const val PICK_SETTLE_MS = 5_000L
+/** How often the lit word follows the voice: under a short word's length, far above a frame's cost. */
+private const val SPOKEN_POLL_MS = 60L
 
 /** Long enough for one recorded greeting before the next language's. */
 private const val GREETING_STEP_MS = 4_500L

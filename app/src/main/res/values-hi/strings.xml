@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Draft Hindi: needs review by a fluent speaker under the content policy. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="skip">छोड़ें</string>
     <string name="app_name">साइन सेतु</string>
     <string name="cancel">रद्द करें</string>
     <string name="notice_aid">साइन सेतु बातचीत में मदद करता है। यह दुभाषिया नहीं है, और यह बयान की वैधानिक रिकॉर्डिंग नहीं है। यह व्यक्ति की आवाज़ केवल उनकी सहमति से, आपके दबाने से उनके बोल चुकने तक रिकॉर्ड करता है।</string>
@@ -194,21 +193,11 @@
     <string name="start_expired_body">यह संस्करण 180 दिन से पुराना है और नया सत्र शुरू नहीं कर सकता। अपने विभाग से नया संस्करण इंस्टॉल करें। अधूरा सत्र अब भी जारी रखा, एक्सपोर्ट किया और खत्म किया जा सकता है।</string>
     <string name="start_rooted">यह फ़ोन रूटेड लगता है। इस पर सत्र के रिकॉर्ड शायद सुरक्षित न रहें।</string>
 
-    <string name="intro_step">चरण %1$d / %2$d</string>
-    <string name="intro_next">आगे</string>
     <string name="intro_done">शुरू करें</string>
     <string name="intro_aid_title">बातचीत में मदद करने वाला ऐप</string>
     <string name="intro_aid_body">साइन सेतु छोटे बच्चों, बधिर लोगों और दूसरी भाषा बोलने वालों से बात करने में मदद करता है: तस्वीरें, कैप्शन, रिकॉर्ड की गई आवाज़ और इशारे।\n\nयह दुभाषिया नहीं है। जो बात बयान बनेगी, उसके लिए योग्य दुभाषिया बुलाएँ।</string>
     <string name="intro_delete_title">सत्र 24 घंटे बाद हट जाते हैं</string>
-    <string name="intro_delete_body">हर सत्र अपनी आखिरी गतिविधि के 24 घंटे बाद इस फ़ोन से हट जाता है, चाहे वह खत्म किया गया हो या खुला छोड़ा गया हो। इसमें चैट, जवाब और पढ़े गए इशारे शामिल हैं।
-
-कुछ रखना हो तो उससे पहले रिपोर्ट एक्सपोर्ट कर लें। सेटिंग में सत्र रिकॉर्ड के नीचे 4 से 72 घंटे चुने जा सकते हैं, या सत्र आपके हटाने तक रखे जा सकते हैं।</string>
     <string name="intro_private_title">आपके रिकॉर्ड इसी फ़ोन में रहते हैं</string>
-    <string name="intro_private_body">सत्र के रिकॉर्ड इसी फ़ोन पर एन्क्रिप्ट रहते हैं और आपके चुने समय के बाद हट जाते हैं; बदला न जाए तो 24 घंटे।
-
-सेटिंग में ऑनलाइन सहायक चालू किए बिना कुछ भी कहीं नहीं भेजा जाता। चालू करने पर भी केवल छिपाया हुआ पाठ, जिसमें ज्ञात नाम और विवरण बदल दिए जाते हैं, विभाग के गेटवे या आपकी चुनी सेवा को जाता है।
-
-रिपोर्ट तभी फ़ोन से बाहर जाती है जब आप उसे एक्सपोर्ट करके साझा करें; वह अलग से दिए पासवर्ड से सुरक्षित रहती है।</string>
     <string name="key_reset_title">पिछले सत्र मिटा दिए गए</string>
     <string name="key_reset_body">फ़ोन का स्क्रीन लॉक हटाया या बदला गया, इसलिए Android ने पिछले सत्र के रिकॉर्ड की सुरक्षा वाली कुंजी मिटा दी। वे खोले नहीं जा सकते थे और मिटा दिए गए हैं। नए सत्र सामान्य रूप से चलेंगे।</string>
     <string name="action_gesture">इशारा किया</string>
@@ -274,6 +263,7 @@
     <string name="start_media_rejected">कुछ चित्र, आवाज़ें या इशारे जाँच में विफल रहे और हटा दिए गए हैं।</string>
     <string name="start_asl_off">ASL बंद है: उसके इशारे या शब्द जाँच में विफल रहे। ISL पर कोई असर नहीं है।</string>
     <string name="quick_hint">कुछ भी लिखें और दिखाएँ</string>
+    <string name="mode_title">ऐसे दिखाएँ</string>
     <string name="mode_signs">संकेत</string>
     <string name="mode_gestures">इशारे</string>
     <string name="mode_spell">वर्तनी</string>

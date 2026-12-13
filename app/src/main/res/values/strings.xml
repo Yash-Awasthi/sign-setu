@@ -130,7 +130,6 @@
     <string name="report_page">Page %1$d of %2$d</string>
     <string name="report_drawing">Drawing</string>
     <string name="back">Back</string>
-    <string name="skip">Skip</string>
     <string name="save">Save</string>
     <string name="close">Close</string>
 
@@ -201,21 +200,11 @@
     <string name="start_expired_body">This version is more than 180 days old and cannot start new sessions. Install the current version from your department. An unfinished session can still be continued, exported and ended.</string>
     <string name="start_rooted">This phone looks rooted. Session records may not be safe on it.</string>
 
-    <string name="intro_step">Step %1$d of %2$d</string>
-    <string name="intro_next">Next</string>
     <string name="intro_done">Get started</string>
     <string name="intro_aid_title">A communication aid</string>
     <string name="intro_aid_body">Sign Setu helps you talk with young children, deaf people and people who speak another language, using pictures, captions, recorded speech and gestures.\n\nIt is not an interpreter. For anything that will become a statement, call a qualified interpreter.</string>
     <string name="intro_delete_title">Sessions are deleted after 24 hours</string>
-    <string name="intro_delete_body">A session is deleted from this phone 24 hours after its last activity, whether it was finished or left open. That includes the chat, the answers and any signs that were read.
-
-If you need to keep something, export the report before then. You can choose 4 to 72 hours, or keep sessions until you delete them, in Settings under Session records.</string>
     <string name="intro_private_title">Your records stay on this phone</string>
-    <string name="intro_private_body">Session records are encrypted on this phone and deleted once they pass the retention time you set, 24 hours unless you change it.
-
-Nothing is sent anywhere unless you switch on the online assistant in Settings. Then only masked text, with known names and details replaced, goes to the department gateway or to the service you set up.
-
-A report leaves the phone only when you export and share it, protected by a password you give separately.</string>
     <string name="key_reset_title">Earlier sessions were deleted</string>
     <string name="key_reset_body">The phone screen lock was removed or changed, so Android deleted the key that protected earlier session records. They could not be opened and have been deleted. New sessions work as normal.</string>
     <string name="action_gesture">They gestured</string>
@@ -281,6 +270,7 @@ A report leaves the phone only when you export and share it, protected by a pass
     <string name="start_media_rejected">Some pictures, sounds or gestures failed a check and are left out.</string>
     <string name="start_asl_off">ASL is off: its signs or words failed a check. ISL is not affected.</string>
     <string name="quick_hint">Type anything to show them</string>
+    <string name="mode_title">Show as</string>
     <string name="mode_signs">Signs</string>
     <string name="mode_gestures">Gestures</string>
     <string name="mode_spell">Spell</string>

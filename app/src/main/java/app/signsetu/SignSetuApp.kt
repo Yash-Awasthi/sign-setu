@@ -70,6 +70,7 @@ class SignSetuApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        app.signsetu.ui.avatar.AvatarSnapshots.preload(this)
         // iroh reads network state through the app's context; nothing connects until a brain is paired by ticket.
         app.signsetu.net.IrohBrain.init(this)
         // Debug builds record sign windows for the evaluation set (docs/15-gloss-to-text.md); release builds never do.

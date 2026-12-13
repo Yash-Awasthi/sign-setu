@@ -67,6 +67,7 @@ import app.signsetu.ui.components.GuardedAlertDialog
 import app.signsetu.ui.theme.LocalAnswerColors
 import app.signsetu.ui.theme.Space
 import app.signsetu.ui.theme.Radius
+import app.signsetu.ui.theme.TypeSize
 
 /** Colour for what the character will do with a word; spelled words stay plain so they stand out by contrast. */
 @Composable
@@ -115,10 +116,12 @@ fun CompletionRows(content: ContentBundle, text: String, officerLang: String, on
     val templates = remember(content, token, completions) {
         content.templatesFor(token).ifEmpty { completions.firstOrNull()?.let { content.templatesFor(it.form) }.orEmpty() }
     }
-    if (completions.isEmpty() && templates.isEmpty()) return
+    val emoji = remember(content, token, officerLang, EmojiSuggest.ready) { EmojiSuggest.suggest(token, content, listOf(officerLang)) }
+    if (completions.isEmpty() && templates.isEmpty() && emoji.isEmpty()) return
     val colors = MaterialTheme.colorScheme
     Column(Modifier.padding(bottom = Space.sm), verticalArrangement = Arrangement.spacedBy(Space.s6)) {
-        if (completions.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.s6), contentPadding = PaddingValues(horizontal = Space.lg)) {
+        // Words and emoji share one row: the emoji completes its word and follows it.
+        if (completions.isNotEmpty() || emoji.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.s6), contentPadding = PaddingValues(horizontal = Space.lg)) {
             items(completions, key = { it.form }) { c ->
                 val name = stringResource(R.string.complete_word, c.form, stringResource(c.kind.label()))
                 val dot = signabilityColor(c.kind) ?: colors.outline
@@ -131,6 +134,18 @@ fun CompletionRows(content: ContentBundle, text: String, officerLang: String, on
                     Row(Modifier.padding(horizontal = Space.md), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(Space.sm).clip(CircleShape).background(dot))
                         Text(c.form, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = Space.s6))
+                    }
+                }
+            }
+            items(emoji, key = { "emoji:${it.glyph}" }) { e ->
+                Surface(
+                    onClick = { onComplete(text.dropLast(token.length) + e.word + " " + e.glyph + " ") },
+                    shape = Radius.pill,
+                    color = colors.surfaceContainerHigh,
+                    modifier = Modifier.height(Space.s36).semantics { contentDescription = "${e.word} ${e.glyph}" },
+                ) {
+                    Box(Modifier.padding(horizontal = Space.s10), contentAlignment = Alignment.Center) {
+                        Text(e.glyph, fontSize = TypeSize.s20)
                     }
                 }
             }

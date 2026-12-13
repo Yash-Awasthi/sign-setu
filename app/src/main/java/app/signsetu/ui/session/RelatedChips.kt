@@ -43,15 +43,6 @@ private val RelatedWords: Map<String, String> = linkedMapOf(
 /** The order the chips appear in, water first, however the words arrive. */
 private val RelatedOrder = listOf("water", "food", "family", "home", "toilet", "medicine")
 
-private val ChipGlyphs = mapOf(
-    "water" to "\uD83E\uDD5B",
-    "food" to "\uD83C\uDF5A",
-    "family" to "\uD83D\uDC6A",
-    "home" to "\uD83C\uDFE0",
-    "toilet" to "\uD83D\uDEBB",
-    "medicine" to "\uD83D\uDC8A",
-)
-
 /** Letters and Devanagari marks start a word; everything else (spaces, punctuation) ends it. */
 private val WordBreak = Regex("[^\\p{L}\\p{M}]+")
 
@@ -97,7 +88,7 @@ internal fun RelatedChipRow(
                         horizontalArrangement = Arrangement.spacedBy(Space.s6),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(ChipGlyphs[id].orEmpty(), fontSize = TypeSize.s18)
+                        // The card's own picture says it; a second glyph beside it only repeated the picture.
                         CardImage(id, Modifier.size(Space.s28))
                         Text(
                             content.cards[id]?.label?.get(lang) ?: id,

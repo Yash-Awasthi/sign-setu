@@ -53,6 +53,16 @@ class SpeechPlayer(private val context: Context, private val intact: (String) ->
 
     fun stop() { player.stop(); voice.peek()?.stop() }
 
+    /** The word of [text] being said now, or null when nothing is said. The phone's voice names its word; a recording
+     * has no word times, so its word is placed by how far through the clip it is. */
+    fun spokenRange(text: String): IntRange? {
+        if (text.isEmpty()) return null
+        voice.peek()?.saying?.let { (line, range) -> return if (line == text) wordAt(text, range.first) else null }
+        if (!player.isPlaying) return null
+        val duration = player.duration.takeIf { it > 0 } ?: return null
+        return wordAt(text, (player.currentPosition.toFloat() / duration * text.length).toInt())
+    }
+
     fun release() {
         player.release()
         voice.take()?.shutdown()
@@ -72,3 +82,22 @@ fun rememberSpeechPlayer(): SpeechPlayer {
 }
 
 private const val SPOKEN = "spoken.mp3"
+
+/** The word holding character [at] of [text], without its punctuation; between words, the next word. */
+internal fun wordAt(text: String, at: Int): IntRange? {
+    if (text.isEmpty()) return null
+    fun inWord(c: Char) = c.isLetterOrDigit() || Character.getType(c) == Character.NON_SPACING_MARK.toInt() ||
+        Character.getType(c) == Character.COMBINING_SPACING_MARK.toInt()
+    var i = at.coerceIn(0, text.lastIndex)
+    while (i < text.length && !inWord(text[i])) i++
+    if (i == text.length) {
+        i = at.coerceIn(0, text.lastIndex)
+        while (i >= 0 && !inWord(text[i])) i--
+        if (i < 0) return null
+    }
+    var start = i
+    while (start > 0 && inWord(text[start - 1])) start--
+    var end = i
+    while (end < text.lastIndex && inWord(text[end + 1])) end++
+    return start..end
+}

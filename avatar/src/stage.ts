@@ -119,8 +119,21 @@ export class AvatarStage {
     this.vrm = vrm;
     this.body = measure(vrm);
     this.frameView();
+    // Compiling every shader up front keeps the first drawn frames from stalling once the character is shown.
+    await this.renderer.compileAsync(this.scene, this.camera);
     this.wake();
   }
+
+  /** Draws the current pose and returns it as an image, for the app to show before the model next loads. */
+  snapshot(): Promise<string> {
+    return new Promise((done) => {
+      // Inside a frame after the pose is applied; outside one the drawing buffer is already cleared.
+      this.snapshots.push(done);
+      this.wake();
+    });
+  }
+
+  private snapshots: ((url: string) => void)[] = [];
 
   play(p: Play) {
     this.request = p;
@@ -200,6 +213,10 @@ export class AvatarStage {
     }
     vrm.update(delta);
     this.renderer.render(this.scene, this.camera);
+    if (this.snapshots.length) {
+      const url = this.canvas.toDataURL("image/png");
+      for (const done of this.snapshots.splice(0)) done(url);
+    }
     if (this.moving()) return this.wake();
     const clipEnded = this.clipData !== null;
     this.clipData = null;

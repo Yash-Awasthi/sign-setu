@@ -2,6 +2,7 @@ package app.signsetu.ui.components
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
 /** The phone's own text-to-speech for Hindi and English, used where no recording exists and nothing may go online.
@@ -10,9 +11,25 @@ class OfflineVoice(context: Context) {
     private var tts: TextToSpeech? = null
     private val gate = SpeechGate { request -> say(request) }
 
+    /** The line being said and the characters of it the engine is saying now; null between lines. */
+    @Volatile var saying: Pair<String, IntRange>? = null
+        private set
+    @Volatile private var line: String? = null
+
     init {
         // Every stage builds a fresh voice, so a line typed at once reaches speak() before this listener runs.
-        tts = TextToSpeech(context.applicationContext) { gate.initialized(it == TextToSpeech.SUCCESS) }
+        tts = TextToSpeech(context.applicationContext) { gate.initialized(it == TextToSpeech.SUCCESS) }.apply {
+            setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                    line?.let { saying = it to (start until end) }
+                }
+                override fun onDone(utteranceId: String?) { saying = null }
+                @Deprecated("Deprecated in Java")
+                override fun onError(utteranceId: String?) { saying = null }
+                override fun onStop(utteranceId: String?, interrupted: Boolean) { saying = null }
+            })
+        }
     }
 
     /** False when the phone has no offline voice for the text's language; the caller then stays silent.
@@ -28,11 +45,14 @@ class OfflineVoice(context: Context) {
             .maxByOrNull { it.quality - it.latency }
         if (voice != null) tts.voice = voice else if (tts.setLanguage(locale) < TextToSpeech.LANG_AVAILABLE) return false
         tts.setSpeechRate(request.rate)
+        line = request.text
+        saying = null
         return tts.speak(request.text, TextToSpeech.QUEUE_FLUSH, null, "line") == TextToSpeech.SUCCESS
     }
 
     fun stop() {
         gate.stop()
+        saying = null
         if (gate.started) tts?.stop()
     }
 

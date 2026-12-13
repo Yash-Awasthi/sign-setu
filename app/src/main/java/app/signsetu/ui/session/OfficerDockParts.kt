@@ -120,10 +120,25 @@ internal fun Composer(
                 },
             )
         }
-        if (text.isEmpty()) onVoice?.let { voice ->
+        // Empty, the row offers the other ways in: voice and reading signs. Once there is something to show, Send alone
+        // follows the field, so the words being typed keep the room.
+        if (canSend) {
+            Box(
+                Modifier
+                    .padding(start = Space.xs)
+                    .size(Space.s48)
+                    .clip(CircleShape)
+                    .background(ink.brush)
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.officer_show), onClick = onSend),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.officer_show), tint = Color.White)
+            }
+            return@Row
+        }
+        onVoice?.let { voice ->
             IconButton(onClick = voice, modifier = Modifier.size(Space.s48)) { Icon(painterResource(R.drawable.ic_mic), contentDescription = stringResource(R.string.voice_title)) }
         }
-        // Reading signs is the other half of the conversation, so it sits beside Send; typed text goes first.
         onRead?.let { read ->
             val name = stringResource(R.string.officer_read_signs)
             Surface(
@@ -135,20 +150,9 @@ internal fun Composer(
             ) {
                 Row(Modifier.padding(horizontal = Space.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     Icon(painterResource(R.drawable.ic_hand), contentDescription = null, modifier = Modifier.size(Space.s22))
-                    if (text.isEmpty()) Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.padding(start = Space.s6))
+                    Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, modifier = Modifier.padding(start = Space.s6))
                 }
             }
-        }
-        Box(
-            Modifier
-                .padding(start = Space.xs)
-                .size(Space.s48)
-                .clip(CircleShape)
-                .background(if (canSend) ink.brush else SolidColor(colors.surfaceContainerHighest))
-                .clickable(enabled = canSend, role = Role.Button, onClickLabel = stringResource(R.string.officer_show), onClick = onSend),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.officer_show), tint = if (canSend) Color.White else colors.onSurfaceVariant)
         }
     }
 }

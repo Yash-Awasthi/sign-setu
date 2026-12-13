@@ -59,6 +59,8 @@ import app.signsetu.R
 import app.signsetu.data.session.EventSource
 import app.signsetu.data.session.EventType
 import app.signsetu.data.session.Profile
+import app.signsetu.data.session.SYSTEM_OPENED
+import app.signsetu.data.session.SYSTEM_RESUMED
 import app.signsetu.data.session.SessionEvent
 import app.signsetu.ui.avatar.MiniFace
 import app.signsetu.ui.components.CardImage
@@ -96,10 +98,11 @@ internal fun Transcript(events: List<SessionEvent>, profile: Profile, signed: Ma
         return
     }
     // Suggestions, their outcomes and the Read signs step belong in the log, not the conversation; the app's reading
-    // of a signed answer is shown inside that answer instead of as a row of its own.
+    // of a signed answer is shown inside that answer instead of as a row of its own. The build and key line that opens
+    // or resumes a session is for the report, not the officer mid-conversation.
     val readings = remember(events) { readingNotes(events) }
     val newestFirst = remember(events) {
-        events.filter { it.type != EventType.PROMPT && it.type !in AutoRows && it.id !in readings.values && !(it.type == EventType.SYSTEM && it.text == SYSTEM_READ_SIGNS) }.asReversed()
+        events.filter { it.type != EventType.PROMPT && it.type !in AutoRows && it.id !in readings.values && !(it.type == EventType.SYSTEM && it.text.isLogOnly()) }.asReversed()
     }
     val notes = remember(events) { readings.mapValues { (_, id) -> events.first { it.id == id }.text } }
     val by = remember(events) { shownBy(events) }
@@ -285,3 +288,6 @@ private fun DrawingThumb(id: Long, load: suspend (Long) -> ByteArray?) {
         )
     }
 }
+
+/** System rows kept in the record and the report but not drawn in the conversation. */
+internal fun String?.isLogOnly() = this == SYSTEM_READ_SIGNS || this?.startsWith(SYSTEM_OPENED) == true || this?.startsWith(SYSTEM_RESUMED) == true

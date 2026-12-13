@@ -1,177 +1,116 @@
 package app.signsetu.ui.start
 
-import app.signsetu.ui.components.BrandButton
-import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
-import androidx.compose.foundation.background
+import android.app.Activity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import app.signsetu.R
-import android.app.Activity
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import app.signsetu.data.settings.OfficerLocale
-import app.signsetu.ui.settings.languageName
-import app.signsetu.ui.avatar.Avatar
 import app.signsetu.data.content.Gesture
+import app.signsetu.data.settings.OfficerLocale
+import app.signsetu.ui.avatar.Avatar
+import app.signsetu.ui.components.BrandButton
 import app.signsetu.ui.session.Backdrop
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.LocalDensity
-import app.signsetu.ui.theme.Space
+import app.signsetu.ui.settings.languageName
 import app.signsetu.ui.theme.Radius
+import app.signsetu.ui.theme.Space
 
-private class Step(@StringRes val title: Int, @StringRes val body: Int, val gesture: String, val icon: @Composable () -> Painter)
-
-private val STEPS = listOf(
-    Step(R.string.intro_aid_title, R.string.intro_aid_body, "namaste") { rememberVectorPainter(Icons.Filled.Info) },
-    Step(R.string.intro_delete_title, R.string.intro_delete_body, "ask") { rememberVectorPainter(Icons.Filled.Delete) },
-    Step(R.string.intro_private_title, R.string.intro_private_body, "me.chest") { rememberVectorPainter(Icons.Filled.Lock) },
-)
-
-/** Shown once, before the first unlock. */
+/** Shown once, before the first unlock: the app's language, what it is and is not, and how records are kept, on one
+ * page with one button. */
 @Composable
 fun FirstRunScreen(gestures: Map<String, Gesture>, onDone: () -> Unit, onTour: (() -> Unit)? = null) {
-    var index by rememberSaveable { mutableIntStateOf(0) }
-    val step = STEPS[index]
-    val last = index == STEPS.lastIndex
     val context = LocalContext.current
-    BackHandler(enabled = index > 0) { index-- }
-
     Scaffold(
         bottomBar = {
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = Space.lg, vertical = Space.md),
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Space.lg, vertical = Space.md),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    STEPS.indices.forEach { i ->
-                        Box(
-                            Modifier
-                                .size(if (i == index) Space.s10 else Space.sm)
-                                .background(
-                                    if (i == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                    CircleShape,
-                                ),
-                        )
-                    }
+                onTour?.let { TextButton(onClick = it) { Text(stringResource(R.string.shell_take_tour)) } }
+                BrandButton(onClick = onDone, modifier = Modifier.weight(1f).padding(start = Space.sm).height(Space.s48)) {
+                    Text(stringResource(R.string.intro_done))
                 }
-                if (index > 0) TextButton(onClick = { index-- }) { Text(stringResource(R.string.back)) }
-                if (!last) TextButton(onClick = onDone) { Text(stringResource(R.string.skip)) }
-                BrandButton(
-                    onClick = { if (last) onDone() else index++ },
-                    modifier = Modifier.padding(start = Space.sm).height(Space.s48),
-                ) { Text(stringResource(if (last) R.string.intro_done else R.string.intro_next)) }
             }
         },
     ) { padding ->
         Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Space.xl),
+            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = Space.xl),
             verticalArrangement = Arrangement.spacedBy(Space.lg),
         ) {
-            Spacer(Modifier.size(Space.lg))
-            // Capped so the step text, not the character, leads on the officer's screen.
+            Spacer(Modifier.size(Space.sm))
+            // Capped so the words, not the character, lead on the officer's screen.
             val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-            val stageHeight = minOf(windowHeight * 0.32f, Space.s240)
-            Box(Modifier.fillMaxWidth().height(stageHeight).clip(MaterialTheme.shapes.large)) {
+            Box(Modifier.fillMaxWidth().height(minOf(windowHeight * 0.26f, Space.s240)).clip(MaterialTheme.shapes.large)) {
                 Backdrop(Modifier.fillMaxSize())
                 Avatar(
-                    gesture = gestures[step.gesture],
-                    playKey = index,
+                    gesture = gestures["namaste"],
+                    playKey = Unit,
                     modifier = Modifier.fillMaxHeight(0.94f).aspectRatio(1f).align(Alignment.BottomCenter),
                 )
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.padding(Space.s14).size(Space.s48)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(step.icon(), contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(Space.xl))
-                    }
+            }
+            // The officer picks the language of the app before reading anything else.
+            val current = OfficerLocale.get(context)
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                OfficerLocale.CHOICES.forEach { tag ->
+                    FilterChip(
+                        selected = current == tag,
+                        onClick = { OfficerLocale.set(context, tag); (context as? Activity)?.recreate() },
+                        label = { Text(stringResource(languageName(tag)), style = MaterialTheme.typography.labelLarge) },
+                        shape = Radius.pill,
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    )
                 }
             }
-            Text(
-                stringResource(R.string.intro_step, index + 1, STEPS.size),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                stringResource(step.title),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(stringResource(step.body), style = MaterialTheme.typography.bodyLarge)
-            if (last) onTour?.let { tour ->
-                OutlinedButton(onClick = tour) {
-                    Icon(Icons.Filled.Info, contentDescription = null, modifier = Modifier.padding(end = Space.sm).size(Space.s18))
-                    Text(stringResource(R.string.shell_take_tour))
-                }
-            }
-            if (index == 0) {
-                // the officer picks the language of the app before anything else.
-                val current = OfficerLocale.get(context)
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    OfficerLocale.CHOICES.forEach { tag ->
-                        FilterChip(
-                            selected = current == tag,
-                            onClick = { OfficerLocale.set(context, tag); (context as? Activity)?.recreate() },
-                            label = { Text(stringResource(languageName(tag)), style = MaterialTheme.typography.labelLarge) },
-                            shape = Radius.pill,
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                            ),
-                        )
-                    }
-                }
-            }
+            Point(Icons.Filled.Info, stringResource(R.string.intro_aid_title), stringResource(R.string.intro_aid_body))
+            Point(Icons.Filled.Lock, stringResource(R.string.intro_private_title))
+            Point(Icons.Filled.Delete, stringResource(R.string.intro_delete_title))
+        }
+    }
+}
+
+@Composable
+private fun Point(icon: ImageVector, title: String, body: String? = null) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = Space.xs).size(Space.xl))
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            body?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

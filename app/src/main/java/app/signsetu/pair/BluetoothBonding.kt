@@ -94,6 +94,8 @@ class BluetoothBonding(private val context: Context) {
             }
             return withTimeoutOrNull(timeoutMs) { states.first { it != BluetoothDevice.BOND_BONDING } == BluetoothDevice.BOND_BONDED } ?: run {
                 // Ends the dialog too: leaving it up would say "failed" while the bond is still coming, and a retry sees BOND_BONDING.
+                // Public from API 37 and hidden before it; an older phone that refuses the call throws into runCatching.
+                @SuppressLint("NewApi")
                 runCatching { d.cancelBondProcess() }
                 false
             }
