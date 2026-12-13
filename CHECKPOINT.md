@@ -1,6 +1,6 @@
 # Checkpoint, 14 Dec 2026 (second pass)
 
-Branch `call-flow-and-hardening` on origin (`Yash-Awasthi/sign-setu`), not merged to master. The 200 working commits are squashed into eight; the unsquashed history is the local branch `backup/pre-squash-1214`. The parked emoji board and caption work is merged in by hand;
+Branch `call-flow-and-hardening` on origin (`Yash-Awasthi/sign-setu`), not merged to master. The 200 working commits are squashed into eight; no other branches are kept. The parked emoji board and caption work is merged in by hand;
 its branch and checklist are retired, with what is still open listed below.
 
 ## Done in this pass
