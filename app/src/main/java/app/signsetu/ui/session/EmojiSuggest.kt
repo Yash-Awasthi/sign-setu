@@ -35,9 +35,12 @@ object EmojiSuggest {
         val typed = token.trim().lowercase()
         if (typed.length < 2) return emptyList()
         // A card label starting with what was typed stands for the card's English id.
-        val card = content?.cards?.values?.firstOrNull { c -> langs.any { l -> c.label.get(l)?.lowercase()?.startsWith(typed) == true } }
-        val (query, shown) = if (card != null && typed.none { it in 'a'..'z' }) {
-            card.id.substringAfterLast('.').replace('_', ' ') to (langs.firstNotNullOfOrNull { card.label.get(it) } ?: typed)
+        // The word stays in the language it was typed in: पानी completes to पानी, never to the officer's "Water".
+        val match = content?.cards?.values?.firstNotNullOfOrNull { c ->
+            langs.firstNotNullOfOrNull { l -> c.label.get(l)?.takeIf { it.lowercase().startsWith(typed) } }?.let { c to it }
+        }
+        val (query, shown) = if (match != null && typed.none { it in 'a'..'z' }) {
+            match.first.id.substringAfterLast('.').replace('_', ' ') to match.second
         } else typed to null
         return pick(words, query).map { (word, glyph) -> EmojiPick(shown ?: word, glyph) }
     }

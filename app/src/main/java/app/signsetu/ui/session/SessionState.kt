@@ -135,6 +135,8 @@ data class SessionUi(
     val confirm: SignConfirm? = null,
     /** How many questions the current question run started with; 0 when no run. */
     val runTotal: Int = 0,
+    /** A fresh session is about to open on the stage: the officer's chat is not built only to be covered. */
+    val opening: Boolean = false,
 )
 
 val SessionUi.child: Boolean get() = juvenile

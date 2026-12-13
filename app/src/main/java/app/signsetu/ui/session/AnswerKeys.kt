@@ -123,11 +123,14 @@ internal const val STOP_ID = "stop"
 /** What the footer offers to the person's body, in the order the second row draws it after the answers. */
 internal val NEED_IDS = listOf("water", "food")
 
+/** The footer tile that opens the language grid beside Next. */
+internal const val LANGUAGE_ID = "language"
+
 /**
  * The controls a key or a switch walks, in the order [StageFooter] draws them: four to a row.
  * Emoji, typing, drawing and Stop first; then the answers, water and food.
  */
-fun answerBarIds(signing: Boolean, statement: Boolean, next: Boolean, rights: Boolean): List<String> = buildList {
+fun answerBarIds(signing: Boolean, statement: Boolean, next: Boolean, rights: Boolean, language: Boolean = false): List<String> = buildList {
     add("emoji")
     add("typing")
     add("drawing")
@@ -136,6 +139,7 @@ fun answerBarIds(signing: Boolean, statement: Boolean, next: Boolean, rights: Bo
         add("done")
     } else {
         if (next) add("next")
+        if (next && language) add(LANGUAGE_ID)
         if (!statement && !next) {
             add("yes")
             add("no")

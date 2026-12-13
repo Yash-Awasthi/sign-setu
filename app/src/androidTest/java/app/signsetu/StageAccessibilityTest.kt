@@ -33,7 +33,6 @@ import app.signsetu.ui.session.Pending
 import app.signsetu.ui.session.RuleSteps
 import app.signsetu.ui.session.SessionUi
 import app.signsetu.ui.session.Stage
-import app.signsetu.ui.session.captionChunks
 import app.signsetu.ui.theme.SignSetuTheme
 import app.signsetu.ui.theme.SubjectTheme
 import kotlinx.coroutines.runBlocking
@@ -144,22 +143,16 @@ class StageAccessibilityTest(private val dark: Boolean) {
     fun aLongRightInHindiIsReadToItsEndOnASmallPhone() {
         val q = content.questions.first { it.id == "r6" }
         val hindi = q.text.getValue("hi")
-        // The call draws one large line at a time (CallCaption), so the sentence is read in pieces rather than as
-        // one node. What must hold is that no piece drops a character and the piece on screen is not cut.
-        val pieces = captionChunks(hindi).map { hindi.substring(it) }
-        assertEquals(
-            "every character of the sentence reaches a line",
-            hindi.filterNot { it.isWhitespace() },
-            pieces.joinToString("").filterNot { it.isWhitespace() },
-        )
-        assertTrue("the sentence is longer than one line", pieces.size > 1)
-        // The checks run on their own above; here only the caption's layout is read.
+        // The call draws the whole sentence at once, shrinking and wrapping rather than cutting: the caption is read
+        // to its end, on screen, with nothing spilling out of the box.
         stage(Pending.Ask(q), Profile.NOT_SURE, size = DpSize(360.dp, 640.dp), atf = false)
         val layouts = mutableListOf<TextLayoutResult>()
-        // Nothing is lit before the character signs, so the caption draws its first piece.
-        rule.onNodeWithText(pieces.first(), useUnmergedTree = true).fetchSemanticsNode()
-            .config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
-        assertFalse("the line on screen is not cut", layouts.first().hasVisualOverflow)
+        rule.onNodeWithText(hindi, substring = true, useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        val layout = layouts.first()
+        assertTrue("the whole sentence is drawn", layout.layoutInput.text.text.endsWith(hindi))
+        assertFalse("the line on screen is not cut", layout.hasVisualOverflow)
+        assertEquals("the last character is drawn", layout.layoutInput.text.text.length, layout.getLineEnd(layout.lineCount - 1))
     }
 
     @Test

@@ -3,6 +3,13 @@ package app.signsetu.ui.session
 import androidx.compose.material3.TextButton
 import app.signsetu.ui.components.GuardedAlertDialog
 import app.signsetu.camera.SkeletonOverlay
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.stateDescription
+import app.signsetu.camera.CameraView
+import kotlin.math.abs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,8 +55,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import app.signsetu.R
-import androidx.annotation.StringRes
-import androidx.compose.ui.graphics.painter.Painter
 import app.signsetu.data.content.SignLanguage
 import app.signsetu.ui.components.FilterObscuredTouches
 import app.signsetu.ui.theme.Space
@@ -146,7 +151,7 @@ internal fun OfficerMenu(
                 onClick = { vm.toggleRotation() },
                 modifier = Modifier.toggleState(ui.rotated, Role.Checkbox),
             )
-            SwitchMenuItem(R.string.officer_skeleton_show, painterResource(R.drawable.ic_videocam), SkeletonOverlay.on.value) { SkeletonOverlay.on.value = !SkeletonOverlay.on.value }
+            CameraViewMenuItem()
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.start_language)) },
                 leadingIcon = { Icon(painterResource(R.drawable.ic_translate), contentDescription = null) },
@@ -167,14 +172,48 @@ internal fun OfficerMenu(
     }
 }
 
-/** A menu row with a switch; unlike the other rows it leaves the menu open. */
+/** The camera window's three states in a row; a tap steps right and wraps, a sideways swipe moves one step.
+ * It leaves the menu open, so the officer sees the call change behind it. */
 @Composable
-private fun SwitchMenuItem(@StringRes label: Int, icon: Painter, checked: Boolean, onToggle: () -> Unit) {
+private fun CameraViewMenuItem() {
+    var view by SkeletonOverlay.view
+    val names = listOf(R.string.camera_view_hidden, R.string.camera_view_selfie, R.string.camera_view_skeleton).map { stringResource(it) }
+    val colors = MaterialTheme.colorScheme
+    val swipe = with(LocalDensity.current) { Space.xl.toPx() }
     DropdownMenuItem(
-        text = { Text(stringResource(label)) },
-        leadingIcon = { Icon(icon, contentDescription = null) },
-        trailingIcon = { Switch(checked = checked, onCheckedChange = null) },
-        onClick = onToggle,
-        modifier = Modifier.toggleState(checked, Role.Switch),
+        // The states sit under the label: beside it, the label broke mid-word on a phone-width menu.
+        leadingIcon = { Icon(painterResource(R.drawable.ic_videocam), contentDescription = null) },
+        text = {
+            Column(Modifier.padding(vertical = Space.xs), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                Text(stringResource(R.string.officer_camera_view))
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.xxs)) {
+                    CameraView.entries.forEach { v ->
+                        val on = v == view
+                        Surface(
+                            shape = RoundedCornerShape(Radius.r8),
+                            color = if (on) colors.primary else colors.surfaceVariant,
+                            contentColor = if (on) colors.onPrimary else colors.onSurfaceVariant,
+                        ) {
+                            Text(names[v.ordinal], style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.padding(horizontal = Space.sm, vertical = Space.xs))
+                        }
+                    }
+                }
+            }
+        },
+        onClick = { view = view.next() },
+        modifier = Modifier
+            .testTag("menu.camera_view")
+            .pointerInput(Unit) {
+                var drag = 0f
+                detectHorizontalDragGestures(onDragEnd = { drag = 0f }, onDragCancel = { drag = 0f }) { change, dx ->
+                    change.consume()
+                    drag += dx
+                    if (abs(drag) >= swipe) {
+                        view = view.step(if (drag > 0) 1 else -1)
+                        drag = 0f
+                    }
+                }
+            }
+            .semantics { stateDescription = names[view.ordinal] },
     )
 }

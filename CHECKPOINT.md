@@ -1,55 +1,61 @@
-# Checkpoint, 14 Dec 2026
+# Checkpoint, 14 Dec 2026 (second pass)
 
-Branch `fix/lifecycle-leaks`, no upstream, not pushed. Unfinished emoji board and caption work from 30 Nov is parked on
-`park/emoji-caption-1214` (commit 20b6266), with the user checklist `TODO-user-30nov.md`.
+Branch `call-flow-and-hardening` on origin (`Yash-Awasthi/sign-setu`), not merged to master. The 200 working commits are squashed into eight; the unsquashed history is the local branch `backup/pre-squash-1214`. The parked emoji board and caption work is merged in by hand;
+its branch and checklist are retired, with what is still open listed below.
 
-## Done in this checkpoint
+## Done in this pass
 
-- 36b2fe9: one 3D avatar view per process, moved between screens; a cached picture of the character shows until the
-  model draws; shaders compile before it shows.
-- 37f7d7d: lint clean (unused stage strings removed, `cancelBondProcess` NewApi suppressed).
-- 120955b: session database opens with its raw key; launch to home went from about 1.8 s to 0.8 s on the RMX5061.
-  Old files are re-keyed once (`session.db-rawkey` marks it).
-- e2924fc: one-page setup; officer chat drops the build line, puts the mode toggles on one "Show as" row, shows Send
-  only once there is something to send, and suggests emoji for the word being typed (`EmojiSuggest`, `assets/emoji.txt`).
-- 82d53b8: the caption lights the word being spoken (phone voice by word, clips by playback position) and lights
-  translated captions as they are signed.
-- a554c89: water is a glass card everywhere (`content/symbols/sign-setu/water.svg`).
+- d925903: fingerprint lock and app pinning are off by default, including before settings load.
+- 18760e9: the call's emoji keyboard beside the picture cards (Emoji | Pictures); a picked emoji fills the caption.
+- f34b7b5: Typing and Drawing open on the call over any panel except a sign read-back; chat > More loses Pictures
+  and Draw (`Tool.DRAW` removed, so the officer can no longer ask for a drawing from the chat).
+- 4931aa8: during the introduction the footer's second row is Next, Language, water, food; a language pick switches
+  the session at once (the finder keeps its 5 s settle). After the introduction the row is Yes, No, water, food.
+- e62b9e7: emoji typed with a line show as a thought cloud beside the character's head (`ThoughtCloud.kt`); the
+  caption and the signs keep only the words.
+- 1027373: officer menu "Their camera": Hidden, Selfie (default), Skeleton. Tap steps right and wraps, a sideways
+  swipe moves one step. Hidden keeps the camera reading behind an invisible, untouchable window.
+- af7fdd7: the one-line caption pieces are gone; `CaptionLineDeviceTest` checks the wrapped caption.
+- 52c25cb: the emoji sheet covers 70% and clears the gesture bar; its backdrop is a plain tap.
+  `TalkBackPassTest` and `TouchTargetsDeviceTest` pass.
+- 0e24c14: `StageEndToEndTest` tearDown no longer hides its setup error.
+- 5f40c62: emoji suggestions match card labels in the subject's language too, and keep the typed word
+  (`EmojiSuggestDeviceTest`).
+- 5f25405: a new session opens straight on the call; a stand-in (call backdrop and the character's last picture)
+  replaces the blank frame. Call up at about 350 ms after Start session, from about 700 ms plus a crossfade.
+- cc09ee9: picture categories in even rows of four. 3b61d38: with a panel open the camera window shrinks to the
+  character's area instead of covering the panel.
 
 ## Known bugs
 
-- 12 device tests fail, the same 12 before and after this checkpoint:
-  - `CaptionLineDeviceTest` (4): the RMX5061 refuses `GRANT_RUNTIME_PERMISSIONS` to the shell; enable "Disable
-    permission monitoring" in developer options, or grant the camera in the test differently.
-  - `TalkBackPassTest.everyStageStateInEveryLanguageAnnouncesItself`: on the EXPRESS state a full-screen control with
-    only a Close action has no spoken label.
-  - `TouchTargetsDeviceTest.everyPersonActionSitsInTheReachRule`: 5 of 148 stage actions are outside the reach rule.
-  - `StageEndToEndTest`: fails in setup, then `tearDown` hits an uninitialised `db` (StageEndToEndTest.kt:90).
+- Device tests still failing, not re-run in this pass unless named above:
   - `StageFrameRateTest`: "frames were drawn: 0".
   - `SkeletonOverlayDeviceTest`: "a person is found" fails.
   - `LockedKeystoreDeviceTest.aKeystoreKeyThatNeedsAuthenticationRefusesToWorkWithoutIt`: no
     UserNotAuthenticatedException on this phone.
-  - `ReportExportDeviceTest`: sealing key check on the certificate page fails (a ligature in "qualified" breaks the
-    text match).
+  - `ReportExportDeviceTest`: a ligature in "qualified" breaks the certificate page's text match.
   - `VoicePermissionDeviceTest`: "the permission is back" fails.
-- Session screen: about 300 ms of blank screen right after Start session.
-- Emoji suggestions for Hindi typing (card label to emoji) are not yet checked on a device.
+- `connectedAndroidTest` uninstalls the app afterwards and wipes its data and camera grant. Run it with
+  `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` to keep the phone's sessions.
+- With the camera on the ceiling, the sign reader logs "App's reading" guesses into the chat.
 - When the phone voice reads English while the caption shows a translation, no spoken word is lit; the signed word is.
 
-## Open work (user checklist, `TODO-user-30nov.md` on the parked branch)
+## Open work
 
-- Call: Typing and Drawing tiles open (item 7); one picture board on the call, remove chat > More > Pictures (6);
-  drawing only on the call, remove chat > More > Draw (8).
-- Stage intro footer: Next and language during the intro, then Yes and No (9).
-- Three-dot menu: three-state camera skeleton toggle, tap and swipe, default selfie without skeleton (10).
-- A typed word with an emoji shows the emoji as a thought cloud beside the avatar's head (11).
-- Framing sweep: no text or icon outside its box on any screen at 1080x2424 (1, 2.2).
-- Auto mode end to end (5).
-- Parked emoji board: finish it and fix `TalkBackPassTest.kt:81` and `TouchTargetsDeviceTest.kt:111` (no `onEmoji`).
+- Framing sweep: no text or icon outside its box on any screen at 1080x2424 (home, chat, call, board, settings,
+  saved sessions, second screen, tour).
+- Auto mode end to end.
+- The lit caption word: Hindi checked on the phone; English, Urdu (right to left) and three-line captions are not.
+- Water is a glass everywhere: sweep the emoji picker, cards, suggested chips and chat for 💧, 🚰 and 🌊.
 
 ## Working notes
 
-- adb is not on PATH; use `<sdk.dir from local.properties>\platform-tools\adb.exe`.
+- adb is not on PATH; use `<sdk.dir from local.properties>\platform-tools\adb.exe`. The app id is `in.signsetu`
+  (`in.signsetu.nearby` for the nearby flavour).
+- `adb shell input text` cannot type Devanagari; check Hindi input through a device test.
+- The RMX5061 (Android 16) refuses permission grants from adb and has no "Disable permission monitoring" option.
+  Camera tests use the app's own grant (`ensureCameraGranted`): allow the camera in the app once, and keep it by
+  running device tests with `leaveApksInstalledAfterRun=true`.
 - The avatar bundle builds with `npm run build` in `avatar/` (needs the VC++ x64 runtime, now installed).
 - Card pictures: edit `content/symbols`, then `python tools/content/build_content.py --only <id>`; `--check` must pass.
 - A stale release Kotlin cache once showed false "Conflicting declarations" in StageFooter.kt;

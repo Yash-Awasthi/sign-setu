@@ -9,6 +9,7 @@ import app.signsetu.data.session.SessionRepository
 import app.signsetu.export.SessionReport
 import app.signsetu.pair.AnswerBody
 import app.signsetu.ui.session.Mode
+import org.junit.Assert.assertFalse
 import app.signsetu.ui.session.Pending
 import app.signsetu.ui.session.SOMETHING_ELSE
 import app.signsetu.ui.session.SYSTEM_RUN_ENDED
@@ -224,6 +225,39 @@ class SessionLinkRunTest {
         assertEquals("one pick, one row", 1, dao.rows.value.count { it.type == EventType.LANGUAGE_CHOSEN.name })
         assertEquals("the session switched to it", "hi", repo.session(vm.sessionId).first()?.subjectLang)
         assertEquals("the opening came up in it", "s1", (vm.local.value.onStage as Pending.Ask).question.id)
+    }
+
+    @Test
+    fun aFreshSessionIsOpeningUntilItsIntroductionIsOnTheStage() = runTest {
+        val (vm, _) = opened(back = false)
+        val ui = vm.ui.value!!
+        assertFalse("the opening is over", ui.opening)
+        assertTrue("and it ended on the stage", ui.onStage is Pending.GroundRules && ui.mode == Mode.SHOW)
+    }
+
+    @Test
+    fun aNewViewModelIsOpeningBeforeItReadsTheRecord() = runTest {
+        val repo = SessionRepository(MemoryDao(), clock = { 1_000L })
+        val id = repo.start(Profile.ISL_USER, "hi")
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val vm = SessionViewModel(id, repo, content, "en", SessionReport(ContextWrapper(null))).also { vms += it }
+        assertTrue("the route shows its stand-in, not the chat", vm.local.value.opening)
+        advanceUntilIdle()
+        assertFalse("cleared once the introduction is up", vm.local.value.opening)
+        assertTrue("on the stage", vm.local.value.onStage is Pending.GroundRules)
+    }
+
+    @Test
+    fun aLanguagePickedDuringTheIntroductionSwitchesAtOnceAndKeepsTheIntroduction() = runTest {
+        val (vm, repo) = opened(back = false)
+        waitFor("the introduction on the stage") { vm.local.value.onStage is Pending.GroundRules }
+        val intro = vm.local.value.onStage
+
+        vm.chooseLanguage("en")
+        runCurrent()
+
+        assertEquals("the session switched without the finder's wait", "en", repo.session(vm.sessionId).first()?.subjectLang)
+        assertEquals("the introduction stays on the stage", intro, vm.local.value.onStage)
     }
 
     @Test

@@ -64,11 +64,11 @@ data class AppSettings(
     /** One switch for the subject's answers: off, dwell scan, or step per press. */
     val switchAccess: SwitchAccess = SwitchAccess.OFF,
     /** Pins the app while a subject holds the phone. */
-    val pinApp: Boolean = !app.signsetu.BuildConfig.TEST_UNLOCKED,
+    val pinApp: Boolean = false,
     /** Blocks screenshots and screen recording; the build switch sets the default. */
     val blockScreenshots: Boolean = app.signsetu.BuildConfig.SECURE_SCREEN,
     /** The officer's fingerprint or screen lock before unlocking, leaving a session or deleting. */
-    val appLock: Boolean = !app.signsetu.BuildConfig.TEST_UNLOCKED,
+    val appLock: Boolean = false,
     /** AUTO, FLAT or RIVE (ui.avatar.AvatarStyle). */
     val avatarStyle: String = "AUTO",
     /** The station link (iroh): off until the officer turns it on, so the phone holds no connection for nothing. */
@@ -200,9 +200,9 @@ class SettingsStore(private val context: Context) {
         amoled = this[Keys.amoled] ?: (this[Keys.colorTheme] == "AMOLED"),
         reduceMotion = this[Keys.reduceMotion] ?: false,
         switchAccess = this[Keys.switchAccess]?.let { runCatching { SwitchAccess.valueOf(it) }.getOrNull() } ?: SwitchAccess.OFF,
-        pinApp = this[Keys.pinApp] ?: !app.signsetu.BuildConfig.TEST_UNLOCKED,
+        pinApp = this[Keys.pinApp] ?: false,
         blockScreenshots = this[Keys.blockScreenshots] ?: app.signsetu.BuildConfig.SECURE_SCREEN,
-        appLock = this[Keys.appLock] ?: !app.signsetu.BuildConfig.TEST_UNLOCKED,
+        appLock = this[Keys.appLock] ?: false,
         avatarStyle = this[Keys.avatarStyle] ?: "AUTO",
         stationLink = this[Keys.stationLink] ?: false,
         stationOff = this[Keys.stationOff] ?: emptySet(),

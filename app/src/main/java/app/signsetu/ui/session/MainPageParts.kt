@@ -110,13 +110,14 @@ fun currentToken(text: String): String = text.substringAfterLast(' ').substringA
 
 /** Vocabulary completions for the word being typed and reviewed phrase templates about it, directly above the field. */
 @Composable
-fun CompletionRows(content: ContentBundle, text: String, officerLang: String, onComplete: (String) -> Unit, onTemplate: (Phrase, PhraseSlot) -> Unit) {
+fun CompletionRows(content: ContentBundle, text: String, officerLang: String, onComplete: (String) -> Unit, onTemplate: (Phrase, PhraseSlot) -> Unit, subjectLang: String = officerLang) {
     val token = currentToken(text)
     val completions = remember(content, token) { content.complete(token) }
     val templates = remember(content, token, completions) {
         content.templatesFor(token).ifEmpty { completions.firstOrNull()?.let { content.templatesFor(it.form) }.orEmpty() }
     }
-    val emoji = remember(content, token, officerLang, EmojiSuggest.ready) { EmojiSuggest.suggest(token, content, listOf(officerLang)) }
+    // An officer may type in the subject's language as well as their own.
+    val emoji = remember(content, token, officerLang, subjectLang, EmojiSuggest.ready) { EmojiSuggest.suggest(token, content, listOf(officerLang, subjectLang).distinct()) }
     if (completions.isEmpty() && templates.isEmpty() && emoji.isEmpty()) return
     val colors = MaterialTheme.colorScheme
     Column(Modifier.padding(bottom = Space.sm), verticalArrangement = Arrangement.spacedBy(Space.s6)) {

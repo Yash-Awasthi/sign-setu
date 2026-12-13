@@ -16,7 +16,7 @@ object OfficerAuth {
     private const val GRACE_MS = 60_000L
     @Volatile private var okAt = 0L
     /** Off in Settings: nothing is asked. */
-    @Volatile var required = true
+    @Volatile var required = false
 
     /** Forget the last confirmation; the app locked. */
     fun reset() { okAt = 0L }

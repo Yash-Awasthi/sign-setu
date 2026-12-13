@@ -40,12 +40,15 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import app.signsetu.camera.CameraView
 import app.signsetu.camera.SkeletonOverlay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -130,6 +133,8 @@ internal fun VideoCallStage(
     onDoneSigning: () -> Unit = {},
     onDraw: (() -> Unit)? = null,
     onWrite: (() -> Unit)? = null,
+    /** Opens the language grid; offered beside Next while the introduction plays. */
+    onChooseLanguage: (() -> Unit)? = null,
     /** The item's picture cards, which decide whether the panel opens on its tiles. */
     pictureCards: List<String> = emptyList(),
     /** Drawing, writing, pictures and the other answer panels take the lower part of the call. */
@@ -158,6 +163,7 @@ internal fun VideoCallStage(
     var pipOffsetX by remember { mutableFloatStateOf(0f) }
     var pipOffsetY by remember { mutableFloatStateOf(0f) }
     var swapped by rememberSaveable { mutableStateOf(false) }
+    var avatarAreaPx by remember { mutableIntStateOf(0) }
 
     // A string resource and its optional argument, resolved where it is drawn so a language change is followed.
     var recentReaction by remember { mutableStateOf<Reaction?>(null) }
@@ -178,7 +184,11 @@ internal fun VideoCallStage(
     }
 
     // One switch with the officer's menu, kept for every item of the session.
-    var showVictimSkeleton by SkeletonOverlay.on
+    val cameraShown by SkeletonOverlay.view
+    val showVictimSkeleton = cameraShown == CameraView.SKELETON
+    val selfieHidden = cameraShown == CameraView.HIDDEN
+    // A hidden picture cannot fill the call; the character takes the screen back.
+    LaunchedEffect(selfieHidden) { if (selfieHidden) swapped = false }
 
     // Left alone, the hint under the caption lights up, then a reassurance takes its place, each spoken and signed once;
     // once per quiet spell, and a touch or a signed answer starts the wait again. No yes or no signs: they read as answers.
@@ -191,7 +201,7 @@ internal fun VideoCallStage(
     val gate = remember { FocusRequester() }
     var atGate by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { runCatching { gate.requestFocus() } }
-    val barIds = answerBarIds(signing, statement, onNext != null, rightsNotice != null)
+    val barIds = answerBarIds(signing, statement, onNext != null, rightsNotice != null, onChooseLanguage != null)
     val bar = rememberAnswerFlow(
         ids = barIds,
         columns = 4,
@@ -439,7 +449,7 @@ internal fun VideoCallStage(
         if (panel != null) {
             // Lifted clear of the footer below it, so no panel button is covered.
             Column(Modifier.fillMaxSize().imePadding().padding(bottom = footerInset)) {
-                Box(Modifier.weight(if (panelCollapsed) 1f else 1f - panelShare).fillMaxWidth()) { avatarView() }
+                Box(Modifier.weight(if (panelCollapsed) 1f else 1f - panelShare).fillMaxWidth().onSizeChanged { avatarAreaPx = it.height }) { avatarView() }
                 Text(
                     litWord(promptText, captionLight?.inText(promptText)), fontFamily = Baloo, fontWeight = FontWeight.Bold, fontSize = TypeSize.s17, color = Color.White,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.s6),
@@ -454,7 +464,10 @@ internal fun VideoCallStage(
         ) { if (swapped && cameraOn) cameraView() else avatarView() }
 
         if (cameraOn) {
-            val pipWidth = Space.s130
+            // With a panel open the character's area is short: the window stays inside it, never over the panel.
+            val roomForPip = with(LocalDensity.current) { avatarAreaPx.toDp() } - Space.s13 - Space.s6
+            val pipHeight = if (panel != null && avatarAreaPx > 0) minOf(Space.s130 * (16f / 9f), maxOf(roomForPip, Space.s72)) else Space.s130 * (16f / 9f)
+            val pipWidth = pipHeight * (9f / 16f)
             val pipShape = RoundedCornerShape(Radius.r20)
 
             Box(
@@ -462,7 +475,9 @@ internal fun VideoCallStage(
                     .align(Alignment.TopEnd)
                     .padding(top = if (swapped) Space.s44 else Space.s13, end = Space.s13)
                     .offset { IntOffset(pipOffsetX.roundToInt(), pipOffsetY.roundToInt()) }
-                    .size(pipWidth, pipWidth * (16f / 9f))
+                    // Hidden, the window stays composed but unseen and untouchable, so the camera keeps reading.
+                    .then(if (selfieHidden) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier)
+                    .size(pipWidth, pipHeight)
                     .clip(pipShape)
                     .border(
                         BorderStroke(
@@ -472,14 +487,16 @@ internal fun VideoCallStage(
                         pipShape,
                     )
                     .shadow(Space.sm, pipShape)
-                    .pointerInput(Unit) {
-                        detectDragGestures { change, dragAmount ->
-                            change.consume()
-                            pipOffsetX += dragAmount.x
-                            pipOffsetY += dragAmount.y
+                    // No pointer handling while hidden: taps reach whatever is drawn under the window.
+                    .then(if (selfieHidden) Modifier else Modifier
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                pipOffsetX += dragAmount.x
+                                pipOffsetY += dragAmount.y
+                            }
                         }
-                    }
-                    .clickable(onClickLabel = stringResource(R.string.stage_swap_views)) { swapped = !swapped },
+                        .clickable(onClickLabel = stringResource(R.string.stage_swap_views)) { swapped = !swapped }),
             ) {
                 if (swapped && panel == null) avatarView() else cameraView()
             }
@@ -510,6 +527,7 @@ internal fun VideoCallStage(
             },
             onDraw = { onDraw?.invoke() },
             onWrite = { onWrite?.invoke() },
+            onLanguage = onChooseLanguage,
             // The footer is the subject's own half of the conversation: a tap sends the need as their message.
             onNeed = { id -> askNeed(id) },
             modifier = Modifier

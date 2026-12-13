@@ -73,9 +73,24 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
 import kotlin.math.max
 
-/** Whether the traced skeleton is drawn over the camera picture; the picture itself always shows. */
+/** What the call's camera window shows. The camera keeps reading nods, shakes and signs in every state. */
+enum class CameraView {
+    /** No window: the person is not shown their own picture. */
+    HIDDEN,
+    /** The picture alone. */
+    SELFIE,
+    /** The picture with the traced skeleton over it. */
+    SKELETON;
+
+    /** The state to the right, wrapping round; a tap steps this way. */
+    fun next() = entries[(ordinal + 1) % entries.size]
+    /** One step left or right, stopping at the ends; a swipe moves this way. */
+    fun step(by: Int) = entries[(ordinal + by).coerceIn(0, entries.size - 1)]
+}
+
+/** The camera window's state for the session; the picture without a skeleton until the officer chooses otherwise. */
 object SkeletonOverlay {
-    val on = mutableStateOf(true)
+    val view = mutableStateOf(CameraView.SELFIE)
 }
 
 fun hasCameraPermission(context: Context) =
@@ -253,7 +268,7 @@ fun CameraMirror(
         CameraXViewfinder(surface, Modifier.fillMaxSize(), implementationMode = ImplementationMode.EMBEDDED, contentScale = if (fill) ContentScale.Crop else ContentScale.Fit)
         // Landmarks are read in the draw phase only, so each analysed frame redraws this canvas without recomposing.
         Canvas(Modifier.fillMaxSize()) {
-            if (!showSkeleton || !SkeletonOverlay.on.value) return@Canvas
+            if (!showSkeleton || SkeletonOverlay.view.value != CameraView.SKELETON) return@Canvas
             // No body in view while signing is expected: a faint head and shoulders shows where to stand, without words.
             if (analysing && shown?.pose == null) {
                 val c = Offset(size.width / 2, size.height * 0.38f)

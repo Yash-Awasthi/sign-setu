@@ -153,6 +153,8 @@ internal fun StageFooter(
     onWrite: () -> Unit,
     onNeed: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** The language grid; shown beside Next only, since the introduction is when a wrong language is noticed. */
+    onLanguage: (() -> Unit)? = null,
 ) {
     val call = LocalCall.current
     val controls = buildList {
@@ -185,7 +187,12 @@ internal fun StageFooter(
             add(FooterControl("done", "stage.primary", stringResource(R.string.stage_primary_done), onDone, primary = true))
         } else {
             when {
-                next -> add(FooterControl("next", "stage.primary", stringResource(R.string.stage_next), onNext, primary = true))
+                next -> {
+                    add(FooterControl("next", "stage.primary", stringResource(R.string.stage_next), onNext, primary = true))
+                    onLanguage?.let {
+                        add(FooterControl(LANGUAGE_ID, "stage.tool.language", stringResource(R.string.action_language), it, icon = painterResource(R.drawable.ic_translate)))
+                    }
+                }
                 !statement -> add(
                     FooterControl(
                         "yes", "stage.primary",

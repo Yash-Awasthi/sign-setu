@@ -250,7 +250,7 @@ internal fun Dock(
             } else if (pending != null) {
                 Ready(pending, content, officerLang, subjectLang, ui.session.profile, onClear)
             }
-            if (typing) CompletionRows(content, text, officerLang, onComplete = onText, onTemplate = onTemplate)
+            if (typing) CompletionRows(content, text, officerLang, onComplete = onText, onTemplate = onTemplate, subjectLang = subjectLang)
             if (typing && suggestion != null) {
                 AssistantCard(suggestion.caption, suggestion.meaning, content.language(subjectLang)?.english ?: subjectLang, onDiscard)
             } else if (typing && draft != null) {

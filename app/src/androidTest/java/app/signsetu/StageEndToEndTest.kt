@@ -1,6 +1,5 @@
 package app.signsetu
 
-import android.Manifest
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.view.KeyEvent
@@ -26,6 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.signsetu.camera.LandmarkFrame
 import app.signsetu.camera.LandmarkTracker
+import app.signsetu.camera.CameraView
 import app.signsetu.camera.SkeletonOverlay
 import app.signsetu.data.session.EventType
 import app.signsetu.data.session.Profile
@@ -75,7 +75,7 @@ class StageEndToEndTest {
     @Before
     fun setUp() {
         shell("settings put global animator_duration_scale 0")
-        instrumentation.uiAutomation.grantRuntimePermission(app.packageName, Manifest.permission.CAMERA)
+        ensureCameraGranted(instrumentation)
         System.loadLibrary("sqlcipher")
         db = Room.inMemoryDatabaseBuilder(app, SessionDatabase::class.java)
             .openHelperFactory(SupportOpenHelperFactory(ByteArray(32) { 7 }))
@@ -86,8 +86,9 @@ class StageEndToEndTest {
     fun tearDown() {
         // The session pins the screen; a pinned task cannot be finished, so the rule could not close the activity.
         shell("am task lock stop")
-        SkeletonOverlay.on.value = true
-        db.close()
+        SkeletonOverlay.view.value = CameraView.SELFIE
+        // A setup that failed before the database opened must show its own error, not this one.
+        if (::db.isInitialized) db.close()
         shell("settings put global animator_duration_scale 1")
     }
 
@@ -184,10 +185,11 @@ class StageEndToEndTest {
         waitFor(hasText(str(R.string.grade_machine_read)))
         assertTrue(rule.onAllNodesWithText(str(R.string.grade_said)).fetchSemanticsNodes().size in 1..2)
 
-        // 5. Skeleton off from the officer menu: the stage's camera keeps running, the picture stays and only the overlay goes.
+        // 5. The camera window from the officer menu: the picture alone by default, a tap adds the skeleton.
+        assertEquals(CameraView.SELFIE, SkeletonOverlay.view.value)
         tap(hasContentDescription(str(R.string.officer_more)))
-        tap(hasText(str(R.string.officer_skeleton_show)))
-        assertFalse(SkeletonOverlay.on.value)
+        tap(hasText(str(R.string.officer_camera_view)))
+        assertEquals(CameraView.SKELETON, SkeletonOverlay.view.value)
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
         rule.mainClock.advanceTimeBy(500)
         // Back closes the menu on the More page; the water quick question lives on Transcribe.

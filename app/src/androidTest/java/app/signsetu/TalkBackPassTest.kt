@@ -78,7 +78,7 @@ class TalkBackPassTest {
                     SubjectTheme {
                         key(step) {
                             when (step.screen) {
-                                Screen.EXPRESS -> FullChildMuteCommunicationBoard(content, step.lang, null, {}, {})
+                                Screen.EXPRESS -> FullChildMuteCommunicationBoard(content, step.lang, null, {}, {}, {})
                                 else -> Box(Modifier) { Stage(ui(step), content, tracker = null, cameraOn = false, gestureSpeed = 1f, askModes = CAPTION_MODES, {}, {}, {}, {}, {}, {}, {}, {}, {}) }
                             }
                         }

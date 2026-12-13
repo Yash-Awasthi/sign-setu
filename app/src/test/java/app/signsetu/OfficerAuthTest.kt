@@ -32,6 +32,14 @@ class OfficerAuthTest {
     }
 
     @Test
+    fun fingerprintAndPinningAreOffUntilTurnedOn() {
+        val s = app.signsetu.data.settings.AppSettings()
+        assertFalse(s.appLock)
+        assertFalse(s.pinApp)
+        assertFalse(OfficerAuth.required)
+    }
+
+    @Test
     fun anUnlockedTestBuildNeverAsks() {
         assertFalse(OfficerAuth.needsCredential(required = true, force = true, deviceSecure = true, testUnlocked = true))
     }

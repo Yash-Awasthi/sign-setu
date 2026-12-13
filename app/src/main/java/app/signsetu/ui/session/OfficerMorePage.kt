@@ -26,7 +26,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import app.signsetu.ui.components.OfficerCard
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Create
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -80,7 +79,7 @@ import app.signsetu.data.content.Localized
 import app.signsetu.ui.theme.TypeSize
 import app.signsetu.ui.theme.Radius
 
-internal enum class Tool { GESTURE, BOARD, DRAW, LANGUAGE, ATTACH, RULES, DICTIONARY }
+internal enum class Tool { GESTURE, BOARD, LANGUAGE, ATTACH, RULES, DICTIONARY }
 
 /** Every other way to ask, and the session's record: one tap from the main page. Picking something returns there. */
 @Composable
@@ -187,10 +186,8 @@ internal fun MorePage(
             }
         }
         SectionLabel(stringResource(R.string.more_tools), Modifier.padding(horizontal = Space.lg))
-        Row(Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = Space.lg, vertical = Space.sm), horizontalArrangement = Arrangement.spacedBy(Space.xl)) {
             ToolButton(painterResource(R.drawable.ic_hand), stringResource(R.string.action_gesture), pending is Pending.ShowBack) { onTool(Tool.GESTURE) }
-            ToolButton(painterResource(R.drawable.ic_grid), stringResource(R.string.action_board), pending is Pending.Cards) { onTool(Tool.BOARD) }
-            ToolButton(rememberVectorPainter(Icons.Filled.Create), stringResource(R.string.action_draw), pending == Pending.Drawing) { onTool(Tool.DRAW) }
             ToolButton(painterResource(R.drawable.ic_translate), stringResource(R.string.action_language), pending == Pending.LanguageFinder) { onTool(Tool.LANGUAGE) }
         }
         SectionLabel(stringResource(R.string.more_session), Modifier.padding(horizontal = Space.lg).padding(top = Space.md))

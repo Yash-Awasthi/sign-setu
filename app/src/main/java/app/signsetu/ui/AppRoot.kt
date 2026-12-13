@@ -125,7 +125,7 @@ fun AppRoot(container: AppContainer) {
             app.signsetu.ui.avatar.AvatarViews.prewarm(context)
         }
     }
-    LaunchedEffect(settings?.appLock) { OfficerAuth.required = settings?.appLock != false }
+    LaunchedEffect(settings?.appLock) { OfficerAuth.required = settings?.appLock == true }
     LaunchedEffect(settings?.blockScreenshots) {
         val block = settings?.blockScreenshots ?: return@LaunchedEffect
         val flag = android.view.WindowManager.LayoutParams.FLAG_SECURE

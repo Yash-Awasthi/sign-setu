@@ -82,6 +82,8 @@ internal data class Local(
     val confirm: SignConfirm? = null,
     val queue: List<Pending.Ask> = emptyList(),
     val runTotal: Int = 0,
+    /** Until the opening is decided; cleared with the same update that puts it on the stage. */
+    val opening: Boolean = false,
 )
 
 class SessionViewModel(
@@ -130,7 +132,7 @@ class SessionViewModel(
     )
 
     val ui: StateFlow<SessionUi?> = combine(repo.session(sessionId).filterNotNull(), repo.events(sessionId), local) { s, events, l ->
-        SessionUi(s, l.selectedGroup, l.sensitiveUnlocked, l.pending, l.mode, l.rotated, l.answeredCard, l.answeredYes, l.chosenLanguage, events, l.reading, l.signed, l.onStage, l.itemId, l.signWindow, l.confirm, l.runTotal)
+        SessionUi(s, l.selectedGroup, l.sensitiveUnlocked, l.pending, l.mode, l.rotated, l.answeredCard, l.answeredYes, l.chosenLanguage, events, l.reading, l.signed, l.onStage, l.itemId, l.signWindow, l.confirm, l.runTotal, l.opening)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** A second screen shows the stage; this phone stays with the officer. */
@@ -165,15 +167,21 @@ class SessionViewModel(
     }
 
     init {
+        if (!quiet) local.update { it.copy(opening = true) }
         if (!quiet) viewModelScope.launch {
-            val session = repo.session(sessionId).first() ?: return@launch
-            // Starting a session is the officer's confirmation of its opening: the stage greets the person first,
-            // or, for someone who speaks another language, lets them find it.
-            // The repository's own opened/resumed rows come first in every session; they are not an item shown.
-            if (repo.events(sessionId).first().all { it.type == EventType.SYSTEM && (it.text in StartRows || listOf(SYSTEM_SIGN_LANGUAGE, SYSTEM_SPEAKER_GENDER, SYSTEM_OPENED, SYSTEM_RESUMED).any { p -> it.text?.startsWith(p) == true }) }) {
-                val opening = if (session.profile == Profile.OTHER_LANGUAGE) Pending.LanguageFinder
-                else Pending.GroundRules().takeIf { content.question(RuleSteps.first().key) != null }
-                opening?.let { present(it, session.subjectLang) }
+            try {
+                val session = repo.session(sessionId).first() ?: return@launch
+                // Starting a session is the officer's confirmation of its opening: the stage greets the person first,
+                // or, for someone who speaks another language, lets them find it.
+                // The repository's own opened/resumed rows come first in every session; they are not an item shown.
+                if (repo.events(sessionId).first().all { it.type == EventType.SYSTEM && (it.text in StartRows || listOf(SYSTEM_SIGN_LANGUAGE, SYSTEM_SPEAKER_GENDER, SYSTEM_OPENED, SYSTEM_RESUMED).any { p -> it.text?.startsWith(p) == true }) }) {
+                    val opening = if (session.profile == Profile.OTHER_LANGUAGE) Pending.LanguageFinder
+                    else Pending.GroundRules().takeIf { content.question(RuleSteps.first().key) != null }
+                    opening?.let { present(it, session.subjectLang) }
+                }
+            } finally {
+                // A resumed session, or one with no opening, goes to the chat as before.
+                local.update { it.copy(opening = false) }
             }
         }
     }
@@ -494,7 +502,7 @@ class SessionViewModel(
         shown[id] = pending
         local.update {
             it.copy(
-                mode = Mode.SHOW, answeredCard = null, answeredYes = null, chosenLanguage = null, onStage = pending, itemId = id,
+                mode = Mode.SHOW, answeredCard = null, answeredYes = null, chosenLanguage = null, onStage = pending, itemId = id, opening = false,
                 // Once sent to a second screen the draft is spent; the officer prepares the next one.
                 pending = if (paired && it.pending == prepared) null else it.pending,
             )
@@ -598,11 +606,13 @@ class SessionViewModel(
     internal fun settleLanguage(code: String) {
         languageSettle?.cancel()
         languageSettle = viewModelScope.launch {
-            delay(LANGUAGE_SETTLE_MS)
+            // Only the finder's grid stays open for a second pick; elsewhere one tap closes the grid.
+            if (local.value.onStage == Pending.LanguageFinder) delay(LANGUAGE_SETTLE_MS)
             val l = local.value
-            if (l.onStage != Pending.LanguageFinder || l.chosenLanguage != code) return@launch
+            if (l.chosenLanguage != code) return@launch
             repo.setSubjectLang(sessionId, code)
-            content.question(OPENING_ID)?.let { present(Pending.Ask(it), code) }
+            // Picked during the introduction, the introduction simply carries on in the new language.
+            if (l.onStage == Pending.LanguageFinder) content.question(OPENING_ID)?.let { present(Pending.Ask(it), code) }
         }
     }
 

@@ -58,6 +58,19 @@ class AnswerKeysTest {
     }
 
     @Test
+    fun theIntroductionOffersNextAndLanguageThenYesAndNo() {
+        assertEquals(
+            FIRST_ROW + listOf("next", "language") + NEEDS,
+            answerBarIds(signing = false, statement = true, next = true, rights = false, language = true),
+        )
+        assertEquals(
+            "after the introduction the same places hold yes and no",
+            FIRST_ROW + listOf("yes", "no") + NEEDS,
+            answerBarIds(signing = false, statement = false, next = false, rights = false, language = true),
+        )
+    }
+
+    @Test
     fun dontUnderstandIsOnTheRowOnlyWhenItCanBeAnswered() {
         val plain = answerBarIds(signing = false, statement = false, next = false, rights = false)
         assertTrue("no rights notice, so no unsure answer", DONT_UNDERSTAND !in plain)

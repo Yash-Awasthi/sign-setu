@@ -1,8 +1,8 @@
 package app.signsetu.ui.session
 
 import android.content.Context
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -50,6 +50,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -58,8 +61,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.signsetu.R
 import app.signsetu.data.content.ContentBundle
 import app.signsetu.data.content.or
@@ -73,6 +74,8 @@ import app.signsetu.ui.theme.StageTones
 import app.signsetu.ui.theme.StageScheme
 import app.signsetu.ui.theme.ExpressTones
 import app.signsetu.ui.theme.Tone
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** A picture card on the express board; its words come from the card's reviewed labels. */
 private class ExpressCard(val id: String, val tab: String, val tone: Tone)
@@ -140,10 +143,14 @@ private class CardVoice(context: Context) {
     fun shutdown() = voice.shutdown()
 }
 
-/** How much of the call the board covers, so the question stays in view above it. */
-private const val SHEET_HEIGHT = 0.82f
+/** How much of the call the board covers, so the question stays in view above it. At 70% every control of the
+ * sheet, its tabs included, sits in the thumb's reach (TouchTargetsDeviceTest). */
+private const val SHEET_HEIGHT = 0.7f
 
-/** The full-screen express board: large picture cards by category, each spoken aloud and sent as an answer. */
+/** Picture categories per row; seven make an even four and three. */
+private const val TABS_PER_ROW = 4
+
+/** The full-screen express board: the emoji keyboard first, the picture cards a tap away, each spoken and sent. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FullChildMuteCommunicationBoard(
@@ -152,12 +159,15 @@ fun FullChildMuteCommunicationBoard(
     chosenCard: String?,
     onCard: (String) -> Unit,
     onDismiss: () -> Unit,
+    /** An emoji from the keyboard; the call shows it as the person's own line. */
+    onEmoji: (String) -> Unit,
     /** A touch on the body map; without it the body tab shows only its cards. */
     onBodyTouch: ((BodyTouch) -> Unit)? = null,
     /** The person the subject points at as the one to call; without it the people tab shows only its cards. */
     onCall: ((String) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    var emojiMode by rememberSaveable { mutableStateOf(true) }
     var tab by rememberSaveable { mutableStateOf(Tabs.first()) }
     var said by remember { mutableStateOf<ExpressCard?>(null) }
     val haptic = LocalHapticFeedback.current
@@ -174,29 +184,23 @@ fun FullChildMuteCommunicationBoard(
     Surface(color = Color.Transparent, modifier = modifier.fillMaxSize().semantics { contentDescription = boardName }) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             // The call stays behind, dimmed: a tap outside the sheet closes it, as its close button does.
-            Box(Modifier.fillMaxSize().background(StageTones.veil).clickable(onClickLabel = closeName) { onDismiss() })
+            // A plain tap, not a control: a screen reader reaches the labelled close button instead of a wordless scrim.
+            Box(Modifier.fillMaxSize().background(StageTones.veil).pointerInput(Unit) { detectTapGestures { onDismiss() } })
             Surface(
                 shape = RoundedCornerShape(topStart = Radius.r28, topEnd = Radius.r28),
                 color = StageTones.board,
                 modifier = Modifier.fillMaxWidth().fillMaxHeight(SHEET_HEIGHT),
             ) {
-                Column(Modifier.fillMaxSize().padding(horizontal = Space.md, vertical = Space.sm)) {
+                // Clear of the gesture bar, so the last row of emoji is not under the system's swipe.
+                Column(Modifier.fillMaxSize().navigationBarsPadding().padding(start = Space.md, end = Space.md, top = Space.sm, bottom = Space.lg)) {
                     Box(Modifier.fillMaxWidth().padding(bottom = Space.s6), contentAlignment = Alignment.Center) {
                         Box(Modifier.size(Space.s36, Space.xs).background(StageTones.tileEdge, Radius.pill))
                     }
                     Row(Modifier.fillMaxWidth().padding(bottom = Space.sm), verticalAlignment = Alignment.CenterVertically) {
-                        AnimatedVisibility(said != null, Modifier.weight(1f), enter = fadeIn() + slideInVertically(), exit = fadeOut() + slideOutVertically()) {
-                            said?.let { card ->
-                                Surface(shape = RoundedCornerShape(Radius.r16), color = card.tone.bg, border = BorderStroke(Space.xxs, card.tone.ink)) {
-                                    Row(Modifier.padding(Space.s10), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s10)) {
-                                        CardImage(card.id, Modifier.size(Space.xxl))
-                                        Text(label(card.id), Modifier.weight(1f), fontFamily = Baloo, fontWeight = FontWeight.Bold, fontSize = TypeSize.s15, color = card.tone.ink)
-                                        Icon(Icons.Filled.Check, contentDescription = null, tint = card.tone.ink)
-                                    }
-                                }
-                            }
-                        }
-                        if (said == null) Spacer(Modifier.weight(1f))
+                        ModeChip(stringResource(R.string.stage_tool_emoji), "\uD83D\uDE00", emojiMode) { emojiMode = true }
+                        Spacer(Modifier.size(Space.s6))
+                        ModeChip(stringResource(R.string.mode_pictures), "\uD83D\uDDBC\uFE0F", !emojiMode) { emojiMode = false }
+                        Spacer(Modifier.weight(1f))
                         Surface(
                             shape = CircleShape,
                             color = StageScheme.surfaceVariant,
@@ -206,77 +210,103 @@ fun FullChildMuteCommunicationBoard(
                         }
                     }
 
-                    // Every category is on screen at once: wrapping beats a row that cuts the last one off.
-                    FlowRow(
-                        Modifier.fillMaxWidth().padding(vertical = Space.s6),
-                        horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                        verticalArrangement = Arrangement.spacedBy(Space.sm),
-                    ) {
-                        Tabs.forEach { id ->
-                            val selected = tab == id
-                            val title = content.categories.firstOrNull { it.id == id }?.label?.or(lang) ?: id
-                            val fill by animateColorAsState(if (selected) StageScheme.primary else StageScheme.surfaceContainer)
-                            Surface(
-                                shape = RoundedCornerShape(Radius.r14),
-                                color = fill,
-                                modifier = Modifier.minimumInteractiveComponentSize().clickable { tab = id }.semantics { role = Role.Tab; contentDescription = title; this.selected = selected },
-                            ) {
-                                Text(
-                                    title,
-                                    fontFamily = Baloo,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = TypeSize.s13,
-                                    color = if (selected) Color.White else StageScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = Space.s14, vertical = Space.sm),
-                                )
+                    if (emojiMode) {
+                        EmojiKeyboard(onPick = onEmoji, modifier = Modifier.fillMaxWidth().weight(1f))
+                    } else {
+                        AnimatedVisibility(said != null, enter = fadeIn() + slideInVertically(), exit = fadeOut() + slideOutVertically()) {
+                            said?.let { card ->
+                                Surface(
+                                    shape = RoundedCornerShape(Radius.r16),
+                                    color = card.tone.bg,
+                                    border = BorderStroke(Space.xxs, card.tone.ink),
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = Space.sm),
+                                ) {
+                                    Row(Modifier.padding(Space.s10), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s10)) {
+                                        CardImage(card.id, Modifier.size(Space.xxl))
+                                        Text(label(card.id), Modifier.weight(1f), fontFamily = Baloo, fontWeight = FontWeight.Bold, fontSize = TypeSize.s15, color = card.tone.ink)
+                                        Icon(Icons.Filled.Check, contentDescription = null, tint = card.tone.ink)
+                                    }
+                                }
                             }
                         }
-                    }
 
-                    val map = tab == "body" && onBodyTouch != null
-                    // The map takes most of the height; the body cards stay below it for a named answer.
-                    if (map) HurtMap({ t -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); onBodyTouch(t) }, Modifier.fillMaxWidth().weight(0.62f)) { content.subjectText(it, lang) }
-                    // The family card sits above the people tab's cards, so a person is picked first.
-                    if (tab == "people") onCall?.let { call -> FamilyCallCard(content, lang, call, Modifier.fillMaxWidth().weight(0.5f)) }
-                    val extra = map || (tab == "people" && onCall != null)
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        contentPadding = PaddingValues(top = Space.xs, bottom = Space.md),
-                        horizontalArrangement = Arrangement.spacedBy(Space.s10),
-                        verticalArrangement = Arrangement.spacedBy(Space.s10),
-                        modifier = Modifier.weight(if (extra) 0.38f else 1f),
-                    ) {
-                        items(ExpressCards.filter { it.tab == tab }, key = { it.id }) { card ->
-                            val chosen = chosenCard == card.id
-                            val text = label(card.id)
-                            Surface(
-                                shape = RoundedCornerShape(Radius.r20),
-                                color = card.tone.bg,
-                                border = BorderStroke(if (chosen) Space.s3 else Space.hair, if (chosen) card.tone.ink else card.tone.ink.copy(alpha = 0.2f)),
-                                shadowElevation = if (chosen) Space.s6 else Space.xxs,
-                                modifier = Modifier
-                                    .height(Space.s120)
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        said = card
-                                        voice.speak(text, lang)
-                                        onCard(card.id)
+                        // Every category is on screen at once: wrapping beats a row that cuts the last one off.
+                        // Even rows of four, so a lone last tab never reads as cut off from the rest.
+                        Column(Modifier.fillMaxWidth().padding(vertical = Space.s6), verticalArrangement = Arrangement.spacedBy(Space.s6)) {
+                            Tabs.chunked(TABS_PER_ROW).forEach { row ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s6)) {
+                                    row.forEach { id ->
+                                        val selected = tab == id
+                                        val title = content.categories.firstOrNull { it.id == id }?.label?.or(lang) ?: id
+                                        val fill by animateColorAsState(if (selected) StageScheme.primary else StageScheme.surfaceContainer)
+                                        Surface(
+                                            shape = RoundedCornerShape(Radius.r14),
+                                            color = fill,
+                                            modifier = Modifier.weight(1f).minimumInteractiveComponentSize().clickable { tab = id }.semantics { role = Role.Tab; contentDescription = title; this.selected = selected },
+                                        ) {
+                                            Text(
+                                                title,
+                                                fontFamily = Baloo,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                fontSize = TypeSize.s12,
+                                                color = if (selected) Color.White else StageScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.padding(horizontal = Space.xs, vertical = Space.sm),
+                                            )
+                                        }
                                     }
-                                    .semantics { role = Role.Button; contentDescription = text },
-                            ) {
-                                Column(Modifier.fillMaxSize().padding(Space.s6), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                                    CardImage(card.id, Modifier.size(Space.s46))
-                                    Spacer(Modifier.height(Space.xs))
-                                    Text(
-                                        text,
-                                        fontFamily = Baloo,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = TypeSize.s13,
-                                        color = card.tone.ink,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    repeat(TABS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
+                        }
+
+                        val map = tab == "body" && onBodyTouch != null
+                        // The map takes most of the height; the body cards stay below it for a named answer.
+                        if (map) HurtMap({ t -> haptic.performHapticFeedback(HapticFeedbackType.LongPress); onBodyTouch(t) }, Modifier.fillMaxWidth().weight(0.62f)) { content.subjectText(it, lang) }
+                        // The family card sits above the people tab's cards, so a person is picked first.
+                        if (tab == "people") onCall?.let { call -> FamilyCallCard(content, lang, call, Modifier.fillMaxWidth().weight(0.5f)) }
+                        val extra = map || (tab == "people" && onCall != null)
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            contentPadding = PaddingValues(top = Space.xs, bottom = Space.md),
+                            horizontalArrangement = Arrangement.spacedBy(Space.s10),
+                            verticalArrangement = Arrangement.spacedBy(Space.s10),
+                            modifier = Modifier.weight(if (extra) 0.38f else 1f),
+                        ) {
+                            items(ExpressCards.filter { it.tab == tab }, key = { it.id }) { card ->
+                                val chosen = chosenCard == card.id
+                                val text = label(card.id)
+                                Surface(
+                                    shape = RoundedCornerShape(Radius.r20),
+                                    color = card.tone.bg,
+                                    border = BorderStroke(if (chosen) Space.s3 else Space.hair, if (chosen) card.tone.ink else card.tone.ink.copy(alpha = 0.2f)),
+                                    shadowElevation = if (chosen) Space.s6 else Space.xxs,
+                                    modifier = Modifier
+                                        .height(Space.s120)
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            said = card
+                                            voice.speak(text, lang)
+                                            onCard(card.id)
+                                        }
+                                        .semantics { role = Role.Button; contentDescription = text },
+                                ) {
+                                    Column(Modifier.fillMaxSize().padding(Space.s6), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                                        CardImage(card.id, Modifier.size(Space.s46))
+                                        Spacer(Modifier.height(Space.xs))
+                                        Text(
+                                            text,
+                                            fontFamily = Baloo,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = TypeSize.s13,
+                                            color = card.tone.ink,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -284,5 +314,96 @@ fun FullChildMuteCommunicationBoard(
                 }
             }
         }
+    }
+}
+
+/** Emoji or pictures: the two halves of the board, one tap apart. */
+@Composable
+private fun ModeChip(label: String, icon: String, selected: Boolean, onClick: () -> Unit) {
+    val fill by animateColorAsState(if (selected) StageScheme.primary else StageScheme.surfaceContainer)
+    Surface(
+        shape = RoundedCornerShape(Radius.r14),
+        color = fill,
+        modifier = Modifier.height(Space.s48).clickable(onClick = onClick).semantics { role = Role.Tab; contentDescription = label; this.selected = selected },
+    ) {
+        Row(
+            Modifier.padding(horizontal = Space.s10),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        ) {
+            Text(icon, fontSize = TypeSize.s16)
+            Text(
+                label,
+                fontFamily = Baloo,
+                fontWeight = FontWeight.Bold,
+                fontSize = TypeSize.s12,
+                color = if (selected) Color.White else StageScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** Gboard's keyboard: the most recent picks, then every emoji by Unicode group, in a lazily composed grid. */
+@Composable
+private fun EmojiKeyboard(onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val groups by produceState<List<EmojiGroup>?>(EmojiCatalog.cached()) {
+        value = withContext(Dispatchers.IO) { EmojiCatalog.load(context.applicationContext) }
+    }
+    val loaded = groups ?: return
+    val recent = EmojiRecent.glyphs
+    // Recent picks lead, as they do on a phone keyboard; without any the first real group opens.
+    val tabs = remember(loaded, recent.size) {
+        listOfNotNull(recent.takeIf { it.isNotEmpty() }?.let { EmojiGroup("Recent", "\uD83D\uDD52", it.map { g -> Emoji(g, g) }) }) + loaded
+    }
+    if (tabs.isEmpty()) return
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val index = tab.coerceIn(0, tabs.lastIndex)
+    Column(modifier) {
+        // Every category on one row, each the same width: nothing is cut off at the edge of the sheet.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Space.xxs),
+        ) {
+            tabs.forEachIndexed { i, group ->
+                CategoryTab(group.icon, group.name, i == index, Modifier.weight(1f)) { tab = i }
+            }
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(8),
+            contentPadding = PaddingValues(top = Space.sm, bottom = Space.md),
+            horizontalArrangement = Arrangement.spacedBy(Space.xxs),
+            verticalArrangement = Arrangement.spacedBy(Space.xxs),
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        ) {
+            items(tabs[index].emoji, key = { it.glyph }) { e ->
+                Box(
+                    Modifier
+                        .size(Space.s48)
+                        .clickable {
+                            EmojiRecent.add(e.glyph)
+                            onPick(e.glyph)
+                        }
+                        .semantics { role = Role.Button; contentDescription = e.name },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(e.glyph, fontSize = TypeSize.s26, textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+}
+
+/** One emoji category, its own first glyph on the tab. */
+@Composable
+private fun CategoryTab(icon: String, name: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val fill by animateColorAsState(if (selected) StageScheme.primary else StageScheme.surfaceContainer)
+    Surface(
+        shape = RoundedCornerShape(Radius.r12),
+        color = fill,
+        modifier = modifier.height(Space.s48).clickable(onClick = onClick).semantics { role = Role.Tab; contentDescription = name; this.selected = selected },
+    ) {
+        Box(contentAlignment = Alignment.Center) { Text(icon, fontSize = TypeSize.s20) }
     }
 }

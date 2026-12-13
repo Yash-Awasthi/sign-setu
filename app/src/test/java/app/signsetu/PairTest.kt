@@ -419,13 +419,24 @@ class PairTest {
         val dir = File("src/main/java/app/signsetu/ui/session")
         val stage = File(dir, "Stage.kt").readText()
         assertTrue("the stage takes the mark, defaulting to the event-derived value", stage.contains("child: Boolean = ui.child"))
-        assertTrue("writing is refused for a marked officer", stage.contains("val canWrite = pending != null && !child && rule == null"))
+        assertTrue("writing is refused for a marked officer", stage.contains("val canWrite = !child"))
         assertTrue("the pace is chosen from the mark", stage.contains("initialPace(profile, gestureSpeed, child)"))
         assertTrue("a marked person gets no buzz", stage.contains("if (!child) buzzPattern"))
         assertTrue("the mark goes on to the call layout", stage.contains("child = child,"))
         assertTrue("the call layout reads the mark, not the rebuilt profile", File(dir, "VideoCallStage.kt").readText().contains("if (!child && !statement"))
         val device = File("src/main/java/app/signsetu/ui/pair/StageDevice.kt").readText()
         assertTrue("the second screen passes the mark from the view", device.contains("child = view.juvenile,"))
+    }
+
+    @Test
+    fun typingAndDrawingOpenOnTheCallAndNotFromTheChat() {
+        val dir = File("src/main/java/app/signsetu/ui/session")
+        val stage = File(dir, "Stage.kt").readText()
+        assertTrue("drawing opens over any panel but a sign read-back", stage.contains("drawing = true }.takeIf { choices == null }"))
+        assertTrue("typing opens over any panel but a sign read-back", stage.contains("writing = true }.takeIf { canWrite && choices == null }"))
+        val more = File(dir, "OfficerMorePage.kt").readText()
+        assertFalse("the chat's More page has no drawing tool", more.contains("Tool.DRAW"))
+        assertFalse("the chat's More page has no picture board tool", more.contains("onTool(Tool.BOARD)"))
     }
 
     @Test

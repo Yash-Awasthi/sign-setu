@@ -80,6 +80,9 @@ import app.signsetu.pair.LinkRole
 import app.signsetu.pair.LinkState
 import app.signsetu.ui.pair.rememberPairedStage
 import app.signsetu.ui.theme.Space
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.padding
 
 @Composable
 internal fun SessionRoute(
@@ -130,7 +133,9 @@ internal fun SessionRoute(
     // A recreation for dark mode, font scale or locale keeps the session; only really leaving it ends the link.
     DisposableEffect(Unit) { onDispose { if (activity?.isChangingConfigurations != true && container.link.value?.role == LinkRole.OFFICER) container.endLink() } }
     KeepScreenOnWhile(activity, linkState == LinkState.Live)
-    val state = ui ?: return
+    // Until the record is read, and while a fresh session's opening is on its way, the call's backdrop and the
+    // character's last picture stand in: no blank screen, and no chat built only to be covered by the stage.
+    val state = ui?.takeUnless { it.opening && !paired } ?: return SubjectTheme { SessionStandIn() }
     val pane = officerLink?.takeIf { paired }?.let {
         rememberPairedStage(vm, it, settings, cameraOn, officerLang, onFallback = {
             vm.fallbackToLocal()
@@ -349,5 +354,25 @@ internal fun ImmersiveWhile(activity: Activity?, enabled: Boolean) {
             controller.hide(WindowInsetsCompat.Type.systemBars())
         }
         onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+}
+
+/** What the call looks like before it is built: its backdrop and the character's last picture, where the call puts it. */
+@Composable
+private fun SessionStandIn() {
+    val call = app.signsetu.ui.theme.LocalCall.current
+    Box(Modifier.fillMaxSize().background(call.bg)) {
+        Box(
+            Modifier.fillMaxSize().padding(bottom = Space.s90)
+                .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(call.surface, call.bg))),
+        ) {
+            app.signsetu.ui.avatar.AvatarSnapshots.largest(app.signsetu.ui.avatar.AvatarView.Body)?.let { shot ->
+                androidx.compose.foundation.Image(
+                    shot, contentDescription = null,
+                    modifier = Modifier.fillMaxSize().padding(Space.lg).aspectRatio(app.signsetu.ui.avatar.AVATAR_ASPECT).align(androidx.compose.ui.Alignment.Center),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                )
+            }
+        }
     }
 }

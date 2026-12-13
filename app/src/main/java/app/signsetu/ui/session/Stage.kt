@@ -3,7 +3,9 @@ package app.signsetu.ui.session
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.produceState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -99,16 +101,22 @@ fun Stage(
 ) {
     val lang = ui.session.subjectLang
     val profile = ui.session.profile
-    val pending = ui.pending
+    // Emoji typed with a line are what the character thinks of, not words: the caption and the signs leave them out.
+    val typedSplit = remember(ui.pending) { (ui.pending as? Pending.FreeText)?.let { splitEmoji(it.text) } }
+    val pending = remember(ui.pending) {
+        (ui.pending as? Pending.FreeText)?.takeIf { typedSplit?.emoji?.isNotEmpty() == true }
+            ?.let { it.copy(text = typedSplit!!.text, caption = it.caption?.let { c -> splitEmoji(c).text }) } ?: ui.pending
+    }
+    val thought = typedSplit?.emoji.orEmpty()
     val rule = ruleStep(pending)
     var drawing by remember(pending) { mutableStateOf(pending == Pending.Drawing) }
     // A drawing the officer asked for ends with thanks and a hand-back, never a bare greeting that looks like a reset.
     var drawingSent by remember(pending) { mutableStateOf(false) }
     var writing by remember(pending) { mutableStateOf(false) }
+    var choosingLanguage by remember(pending) { mutableStateOf(false) }
     val drawn = remember(pending) { mutableStateListOf<DrawStroke>() }
     // A young child is not asked to write; anyone else, signers above all, can answer in their own words.
-    // A ground rule asks for no answer, so it opens no other way to answer.
-    val canWrite = pending != null && !child && rule == null
+    val canWrite = !child
     // A Yes under a right would read as the person accepting or waiving it; it is only shown.
     val rightsNotice = (pending as? Pending.Ask)?.question?.takeIf(content::isRights)?.let { content.subjectText("rights_interpreter", lang) }
     // The introduction, ground rules and rights only tell; Yes and No under them would ask for an answer nobody asked for.
@@ -137,6 +145,11 @@ fun Stage(
     val paused = ui.answeredCard in PauseCards
     val context = LocalContext.current
     var showExpressBoard by rememberSaveable { mutableStateOf(false) }
+    // The emoji keyboard is read while the call runs, so its sheet opens on a drawn first frame.
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { EmojiCatalog.load(context.applicationContext) } }
+    // A picked emoji says itself on the caption for a few seconds, then the question comes back.
+    var emojiSaid by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(emojiSaid) { emojiSaid?.let { delay(EMOJI_LINE_MS); emojiSaid = null } }
 
     // Escape backs out of whatever the person opened over the answers, the same way the Back gesture does.
     val escape: () -> Unit = {
@@ -144,6 +157,7 @@ fun Stage(
             showExpressBoard -> showExpressBoard = false
             drawing || drawingSent -> { drawing = false; drawingSent = false }
             writing -> writing = false
+            choosingLanguage -> choosingLanguage = false
         }
     }
 
@@ -213,11 +227,12 @@ fun Stage(
         pending == Pending.LanguageFinder -> content.language("en")?.hello?.let { CaptionLine(ui.chosenLanguage?.let { c -> content.language(c)?.hello }, it) }
         else -> content.language("en")?.hello?.let { CaptionLine(content.language(lang)?.hello, it) }
     }
-    val caption = if (stageLine != null) stageLine.shown else item.caption
+    val caption = emojiSaid ?: if (stageLine != null) stageLine.shown else item.caption
     // What the call shows in the caption's place; the language finder's prompt is in several scripts and lights nothing.
     val shownText = if (pending == Pending.LanguageFinder) caption.orEmpty() else caption ?: content.subjectText("hint_answer", lang).orEmpty()
     // A question or opening stageLine is signed from its English wording, unless a recorded clip plays it.
     val captionEnglish = when {
+        emojiSaid != null -> null
         stageLine != null || recordedClip(pending, content) != null -> null
         pending is Pending.Ask -> pending.question.text["en"]
         rule != null -> ruleText(content, rule.key, "en")
@@ -243,6 +258,7 @@ fun Stage(
         rule?.let { r -> ruleText(content, r.key, "en")?.let { content.planText(it, CAPTION_MODES).gesture } ?: content.gestures[r.gesture] }
     }
     val gesture = when {
+        emojiSaid != null -> null
         focusGesture != null -> focusGesture
         plan?.gesture != null -> plan.gesture
         // A line or question with no word the hands can light is not signed: face, head and breath carry on alone.
@@ -357,6 +373,12 @@ fun Stage(
                 },
                 modifier = Modifier.fillMaxSize().padding(Space.lg).aspectRatio(AVATAR_ASPECT).align(Alignment.Center),
             )
+            if (thought.isNotEmpty() && line == null) {
+                // Beside the head, inside the character's own frame, so it follows the frame when a panel shrinks it.
+                Box(Modifier.fillMaxSize().padding(Space.lg).aspectRatio(AVATAR_ASPECT).align(Alignment.Center)) {
+                    ThoughtCloud(thought, Modifier.align(ThoughtPlace))
+                }
+            }
             val spelled = if (focus == null) beat?.letters else null
             if (spelled != null) LetterTile(spelled, letter, Modifier.align(Alignment.CenterEnd).padding(end = Space.lg))
             val replayable = gesture != null || (audio != null && profile != Profile.ISL_USER)
@@ -417,6 +439,16 @@ fun Stage(
                 pauseRow = { PauseRow(content, lang, ui.answeredCard, onCard, compact = true) },
                 modifier = m,
             )
+        }
+        choosingLanguage -> { m ->
+            Column(m, verticalArrangement = Arrangement.spacedBy(Space.md)) {
+                LanguageGrid(content, lang, Modifier.weight(1f)) { code ->
+                    onLanguage(code)
+                    content.greetingAudio(code)?.let { speech.play(it) }
+                    choosingLanguage = false
+                }
+                pauseRow()
+            }
         }
         lesson != null && onGiven != null -> { m ->
             AnswerPanel(lesson, content, lang, ui.answeredCard, onCard, { onGiven(it); if (it?.confirmed == true) reacting = true }, onStartSigning.takeIf { tracker != null }, m)
@@ -482,8 +514,10 @@ fun Stage(
             onNext = onNextRule.takeIf { rule != null },
             statement = statement,
             rightsNotice = rightsNotice,
-            onDraw = { drawing = true }.takeIf { pending != null && !statement && panel == null },
-            onWrite = { writing = true }.takeIf { canWrite && panel == null },
+            // Both open over any answer panel and close back to it; only a sign read-back must be settled first.
+            onDraw = { writing = false; choosingLanguage = false; drawingSent = false; drawing = true }.takeIf { choices == null },
+            onWrite = { drawing = false; choosingLanguage = false; drawingSent = false; writing = true }.takeIf { canWrite && choices == null },
+            onChooseLanguage = { drawing = false; writing = false; choosingLanguage = !choosingLanguage }.takeIf { rule != null },
             pictureCards = item.choices,
             panel = panel,
             // Picture tiles need little height; the character keeps the rest instead of an empty gap.
@@ -505,6 +539,7 @@ fun Stage(
                 chosenCard = ui.answeredCard,
                 onCard = { id -> onCard(id); reacting = true },
                 onDismiss = { showExpressBoard = false },
+                onEmoji = { emoji -> onWritten(emoji); emojiSaid = emoji; showExpressBoard = false; reacting = true },
                 onBodyTouch = { t -> onCue(t.cue); onCard(HURT_CARD); reacting = true },
                 onCall = { id -> onCue(callCue(id)); onCard(id); reacting = true },
                 // Faces the subject like the rest of the stage.
@@ -528,6 +563,10 @@ fun Stage(
 /** After the character finishes an item it pauses this long before signing it again, [AUTO_REPEATS] times at most. */
 private const val REPEAT_PAUSE_MS = 2_500L
 private const val MOVING_MAX_MS = 15_000L
+/** Up and to the right of the character's head, clear of the face. */
+private val ThoughtPlace = androidx.compose.ui.BiasAlignment(0.5f, -0.66f)
+/** How long a picked emoji stays on the caption before the question returns. */
+private const val EMOJI_LINE_MS = 6_000L
 private const val AUTO_REPEATS = 2
 
 /** Recorded speech below normal speed only goes to 0.75: slower than that, words smear. */

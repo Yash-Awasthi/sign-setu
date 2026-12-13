@@ -2,6 +2,7 @@ package app.signsetu.ui.session
 
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.GenericShape
@@ -146,7 +147,7 @@ private val Octagon = GenericShape { size, _ ->
     close()
 }
 
-/** The call's caption: one large line at a time, the word being signed lit, and a tap replays the line or that word. */
+/** The call's caption: the whole line in large type, growing or shrinking to fit, the word being signed lit. */
 @Composable
 internal fun CallCaption(
     text: String,
@@ -156,29 +157,64 @@ internal fun CallCaption(
     /** Set from the subject's language: an Urdu caption reads right to left even inside the LTR call layout. */
     direction: TextDirection = TextDirection.Ltr,
 ) {
-    // One line is the piece holding the lit word; the light is moved into that piece's own offsets, so it always lands
-    // on the word of the string actually drawn rather than on a neighbouring line.
-    val chunks = remember(text) { captionChunks(text) }
-    val chunk = chunks.getOrNull(chunkFor(chunks, highlight, text))
-    val shown = chunk?.let { text.substring(it) } ?: text
-    val offset = chunk?.first ?: 0
-    val styled = litWord(shown, chunk?.let { localHighlight(it, highlight) })
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val replayName = stringResource(R.string.word_replay)
     // The caller's lambda changes every frame of typed-text playback; the tap detector must not restart with it.
     val onTap by rememberUpdatedState(onWordTap)
-    // The action's target is at least 48 dp tall; taps are read inside the text itself, then moved to the whole line.
+    // The action's target is at least 48 dp tall; taps are read inside the text itself.
     val tap = if (onWordTap == null) Modifier else Modifier
         .heightIn(min = Space.s48)
-        .semantics { onClick(replayName) { onTap?.invoke(offset); true } }
+        .semantics { onClick(replayName) { onTap?.invoke(0); true } }
         .wrapContentHeight()
-        .pointerInput(offset) { detectTapGestures { p -> layout?.let { onTap?.invoke(offset + it.getOffsetForPosition(p)) } } }
+        .pointerInput(Unit) { detectTapGestures { p -> layout?.let { onTap?.invoke(it.getOffsetForPosition(p)) } } }
+    // An emoji the person picked is the whole line: draw it as large as the caption allows, not caption-sized.
+    if (isLoneEmoji(text)) {
+        Text(
+            text.trim(),
+            fontFamily = Baloo,
+            fontWeight = FontWeight.Bold,
+            fontSize = EMOJI_CAPTION_SP.sp,
+            color = Color.White,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            modifier = tap,
+        )
+        return
+    }
     Text(
-        styled, fontFamily = Baloo, fontWeight = FontWeight.Bold, fontSize = CAPTION_SP.sp, color = Color.White,
-        textAlign = TextAlign.Center, maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
-        onTextLayout = { layout = it; onTextLayout?.invoke(it) }, modifier = tap,
+        litWord(text, highlight),
+        fontFamily = Baloo,
+        fontWeight = FontWeight.Bold,
+        color = Color.White,
+        textAlign = TextAlign.Center,
+        maxLines = 3,
+        softWrap = true,
+        overflow = TextOverflow.Ellipsis,
+        // Shrinks rather than spilling out of the caption's box: nothing is ever cut at the edge.
+        autoSize = TextAutoSize.StepBased(minFontSize = MIN_CAPTION_SP.sp, maxFontSize = CAPTION_SP.sp),
+        onTextLayout = { layout = it; onTextLayout?.invoke(it) },
+        modifier = tap,
         style = LocalTextStyle.current.copy(textDirection = direction),
     )
+}
+
+/** A lone emoji fills the caption; the largest size the band has room for. */
+private const val EMOJI_CAPTION_SP = 76f
+/** The smallest a long caption shrinks to before it wraps onto another line. */
+private const val MIN_CAPTION_SP = 15f
+
+/** The line is made of emoji only: a picture the person picked, not a sentence to read. */
+internal fun isLoneEmoji(text: String): Boolean {
+    val t = text.trim()
+    if (t.isEmpty()) return false
+    var i = 0
+    while (i < t.length) {
+        val cp = t.codePointAt(i)
+        val emoji = cp == 0x200D || cp == 0xFE0F || cp in 0x1F000..0x1FAFF || cp in 0x2600..0x27BF || cp in 0x2B00..0x2BFF
+        if (!emoji) return false
+        i += Character.charCount(cp)
+    }
+    return true
 }
 
 @Composable

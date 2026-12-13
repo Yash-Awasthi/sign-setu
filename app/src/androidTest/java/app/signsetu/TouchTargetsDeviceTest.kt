@@ -108,7 +108,7 @@ class TouchTargetsDeviceTest {
                     SubjectTheme {
                         key(step) {
                             if (step.screen == Screen.EXPRESS) {
-                                FullChildMuteCommunicationBoard(content, step.lang, null, {}, {})
+                                FullChildMuteCommunicationBoard(content, step.lang, null, {}, {}, {})
                             } else {
                                 Box(Modifier) {
                                     Stage(

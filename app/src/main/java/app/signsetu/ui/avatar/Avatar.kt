@@ -284,6 +284,10 @@ object AvatarSnapshots {
 
     internal fun has(context: Context, key: String) = key in pictures || file(context, key).exists()
 
+    /** The largest kept picture of [view], for a screen that shows the character before its frame is measured. */
+    fun largest(view: AvatarView): ImageBitmap? =
+        pictures.entries.filter { it.key.startsWith("${view.js}_") }.maxByOrNull { it.value.width * it.value.height }?.value
+
     /** Reads the kept pictures off the main thread at process start. */
     fun preload(context: Context) {
         val app = context.applicationContext

@@ -1,6 +1,5 @@
 package app.signsetu
 
-import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,19 +19,18 @@ import app.signsetu.ui.session.CallCaption
 import app.signsetu.ui.session.Mode
 import app.signsetu.ui.session.SessionUi
 import app.signsetu.ui.session.Stage
-import app.signsetu.ui.session.captionChunks
-import app.signsetu.ui.session.chunkFor
 import app.signsetu.ui.theme.SignSetuTheme
 import app.signsetu.ui.theme.SubjectTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The caption draws one large line, the line that holds the lit word, so the light never lands on another line. */
+/** The caption draws the whole line, the lit word where it stands, and never cuts the end off. */
 @RunWith(AndroidJUnit4::class)
 class CaptionLineDeviceTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
@@ -45,14 +43,8 @@ class CaptionLineDeviceTest {
 
     @Before
     fun load() {
-        instrumentation.uiAutomation.grantRuntimePermission(app.packageName, Manifest.permission.CAMERA)
+        ensureCameraGranted(instrumentation)
         content = runBlocking { app.container.content.load() }
-    }
-
-    /** The line the caption would draw for [highlight], from the pure splitter. */
-    private fun expectedLine(highlight: IntRange?): String {
-        val chunks = captionChunks(text)
-        return text.substring(chunks[chunkFor(chunks, highlight, text)])
     }
 
     private fun draw(highlight: IntRange?): TextLayoutResult {
@@ -65,13 +57,14 @@ class CaptionLineDeviceTest {
     }
 
     @Test
-    fun theLineDrawnIsTheOneHoldingTheLitWord() {
+    fun theWholeLineIsDrawnWithTheLitWordOnIt() {
         val water = text.indexOf("water")
         val layout = draw(water..water + 4)
 
-        assertEquals("the chunk holding water", expectedLine(water..water + 4), layout.layoutInput.text.text)
-        assertTrue("water is on the line drawn", layout.layoutInput.text.text.contains("water"))
-        assertEquals("one line", 1, layout.lineCount)
+        assertEquals("the whole caption", text, layout.layoutInput.text.text)
+        val lit = layout.layoutInput.text.spanStyles
+        assertEquals("one lit word", 1, lit.size)
+        assertEquals("water is lit", "water", text.substring(lit.first().start, lit.first().end))
     }
 
     @Test
@@ -83,13 +76,14 @@ class CaptionLineDeviceTest {
     }
 
     @Test
-    fun aWordOnTheSecondLinePullsThatLineUp() {
+    fun theEndOfTheSentenceIsOnScreenWhenALaterWordIsLit() {
         val next = text.indexOf("next")
         val layout = draw(next..next + 3)
 
-        assertEquals("the second chunk", expectedLine(next..next + 3), layout.layoutInput.text.text)
-        assertTrue("next is on the line drawn", layout.layoutInput.text.text.contains("next"))
-        assertEquals("still one line", 1, layout.lineCount)
+        assertEquals("the whole caption", text, layout.layoutInput.text.text)
+        assertTrue("three lines at most: " + layout.lineCount, layout.lineCount <= 3)
+        assertFalse("nothing is cut at the edge", layout.hasVisualOverflow)
+        assertEquals("the last character is drawn", text.length, layout.getLineEnd(layout.lineCount - 1))
     }
 
     @Test

@@ -286,7 +286,6 @@ fun OfficerPane(
             Tool.GESTURE -> sheet = Sheet.GESTURE
             Tool.BOARD -> sheet = Sheet.BOARD_SHOW
             Tool.ATTACH -> sheet = Sheet.BOARD_ATTACH
-            Tool.DRAW -> { vm.prepare(Pending.Drawing); page = 0 }
             Tool.LANGUAGE -> { vm.prepare(Pending.LanguageFinder); page = 0 }
             Tool.RULES -> { vm.prepare(Pending.GroundRules()); page = 0; if (paired?.allowShow?.invoke() != false) vm.show() }
             Tool.DICTIONARY -> sheet = Sheet.DICTIONARY
