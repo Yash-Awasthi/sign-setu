@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import org.junit.Assert.assertFalse
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -97,6 +98,18 @@ class EndSessionDeviceTest {
         rule.onNode(end).assert(hasContentDescription(str(R.string.wrap_end_now)))
         // The overflow menu is still closed, so this was not found through it.
         assertEquals("no menu open", 0, count(hasContentDescription(str(R.string.officer_sign_language))))
+    }
+
+    @Test
+    fun theHeaderShowsTheLanguageInBothNamesUncut() {
+        id = runBlocking { repo.start(Profile.NOT_SURE, "hne") }
+        showPane()
+        for (name in listOf("छत्तीसगढ़ी", "Chhattisgarhi")) {
+            val node = rule.onNode(hasText(name), useUnmergedTree = true).assertExists().fetchSemanticsNode()
+            val layout = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+            assertFalse("$name is cut", layout.single().hasVisualOverflow || layout.single().isLineEllipsized(0))
+        }
     }
 
     @Test

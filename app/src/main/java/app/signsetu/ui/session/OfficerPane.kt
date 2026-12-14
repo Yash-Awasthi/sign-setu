@@ -96,6 +96,8 @@ import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
 import app.signsetu.ui.theme.Radius
 import app.signsetu.ui.theme.StageLight
+import app.signsetu.ui.theme.TypeSize
+import androidx.compose.foundation.text.TextAutoSize
 
 private const val THANK_YOU = "e7"
 
@@ -308,8 +310,19 @@ fun OfficerPane(
                 ) {
                     MiniFace(Space.s40, StageLight.skyTop)
                     // Only the language: who the person is goes in the officer's quick notes.
-                    Column(Modifier.padding(start = Space.md)) {
-                        Text(subjectLanguage?.let { "${it.name} · ${it.english}" } ?: subjectLang, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.padding(start = Space.sm)) {
+                        // Two lines, not "name · English" on one: beside End session a narrow phone cut the English off.
+                        // A long name shrinks to fit before it is cut.
+                        Text(
+                            subjectLanguage?.name ?: subjectLang, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            autoSize = TextAutoSize.StepBased(minFontSize = TypeSize.s11, maxFontSize = TypeSize.s16),
+                        )
+                        subjectLanguage?.english?.takeIf { it != subjectLanguage.name }?.let {
+                            Text(
+                                it, style = MaterialTheme.typography.bodySmall, color = ink.onBandMuted, maxLines = 1,
+                                autoSize = TextAutoSize.StepBased(minFontSize = TypeSize.s9, maxFontSize = TypeSize.s12),
+                            )
+                        }
                         if (signLanguage == SignLanguage.ASL) {
                             Text("ASL (${stringResource(R.string.asl_experimental_badge)})", style = MaterialTheme.typography.bodySmall, color = ink.onBandMuted, maxLines = 1)
                         }
@@ -336,7 +349,7 @@ fun OfficerPane(
                 // The one obvious way to finish: on the surface, no menu to open, at the same level as the icons.
                 Button(
                     onClick = { askEnd = true },
-                    contentPadding = PaddingValues(horizontal = Space.md),
+                    contentPadding = PaddingValues(horizontal = Space.sm),
                     modifier = Modifier
                         .heightIn(min = Space.s48)
                         .testTag("officer.end")
