@@ -68,7 +68,12 @@ class StageEndToEndTest {
             face[263] = Offset(0.6f, 0.4f)
             face[1] = Offset(0.5f, if (nodding && frames % 2 == 0) 0.62f else 0.5f)
             frames++
-            return LandmarkFrame(timestampMs, face = face, pose = List(33) { Offset(0.5f, 0.6f) })
+            // A body with a nose under the face's and shoulders apart, or it is not a person and nothing is read.
+            val pose = MutableList(33) { Offset(0.5f, 0.6f) }
+            pose[0] = Offset(0.5f, 0.5f)
+            pose[11] = Offset(0.7f, 0.75f)
+            pose[12] = Offset(0.3f, 0.75f)
+            return LandmarkFrame(timestampMs, face = face, pose = pose)
         }
     }
 
