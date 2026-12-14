@@ -714,7 +714,7 @@
     <string name="check_report_summary">निर्यात की गई PDF खोलें और उसकी मुहर जाँचें</string>
     <string name="check_report_body">निर्यात की गई PDF चुनें; उसकी मुहर इस फ़ोन की कुंजी से और, अगर सत्र अब भी यहाँ है, सत्र से मिलाई जाती है।</string>
     <string name="check_report_go">जाँचें</string>
-    <string name="check_report_unopened">फ़ाइल नहीं खुली। पासफ़्रेज़ जाँचें और देखें कि यह Sign Setu रिपोर्ट है।</string>
+    <string name="check_report_unopened">फ़ाइल नहीं खुली। देखें कि यह Sign Setu रिपोर्ट है।</string>
     <string name="check_report_matches">मुहर सही है और इस फ़ोन पर रखे सत्र से मेल खाती है।</string>
     <string name="check_report_valid">मुहर सही है: हस्ताक्षर उसमें लिखी डिवाइस कुंजी से मेल खाता है। सत्र अब इस फ़ोन पर नहीं है।</string>
     <string name="check_report_invalid">मुहर सही नहीं है: हस्ताक्षर मेल नहीं खाता। इस रिपोर्ट को बदली हुई मानें।</string>

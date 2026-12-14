@@ -721,7 +721,7 @@
     <string name="check_report_summary">Open an exported PDF and check its seal</string>
     <string name="check_report_body">Pick the exported PDF; its seal is checked against this phone’s key and against the session, if it is still here.</string>
     <string name="check_report_go">Check</string>
-    <string name="check_report_unopened">The file did not open. Check the passphrase and that it is a Sign Setu report.</string>
+    <string name="check_report_unopened">The file did not open. Check that it is a Sign Setu report.</string>
     <string name="check_report_matches">The seal is valid and matches the session still on this phone.</string>
     <string name="check_report_valid">The seal is valid: the signature matches the device key it names. The session is no longer on this phone.</string>
     <string name="check_report_invalid">The seal is NOT valid: the signature does not match. Treat this report as altered.</string>

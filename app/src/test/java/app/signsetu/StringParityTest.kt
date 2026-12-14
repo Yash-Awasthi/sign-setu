@@ -3,6 +3,7 @@ package app.signsetu
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 /** Every English resource has a Hindi copy. A missing one does not fail the build, it silently falls back. */
@@ -46,6 +47,15 @@ class StringParityTest {
             val expected = placeholder.findAll(text).map { it.value }.toSet()
             val actual = placeholder.findAll(hindi[id].orEmpty()).map { it.value }.toSet()
             assertEquals("placeholders in $id", expected, actual)
+        }
+    }
+
+    /** Help names the controls the app has: the header's End session, a home screen with only the language, no report password. */
+    @Test
+    fun help_names_no_control_the_app_no_longer_has() {
+        val gone = listOf("Finish session", "Who are you helping", "passphrase", "password is shown", "with its passphrase")
+        for ((id, text) in english.filterKeys { it.startsWith("help_") || it.startsWith("check_report") }) {
+            gone.forEach { assertFalse("$id still says \"$it\"", text.contains(it, ignoreCase = true)) }
         }
     }
 }

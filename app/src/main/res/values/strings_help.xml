@@ -31,7 +31,7 @@
     <string name="help_tour_1_h">What Sign Setu is</string>
     <string name="help_tour_1_b">Sign Setu helps an officer talk with a person who is deaf or hard of hearing, a young child, or someone who speaks another language. It is an aid, not an interpreter. The phone works with no internet, and the record stays on this phone unless you switch on an online service.</string>
     <string name="help_tour_2_h">Start a session</string>
-    <string name="help_tour_2_b">On the home screen answer Who are you helping?: pick their role (or leave Not known yet) and their profile: young child, signs, other language or not sure. Choose Their language, or Do not know · find their language to let them choose on the next screen. Then tap Start session.</string>
+    <string name="help_tour_2_b">On the home screen choose Their language, or Do not know · find their language to let them choose on the next screen, then tap Start session. Their profile and role are set later on the More page.</string>
     <string name="help_tour_3_h">The stage faces the person</string>
     <string name="help_tour_3_b">The phone now faces the person. The stage is a video call: the character, a caption in their language, and their own camera window. At first only the character and the caption show; one tap shows every button for 5 seconds. The Stop octagon is always in the corner.</string>
     <string name="help_tour_4_h">Take the phone back</string>
@@ -43,7 +43,7 @@
     <string name="help_tour_7_h">If they need a break</string>
     <string name="help_tour_7_b">If the person taps Stop, a calm breathing screen covers the stage and you see a banner asking you to pause and check they are comfortable. Only their I\'m ready ends the pause.</string>
     <string name="help_tour_8_h">Finish and save</string>
-    <string name="help_tour_8_b">Finish session is at the foot of More options and in the menu. Name the session, then tap Save and finish or Export report. The report password is shown only once. Help is always in Settings and in the session menu.</string>
+    <string name="help_tour_8_b">End session is in the top bar of the officer page. Name the session, then tap Save and finish or Export report. The report is one PDF with no password, so share it only with the case file or the CWC. Help is always in Settings and in the session menu.</string>
 
     <!-- During a session -->
     <string name="help_call_1_h">Two sides, one phone</string>
@@ -59,7 +59,7 @@
     <string name="help_call_6_h">More options</string>
     <string name="help_call_6_b">The More page holds every question group and phrase (Personal, Family, Address, School and others), They gestured, the picture board, Draw, the language finder, Tell me, the ISL dictionary, the session log with notes, Second screen, profile, role and language. Picking something returns you to the conversation.</string>
     <string name="help_call_7_h">The menu</string>
-    <string name="help_call_7_b">The three-dot menu has Sign language (switch between ISL and ASL for the rest of the session, after a check), They sit opposite me (turns the stage 180 degrees), Show skeleton on camera, Help and Finish session.</string>
+    <string name="help_call_7_b">The three-dot menu has Sign language (switch between ISL and ASL for the rest of the session, after a check), They sit opposite me (turns the stage 180 degrees), Their camera (Hidden, Selfie or Skeleton), Their language, the signing speed and Help.</string>
     <string name="help_call_8_h">Sign windows</string>
     <string name="help_call_8_b">When the person raises their hands, taps the camera button, or you tap Read signs, a sign window opens for up to 20 seconds. One dot appears per sign seen; the stage never shows what was read. Quiet hands for 2 seconds, Done, or the time limit close it. Your page shows the app\'s reading per sign, marked not checked. You can replay at ¼× or ½×, pick one of the top four guesses per sign, or use Ask them to choose so the person picks a picture.</string>
     <string name="help_call_9_h">The express board</string>
@@ -77,7 +77,7 @@
     <string name="help_call_15_h">Calling an interpreter</string>
     <string name="help_call_15_b">Call in the officer bar opens the messaging app set in Settings with the interpreter contact. The app unpins only for that call, then returns.</string>
     <string name="help_call_16_h">Ending and saving</string>
-    <string name="help_call_16_b">Finish session shows a summary: the time taken, what was shown and answered, and anything left open. Thank them on the stage closes the conversation for the person. Name the session and tap Save and finish, or Export report. Delete without saving needs a second tap. Back never finishes a session: it returns home with the session still open, and Continue resumes it.</string>
+    <string name="help_call_16_b">End session in the top bar shows a summary: the time taken, what was shown and answered, and anything left open. Thank them on the stage closes the conversation for the person. Name the session and tap Save and finish, or Export report. Delete without saving needs a second tap. Back never ends a session: it returns home with the session still open, and Continue resumes it.</string>
 
     <!-- Conversation -->
     <string name="help_chat_1_h">The transcript</string>
@@ -139,7 +139,7 @@
     <string name="help_set_20_h">Records: Delete automatically after</string>
     <string name="help_set_20_b">Sessions older than this are deleted even if nobody ended them. Choices: 4, 8, 12, 24, 48 or 72 hours, or Keep until deleted. Default: 24 hours. Follow your department\'s rule.</string>
     <string name="help_set_21_h">Records: Check a report</string>
-    <string name="help_set_21_b">Open an exported PDF with its passphrase and check its seal. See Records and reports.</string>
+    <string name="help_set_21_b">Open an exported PDF and check its seal. See Records and reports.</string>
     <string name="help_set_22_h">Records: Delete all data</string>
     <string name="help_set_22_b">Destroys the encryption key, so every session on this phone becomes unreadable and cannot be recovered. Settings are kept. Needs a second confirmation.</string>
     <string name="help_set_23_h">About: Appearance</string>
@@ -149,17 +149,17 @@
     <string name="help_set_25_h">About: Open-source licences and version</string>
     <string name="help_set_25_b">Lists the symbols, voices and libraries in the app, and shows the version and build date.</string>
     <string name="help_set_26_h">About: ISL and ASL</string>
-    <string name="help_set_26_b">Shows what the phone reads and signs in Indian Sign Language (the main language) and American Sign Language (experimental), and how well. Choose the sign language on the home screen; switch it in a session from the menu.</string>
+    <string name="help_set_26_b">Shows what the phone reads and signs in Indian Sign Language (the main language) and American Sign Language (experimental), and how well. A session starts in ISL; switch it from the session menu.</string>
 
     <!-- Records -->
     <string name="help_rec_1_h">Saved sessions</string>
     <string name="help_rec_1_b">Saved sessions are listed on the home screen to Open again or Delete. Long-press to choose several, then Delete the chosen sessions. An unfinished session shows at the top with Continue and End it. Sessions are deleted after the time set in Settings.</string>
     <string name="help_rec_2_h">Export a report</string>
-    <string name="help_rec_2_b">Export report makes an encrypted, sealed PDF of the session. Its password is shown only once: give it separately from the file, for example by reading it out. Then Share report and Done.</string>
+    <string name="help_rec_2_b">Export report makes one sealed PDF of the session. It needs no password: anyone who has it can read the conversation, so share it only with the case file or the CWC. Then Share report and Done.</string>
     <string name="help_rec_3_h">Send or save a saved session</string>
-    <string name="help_rec_3_b">An open saved session can be sent to the station computer (Send to the station) or written to this phone (Save to this phone). Its PDF opens with the passphrase shown; give it only to whoever needs the report.</string>
+    <string name="help_rec_3_b">An open saved session can be sent to the station computer (Send to the station) or written to this phone (Save to this phone) as a zip and a PDF. The PDF needs no password; give it only to whoever needs the report.</string>
     <string name="help_rec_4_h">Check a report</string>
-    <string name="help_rec_4_b">Settings, Check a report: open the PDF, enter its passphrase and tap Check. It says whether the seal is valid, whether it matches the session still on this phone, or whether the record was altered after it was sealed.</string>
+    <string name="help_rec_4_b">Settings, Check a report: pick the PDF and tap Check. It says whether the seal is valid, whether it matches the session still on this phone, or whether the record was altered after it was sealed.</string>
 
     <!-- Practice -->
     <string name="help_prac_1_h">Type and sign</string>
@@ -189,7 +189,7 @@
     <string name="help_priv_3_h">Protecting the screen</string>
     <string name="help_priv_3_b">The app is pinned in a session, screenshots are blocked, and leaving a session or deleting asks for your fingerprint or screen lock. Turning these off needs you, not the person.</string>
     <string name="help_priv_4_h">Reports</string>
-    <string name="help_priv_4_b">A report is encrypted with a one-time password and sealed with this phone\'s key, so any change can be found with Check a report.</string>
+    <string name="help_priv_4_b">A report is sealed with this phone\'s key, so any change can be found with Check a report. It has no password, so share it only with the case file or the CWC.</string>
     <string name="help_priv_5_h">An aid, not an interpreter</string>
     <string name="help_priv_5_b">Readings by the app are marked not checked. For rights and anything that matters in law, use a qualified interpreter; the record says shown, not understood.</string>
 </resources>
