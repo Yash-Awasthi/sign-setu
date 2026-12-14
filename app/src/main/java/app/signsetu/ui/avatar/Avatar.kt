@@ -77,8 +77,10 @@ internal fun VrmAvatar(
     val lease = remember { AvatarLease() }
     val finished by rememberUpdatedState(onFinished)
     val readySink by rememberUpdatedState(onReady)
+    val wanted by rememberUpdatedState(playKey)
     DisposableEffect(lease) {
-        lease.onFinished = { finished() }
+        // A motion that ends after the screen asked for the next one is not reported: it would cancel the next before it plays.
+        lease.onFinished = { if (lease.sentKey == wanted) finished() }
         lease.onReady = { readySink() }
         onDispose { AvatarViews.release(lease) }
     }
@@ -92,6 +94,7 @@ internal fun VrmAvatar(
     LaunchedEffect(idle, glance) { AvatarViews.send(lease, "mode", "signsetu.mode({\"idle\": $idle, \"glance\": $glance})") }
     LaunchedEffect(playKey, gesture, clip, speed, atSeconds, question, negated) {
         val token = AvatarViews.nextToken(lease)
+        lease.sentKey = playKey
         AvatarViews.send(
             lease, "motion",
             if (clip != null) {
@@ -136,6 +139,8 @@ internal class AvatarLease {
     val commands = linkedMapOf<String, String>()
     var token = 0
     var motionDone = false
+    /** The play key of the motion last sent. */
+    var sentKey: Any? = null
     var onFinished: () -> Unit = {}
     var onReady: () -> Unit = {}
     var snapshotKey: String? = null
