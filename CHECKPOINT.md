@@ -37,14 +37,23 @@ local until pushed.
   hint does not run. `StageEndToEndTest.anAnsweredQuestionIsNotSignedAgain` reads the motions sent to the character
   (`AvatarViews.lastMotion`); it fails without the fix.
 
-Full device suite at the end: 155 tests, no failures, 2 skips (no-screen-lock case, microphone grant). 650 unit tests.
+- b35f7b4: a motion's finish is ignored once the stage has asked for the next, so a question ending as it is answered
+  cannot cancel the react.
+- c648987: the stage cuts in instead of crossfading; the 220 ms fade showed the officer's page (drafts and notes too)
+  through it. Likely the one-frame doubled "water" seen in a caption.
+- 72b76bf: `VoicePermissionDeviceTest` refuses the microphone through a wrapped context instead of revoking it (a
+  revoke kills the test process on the emulator and cannot be undone on the realme), so it now runs everywhere.
+  `TouchTargetsDeviceTest` no longer measures grid rows scrolled half out of view (failed at 1080x2424).
+
+Full device suite on the phone at the end: 155 tests, no failures, 1 skip (no-screen-lock case). 650 unit tests.
+The emulator (`signsetu_px9`) needs `-gpu host`: with the GPU off the nod test times out, at HEAD too.
 
 ## Known bugs
 
-- Report PDFs: Devanagari conjuncts and pre-base vowel signs (क्ष, ि) copy as nothing, with or without this pass's
-  change; Skia's PDF text layer keeps no letters behind a shaped cluster.
-- Once, a three-line English caption showed "water" twice for one frame during a layout change; not reproduced.
-- If the question's own signing ends in the same frame as an answer, its finish can still cancel the react (older race).
+- Report PDFs: Devanagari conjuncts and pre-base vowel signs (क्ष, ि) copy as nothing. Android hands Skia glyph ids
+  without the text, so glyphs outside the font's cmap get no Unicode. Likely the same for Bengali, Tamil and Urdu.
+  Plan under review: draw complex-script lines as outlines and add an invisible text layer (render mode 3) with the
+  system Noto font in the PDFBox pass that already stamps page numbers and the seal.
 
 ## Open work
 
