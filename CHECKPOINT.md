@@ -30,18 +30,21 @@ local until pushed.
 - 61d9548: drop, droplets, tap, crossed tap and wave are off the emoji keyboard and suggestions
   (`WATER_LOOKALIKES`); cards and chips already draw a glass.
 
-Full device suite before the later items: 152 tests, the only failure was the fake body fixed in 0d18a43; 2 skips
-(no-screen-lock case, microphone grant).
+- 352b2a6: help matches the app: tour steps 2 and 8, the menu and ending pages, and the report pages (reports have no
+  password). `StringParityTest` fails if help names a removed control again.
+- 8e2454d: the asking sign lights the closing "?" with its word ("brother?"), in English and translated captions.
+- 3ff50de: once answered, the character reacts and rests; react's end no longer restarts the question, and the idle
+  hint does not run. `StageEndToEndTest.anAnsweredQuestionIsNotSignedAgain` reads the motions sent to the character
+  (`AvatarViews.lastMotion`); it fails without the fix.
+
+Full device suite at the end: 155 tests, no failures, 2 skips (no-screen-lock case, microphone grant). 650 unit tests.
 
 ## Known bugs
 
 - Report PDFs: Devanagari conjuncts and pre-base vowel signs (क्ष, ि) copy as nothing, with or without this pass's
   change; Skia's PDF text layer keeps no letters behind a shaped cluster.
 - Once, a three-line English caption showed "water" twice for one frame during a layout change; not reproduced.
-- The tour is out of date: step 2 describes a "Who are you helping?" picker the home screen no longer has, and step 8
-  says "Finish session" where the button is "End session".
-- After an answer the character keeps signing the rest of the question and the hint line.
-- A lone "?" is lit as its own word at the end of a signed question.
+- If the question's own signing ends in the same frame as an answer, its finish can still cancel the react (older race).
 
 ## Open work
 
