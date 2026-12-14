@@ -57,9 +57,20 @@ class LockedKeystoreDeviceTest {
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                     .setKeySize(256)
                     .setUserAuthenticationRequired(true)
+                    // Time-bound, as a lock-gated key is: a key for every use opens its cipher and fails only at the
+                    // end, since Android expects that cipher to be handed to the fingerprint prompt.
+                    .apply {
+                        if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            setUserAuthenticationParameters(1, KeyProperties.AUTH_DEVICE_CREDENTIAL or KeyProperties.AUTH_BIOMETRIC_STRONG)
+                        } else {
+                            @Suppress("DEPRECATION") setUserAuthenticationValidityDurationSeconds(1)
+                        }
+                    }
                     .build(),
             )
         }.generateKey()
+        // The last unlock must be older than the key's one second.
+        Thread.sleep(1_500)
         val key = (keystore.getEntry(alias, null) as KeyStore.SecretKeyEntry).secretKey
         // No fingerprint or screen lock was shown, so the phone refuses the key exactly as it would while locked.
         assertThrows(UserNotAuthenticatedException::class.java) {

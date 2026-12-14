@@ -124,19 +124,21 @@ class SessionReport(private val context: Context) {
         attachments: List<Pair<String, ByteArray>>,
     ): ByteArray {
         val pages = mutableListOf<PdfDocument.Page>()
-        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 17f; typeface = Typeface.DEFAULT_BOLD }
-        val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f }
-        val smallPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 8.5f; color = 0xFF555555.toInt() }
-        val headPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 9f; typeface = Typeface.DEFAULT_BOLD }
+        val titlePaint = pdfText().apply { textSize = 17f; typeface = Typeface.DEFAULT_BOLD }
+        val bodyPaint = pdfText().apply { textSize = 10f }
+        val smallPaint = pdfText().apply { textSize = 8.5f; color = 0xFF555555.toInt() }
+        val headPaint = pdfText().apply { textSize = 9f; typeface = Typeface.DEFAULT_BOLD }
         val rule = Paint().apply { color = 0xFFCCCCCC.toInt(); strokeWidth = 0.6f }
-        val noticePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 8f; typeface = Typeface.DEFAULT_BOLD }
+        val noticePaint = pdfText().apply { textSize = 8f; typeface = Typeface.DEFAULT_BOLD }
 
         var page: PdfDocument.Page? = null
         var canvas: Canvas? = null
         var y = 0f
 
-        fun block(s: String, paint: TextPaint, width: Int): StaticLayout =
-            StaticLayout.Builder.obtain(s, 0, s.length, paint, width).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
+        fun block(s: String, paint: TextPaint, width: Int): StaticLayout {
+            val text = plainLatin(s)
+            return StaticLayout.Builder.obtain(text, 0, text.length, paint, width).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
+        }
 
         fun draw(layout: StaticLayout, x: Float, top: Float) {
             canvas!!.withTranslation(x, top) { layout.draw(this) }
@@ -320,7 +322,7 @@ class SessionReport(private val context: Context) {
                 canvas!!.drawRect(MARGIN + c * cell, y + r * cell, MARGIN + (c + 1) * cell, y + (r + 1) * cell, ink)
             }
             y += side + 12
-            val mono = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 7.5f; typeface = Typeface.MONOSPACE }
+            val mono = pdfText().apply { textSize = 7.5f; typeface = Typeface.MONOSPACE }
             flow(block(s.lines.joinToString("\n"), mono, full), MARGIN)
         }
 
@@ -393,6 +395,33 @@ class SessionReport(private val context: Context) {
 }
 
 /** Decodes a drawing at no more than twice the printed width: a full-size phone drawing can exceed the heap. */
+private fun pdfText() = TextPaint(Paint.ANTI_ALIAS_FLAG)
+
+/** Latin runs drawn without glyph substitution: the PDF keeps no letters behind a substituted glyph, so "fi" in
+ * "qualified" and the raised "-" and ":" in "SHA-256" or "05:39" would copy and search as nothing. Other scripts
+ * keep their shaping, which Devanagari and Urdu need. */
+internal fun plainLatin(s: String): CharSequence {
+    val out = android.text.SpannableString(s)
+    var i = 0
+    while (i < s.length) {
+        if (s[i].code >= LATIN_END) { i++; continue }
+        val start = i
+        while (i < s.length && s[i].code < LATIN_END) i++
+        // One span object marks one range: set again, it would move.
+        out.setSpan(PlainGlyphs(), start, i, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+    return out
+}
+
+private const val LATIN_END = 0x0250
+
+private class PlainGlyphs : android.text.style.MetricAffectingSpan() {
+    override fun updateMeasureState(paint: TextPaint) { paint.fontFeatureSettings = GLYPHS_OFF }
+    override fun updateDrawState(paint: TextPaint) { paint.fontFeatureSettings = GLYPHS_OFF }
+}
+
+private const val GLYPHS_OFF = "'liga' 0, 'clig' 0, 'calt' 0, 'ccmp' 0"
+
 private fun decodeForPage(bytes: ByteArray, width: Int): android.graphics.Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)

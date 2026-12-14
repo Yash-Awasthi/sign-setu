@@ -12,6 +12,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -22,10 +24,18 @@ class VoicePermissionDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = instrumentation.targetContext.applicationContext as SignSetuApp
 
-    /** Runs a shell command and waits for it: the descriptor is read to its end, so the change has landed. */
-    private fun shell(command: String): String =
-        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
-            .use { it.readBytes().decodeToString() }
+    /** Runs a shell command and waits for it: the output is read to its end, so the change has landed. Errors are
+     * kept with the output, since a refused grant says so only on stderr. */
+    private fun shell(command: String): String {
+        if (android.os.Build.VERSION.SDK_INT < 31) {
+            return ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
+                .use { it.readBytes().decodeToString() }
+        }
+        val (out, input, err) = instrumentation.uiAutomation.executeShellCommandRwe(command)
+        ParcelFileDescriptor.AutoCloseOutputStream(input).close()
+        val stdout = ParcelFileDescriptor.AutoCloseInputStream(out).use { it.readBytes().decodeToString() }
+        return stdout + ParcelFileDescriptor.AutoCloseInputStream(err).use { it.readBytes().decodeToString() }
+    }
 
     private fun granted() = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
@@ -34,6 +44,11 @@ class VoicePermissionDeviceTest {
 
     @Test
     fun aRefusedMicrophoneRecordsNothingAndSaysSo() {
+        // Some phones (realme UI on Android 16) let adb revoke but not grant: the test would leave the app without
+        // its microphone. A grant of the permission is tried first; refused, the test does not run.
+        val probe = shell("pm grant ${app.packageName} ${Manifest.permission.RECORD_AUDIO}")
+        assumeFalse("this phone refuses permission grants from adb, so a revoked microphone could not be given back", "SecurityException" in probe)
+        assumeTrue("the microphone was not granted before the test", granted())
         shell("pm revoke ${app.packageName} ${Manifest.permission.RECORD_AUDIO}")
         assertFalse("the microphone is refused for this test", granted())
 

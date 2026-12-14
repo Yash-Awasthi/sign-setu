@@ -46,7 +46,8 @@ class SkeletonOverlayDeviceTest {
 
         val tracker = HolisticTracker(app)
         tracker.warm()
-        val seen = tracker.track(frame, 0)?.copy(aspect = frame.width.toFloat() / frame.height)
+        // Not 0: on a GPU that passes its probe, warm() already spent timestamp 0 and video mode needs a later one.
+        val seen = tracker.track(frame, 1)?.copy(aspect = frame.width.toFloat() / frame.height)
         tracker.close()
         assertNotNull("a person is found", seen?.pose)
         assertTrue("both hands are found", seen!!.leftHand != null && seen.rightHand != null)
