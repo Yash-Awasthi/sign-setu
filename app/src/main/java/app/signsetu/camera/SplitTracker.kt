@@ -142,7 +142,8 @@ class SplitTracker(private val context: Context, private val fallback: () -> Lan
             faceThread.execute {
                 try {
                     val ms = maxOf(timestampMs, faceLast + 1).also { faceLast = it }
-                    BitmapImageBuilder(copy).build().use { readFaceOr(f, it, ms) }?.let { lastFace = it }
+                    // A face no longer found is cleared, or the last one seen would ride along on every later frame.
+                    lastFace = BitmapImageBuilder(copy).build().use { readFaceOr(f, it, ms) }
                 } finally { faceBusy = false }
             }
         }
