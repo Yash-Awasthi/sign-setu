@@ -38,7 +38,7 @@ internal object EmojiCatalog {
                     line.startsWith("G|") -> current = byGroup.getOrPut(line.substring(2)) { mutableListOf() }
                     line.startsWith("E|") -> {
                         val parts = line.split('|', limit = 3)
-                        if (parts.size == 3 && paint.hasGlyph(parts[1])) current?.add(Emoji(parts[1], parts[2]))
+                        if (parts.size == 3 && parts[1] !in WATER_LOOKALIKES && paint.hasGlyph(parts[1])) current?.add(Emoji(parts[1], parts[2]))
                     }
                 }
             }

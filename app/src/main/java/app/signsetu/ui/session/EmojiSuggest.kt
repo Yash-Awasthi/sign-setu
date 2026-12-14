@@ -4,6 +4,9 @@ import android.content.Context
 import android.graphics.Paint
 import app.signsetu.data.content.ContentBundle
 
+/** Glyphs a person reads as water that are not the glass: never on the keyboard and never suggested. */
+internal val WATER_LOOKALIKES = setOf("💧", "💦", "🚰", "🚱", "🌊")
+
 /** An emoji offered for the word being typed: tapping it completes [word] and adds [glyph] after it. */
 class EmojiPick(val word: String, val glyph: String)
 
@@ -66,7 +69,7 @@ object EmojiSuggest {
         context.assets.open("emoji.txt").bufferedReader().useLines { lines ->
             lines.filter { it.startsWith("E|") }.forEach { line ->
                 val (_, glyph, name) = line.split('|', limit = 3)
-                if (!paint.hasGlyph(glyph)) return@forEach
+                if (glyph in WATER_LOOKALIKES || !paint.hasGlyph(glyph)) return@forEach
                 name.lowercase().split(' ', '-', ':').filter { it.length >= 2 }.toSet().forEach { w ->
                     byWord.getOrPut(w) { mutableListOf() } += glyph to name
                 }

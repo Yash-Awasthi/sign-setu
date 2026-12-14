@@ -2,6 +2,7 @@ package app.signsetu
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.signsetu.ui.session.EmojiCatalog
 import app.signsetu.ui.session.EmojiSuggest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -26,5 +27,19 @@ class EmojiSuggestDeviceTest {
         val food = EmojiSuggest.suggest("खाना", content, listOf("en", "hi"))
         assertTrue("food finds an emoji: $food", food.isNotEmpty())
         assertTrue("an English-only officer list finds nothing for Hindi", EmojiSuggest.suggest("पान", content, listOf("en")).isEmpty())
+    }
+
+    @Test
+    fun noDropTapOrWaveOnTheKeyboardOrInSuggestions() {
+        val lookalikes = setOf("💧", "💦", "🚰", "🚱", "🌊")
+        val keyboard = EmojiCatalog.load(app).flatMap { it.emoji }.map { it.glyph }
+        assertTrue("the keyboard loaded", keyboard.size > 1000)
+        assertTrue("the glass is on the keyboard", "🥛" in keyboard)
+        assertTrue("no drop, tap or wave on the keyboard", keyboard.none { it in lookalikes })
+        EmojiSuggest.warm(app)
+        for (word in listOf("water", "drop", "droplet", "wave", "potable", "non", "sweat", "splash")) {
+            val picks = EmojiSuggest.suggest(word, null, listOf("en"))
+            assertTrue("no drop, tap or wave for \"$word\": ${picks.map { it.glyph }}", picks.none { it.glyph in lookalikes })
+        }
     }
 }
