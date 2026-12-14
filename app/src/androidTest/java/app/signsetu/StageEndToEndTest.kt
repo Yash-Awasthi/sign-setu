@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -33,6 +34,7 @@ import app.signsetu.data.session.SessionDatabase
 import app.signsetu.data.session.SessionRepository
 import app.signsetu.data.settings.AppSettings
 import app.signsetu.ui.SessionRoute
+import app.signsetu.ui.avatar.AvatarViews
 import app.signsetu.ui.components.LocalOnlineAssistant
 import app.signsetu.ui.components.LocalContentRepository
 import app.signsetu.ui.theme.SignSetuTheme
@@ -42,6 +44,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -206,6 +209,52 @@ class StageEndToEndTest {
         val seen = tracker.frames
         until { tracker.frames > seen + 5 }
         // Leave the screen before the rule closes the activity, so the camera and frame loops are gone.
+        rule.runOnUiThread { rule.activity.setContent {} }
+        rule.mainClock.advanceTimeBy(500)
+    }
+
+    /** After Yes the character reacts once and rests: it neither starts the question again nor signs the idle hint. */
+    @Test
+    fun anAnsweredQuestionIsNotSignedAgain() {
+        val container = app.container
+        val content = runBlocking { container.content.load() }
+        val repo = SessionRepository(db.dao())
+        val id = runBlocking { repo.start(Profile.NOT_SURE, "en") }
+        // The character is shared: a motion an earlier test left behind is not this question's.
+        val stale = AvatarViews.lastMotion
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            CompositionLocalProvider(LocalContentRepository provides container.content, LocalOnlineAssistant provides container.onlineAssistant) {
+                SignSetuTheme {
+                    SessionRoute(id, repo, content, AppSettings(firstRunDone = true), container.report, null, null, null, {}, {}, container, null, null)
+                }
+            }
+        }
+        val handle = hasContentDescription(str(R.string.show_officer))
+        waitFor(handle)
+        rule.onNode(handle).performClick()
+        tap(hasText(content.question("n1")!!.text.getValue("en")))
+        tap(hasContentDescription(str(R.string.officer_show)))
+        val strip = hasContentDescription(str(R.string.stage_show_answers))
+        val yes = (hasText(content.cards.getValue("yes").label.get("en")!!) or hasContentDescription(content.cards.getValue("yes").label.get("en")!!)) and hasClickAction()
+        until { count(yes) > 0 || count(strip) > 0 }
+        if (count(yes) == 0) tap(strip)
+        // The question is being signed when Yes is tapped.
+        until(20_000) { AvatarViews.lastMotion.let { it != stale && it?.contains("\"keys\":[{") == true } }
+        rule.onAllNodes(yes)[0].performClick()
+        // The question's own motion, then the react, then only rest.
+        val sent = mutableListOf(AvatarViews.lastMotion!!)
+        val since = SystemClock.uptimeMillis()
+        // Past the react, a repeat and the 8 s hint.
+        until(30_000) {
+            AvatarViews.lastMotion?.let { if (sent.lastOrNull() != it) sent += it }
+            SystemClock.uptimeMillis() - since > 25_000
+        }
+        // The react is the motion that stops glancing at the person; the question stops the moment it is answered.
+        val react = sent.indexOfFirst { "\"glance\":false" in it }
+        assertTrue("the character reacted: ${sent.map { it.takeLast(60) }}", react > 0)
+        assumeTrue("the 3D character reported its react finished", sent.size > react + 1)
+        assertTrue("nothing is signed after the react: ${sent.map { it.takeLast(60) }}", sent.drop(react + 1).none { "\"keys\":[{" in it })
         rule.runOnUiThread { rule.activity.setContent {} }
         rule.mainClock.advanceTimeBy(500)
     }

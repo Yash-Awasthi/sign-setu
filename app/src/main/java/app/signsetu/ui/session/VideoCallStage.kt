@@ -220,9 +220,11 @@ internal fun VideoCallStage(
         if (pictureOpen || barIds.isEmpty()) return@LaunchedEffect
         bar.focus(barIds.first())
     }
-    LaunchedEffect(touches, signing, pending) {
+    // An answered item needs no hint to answer it.
+    val answered = ui.answeredCard != null || ui.answeredYes != null
+    LaunchedEffect(touches, signing, pending, answered) {
         guideStep = -1
-        if (signing || pending == null) return@LaunchedEffect
+        if (signing || pending == null || answered) return@LaunchedEffect
         delay(HINT_IDLE_MS)
         for (i in IdleSteps.indices) {
             if (i == HintSteps) delay(REASSURE_IDLE_MS)

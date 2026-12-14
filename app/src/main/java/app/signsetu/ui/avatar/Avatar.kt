@@ -186,8 +186,13 @@ object AvatarViews {
         return lease.token
     }
 
+    /** The last motion command of any screen, so a device test can tell what the character was told to sign. */
+    @Volatile internal var lastMotion: String? = null
+        private set
+
     internal fun send(lease: AvatarLease, kind: String, js: String) {
         lease.commands[kind] = js
+        if (kind == "motion") lastMotion = js
         if (top === lease) web?.run(js)
     }
 

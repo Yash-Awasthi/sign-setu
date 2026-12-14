@@ -258,8 +258,13 @@ fun Stage(
     val ruleSigns = remember(rule, content) {
         rule?.let { r -> ruleText(content, r.key, "en")?.let { content.planText(it, CAPTION_MODES).gesture } ?: content.gestures[r.gesture] }
     }
+    // Once answered, the item is not signed again by itself (react's end would restart it); a replay tap still plays it.
+    val answeredAt = remember(ui.answeredCard, ui.answeredYes) { replays }
+    // Set once this answer's react has played: an empty motion sent before it would finish at once and cancel it.
+    var reacted by remember(ui.answeredCard, ui.answeredYes) { mutableStateOf(false) }
+    val still = answered && reacted && !reacting && replays == answeredAt && focus == null
     val gesture = when {
-        emojiSaid != null -> null
+        emojiSaid != null || still -> null
         focusGesture != null -> focusGesture
         plan?.gesture != null -> plan.gesture
         // A line or question with no word the hands can light is not signed: face, head and breath carry on alone.
@@ -274,9 +279,9 @@ fun Stage(
     }
     // Follows the character through typed text, so the word being signed is lit and its picture or letters shown.
     val playClock = remember(pending) { mutableFloatStateOf(-1f) }
-    LaunchedEffect(plan, replays, pace, reacting, focus) {
+    LaunchedEffect(plan, replays, pace, reacting, focus, still) {
         playClock.floatValue = -1f
-        if (plan == null || focus != null) return@LaunchedEffect
+        if (plan == null || focus != null || still) return@LaunchedEffect
         val start = withFrameNanos { it }
         // The last word stays lit while the hands settle back to rest.
         val end = (plan.beats.lastOrNull()?.end ?: 0f) + LEAD_IN + LEAD_OUT
@@ -360,7 +365,7 @@ fun Stage(
             Avatar(
                 gesture = lineSigns ?: gesture,
                 // A typed sentence or asked question with a recorded clip plays the recording instead of word-by-word signs.
-                clip = if (lineSigns == null && focus == null && stageLine == null) recordedClip(pending, content) else null,
+                clip = if (lineSigns == null && focus == null && stageLine == null && !still) recordedClip(pending, content) else null,
                 playKey = if (lineSigns != null) "line:$line" else when {
                     reacting -> "react:${ui.answeredCard}:${ui.answeredYes}"
                     focus != null -> "word:$wordTaps"
@@ -376,6 +381,7 @@ fun Stage(
                 onFinished = {
                     moving = false
                     if (line == null && focus == null && !reacting) finishedPlays++
+                    if (reacting) reacted = true
                     reacting = false; focus = null
                 },
                 modifier = Modifier.fillMaxSize().padding(Space.lg).aspectRatio(AVATAR_ASPECT).align(Alignment.Center),
