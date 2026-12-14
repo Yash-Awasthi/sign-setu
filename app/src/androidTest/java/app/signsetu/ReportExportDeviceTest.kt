@@ -102,4 +102,32 @@ class ReportExportDeviceTest {
         assertEquals(setOf(digest), digests)
         watcher.cancel()
     }
+
+    /** Conjuncts, reordered vowel signs and joined Arabic copy and search as their own letters, as Latin always has. */
+    @Test
+    fun everyScriptCopiesOutAsItsLetters() = runBlocking {
+        val content = app.container.content.load()
+        val repo = SessionRepository(db.dao())
+        val id = repo.start(Profile.NOT_SURE, "hi")
+        val lines = listOf(
+            "क्षमा कीजिए, पानी मिलेगा?",
+            "پانی چاہیے",
+            "தண்ணீர் வேண்டும்",
+            "জল চাই",
+            "Answer: हाँ, ठीक है",
+        )
+        lines.forEach { repo.log(id, EventType.NOTE, EventSource.OFFICER, "hi", text = it) }
+        val total = repo.eventsNow(id).size
+        lateinit var vm: SessionViewModel
+        instrumentation.runOnMainSync { vm = SessionViewModel(id, repo, content, "en", app.container.report) }
+        val watcher = CoroutineScope(Dispatchers.Default).apply { launch { vm.ui.collect {} } }
+        val ui: SessionUi = withTimeout(10_000) { vm.ui.first { it != null && it.events.size == total }!! }
+        val res = app.resources
+        val detail = recordDetail(res, content, "en", ui.events) { eventDetail(res, it) }
+        val pdf = vm.exportReport(reportText(res, ui, content), detail).readBytes()
+        val text = PDDocument.load(pdf).use { PDFTextStripper().getText(it) }
+        watcher.cancel()
+        assertFalse("no letter copies as nothing: ${text.take(400)}", '\u0000' in text)
+        lines.forEach { assertTrue("\"$it\" copies out whole:\n$text", it in text) }
+    }
 }

@@ -10,7 +10,6 @@ import android.graphics.pdf.PdfDocument
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
-import androidx.core.graphics.withTranslation
 import app.signsetu.data.session.EventType
 import app.signsetu.data.session.SessionEvent
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -134,6 +133,8 @@ class SessionReport(private val context: Context) {
         var page: PdfDocument.Page? = null
         var canvas: Canvas? = null
         var y = 0f
+        // Lines drawn as outlines, written back as invisible text once the PDF is laid out.
+        val hidden = mutableListOf<HiddenLine>()
 
         fun block(s: String, paint: TextPaint, width: Int): StaticLayout {
             val text = plainLatin(s)
@@ -141,7 +142,7 @@ class SessionReport(private val context: Context) {
         }
 
         fun draw(layout: StaticLayout, x: Float, top: Float) {
-            canvas!!.withTranslation(x, top) { layout.draw(this) }
+            drawLines(canvas!!, layout, 0, layout.lineCount, x, top, pages.size - 1, hidden)
         }
 
         fun newPage() {
@@ -175,10 +176,7 @@ class SessionReport(private val context: Context) {
                 }
                 val top = layout.getLineTop(line).toFloat()
                 val height = layout.getLineBottom(end - 1) - top
-                canvas!!.withTranslation(x, y - top) {
-                    clipRect(0f, top, layout.width.toFloat(), top + height)
-                    layout.draw(this)
-                }
+                drawLines(canvas!!, layout, line, end, x, y - top, pages.size - 1, hidden)
                 y += height
                 line = end
             }
@@ -330,14 +328,15 @@ class SessionReport(private val context: Context) {
 
         // Page numbers need the final count, so they are written after the PDF is laid out, by PdfBox.
         val bytes = ByteArrayOutputStream().use { out -> pdf.writeTo(out); out.toByteArray() }
-        return numberPages(bytes, text, recordDigest(rows), chainDigest, seal?.qr, attachments)
+        return numberPages(bytes, text, recordDigest(rows), chainDigest, seal?.qr, attachments, hidden)
     }
 
-    private fun numberPages(bytes: ByteArray, text: ReportText, digest: String, chainDigest: String?, seal: String?, attachments: List<Pair<String, ByteArray>>): ByteArray {
+    private fun numberPages(bytes: ByteArray, text: ReportText, digest: String, chainDigest: String?, seal: String?, attachments: List<Pair<String, ByteArray>>, hidden: List<HiddenLine>): ByteArray {
         PDFBoxResourceLoader.init(context)
         val chainSuffix = if (!chainDigest.isNullOrBlank()) "   chain $chainDigest" else ""
         return PDDocument.load(bytes).use { doc ->
             val total = doc.numberOfPages
+            addTextLayer(doc, hidden, PAGE_H.toFloat())
             for (i in 0 until total) {
                 val label = text.page(i + 1, total).filter { it.code < 128 }.ifBlank { "${i + 1} / $total" } + "   record $digest$chainSuffix"
                 PDPageContentStream(doc, doc.getPage(i), PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->

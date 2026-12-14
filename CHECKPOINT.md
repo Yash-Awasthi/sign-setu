@@ -48,12 +48,18 @@ local until pushed.
 Full device suite on the phone at the end: 155 tests, no failures, 1 skip (no-screen-lock case). 650 unit tests.
 The emulator (`signsetu_px9`) needs `-gpu host`: with the GPU off the nod test times out, at HEAD too.
 
+- Report PDFs copy and search every script as its letters. Android hands Skia glyph ids without the text, so
+  conjuncts, pre-base vowel signs and joined Arabic had no Unicode. Lines in Indic or Arabic script are now drawn as
+  outlines (`drawLines`), and the PDFBox pass writes their text invisibly over them (render mode 3, visual order,
+  stretched to the line) with the phone's own Noto fonts (`PdfTextLayer.kt`). Latin lines stay real text.
+  `ReportExportDeviceTest.everyScriptCopiesOutAsItsLetters` (Hindi, Urdu, Tamil, Bengali, mixed) fails without it.
+  Selection covers a whole line rather than single letters; emoji in such a line are not in its copied text.
+
+Full device suite on the phone after it: 156 tests, no failures, 1 skip (no-screen-lock case).
+
 ## Known bugs
 
-- Report PDFs: Devanagari conjuncts and pre-base vowel signs (क्ष, ि) copy as nothing. Android hands Skia glyph ids
-  without the text, so glyphs outside the font's cmap get no Unicode. Likely the same for Bengali, Tamil and Urdu.
-  Plan under review: draw complex-script lines as outlines and add an invisible text layer (render mode 3) with the
-  system Noto font in the PDFBox pass that already stamps page numbers and the seal.
+None open.
 
 ## Open work
 
