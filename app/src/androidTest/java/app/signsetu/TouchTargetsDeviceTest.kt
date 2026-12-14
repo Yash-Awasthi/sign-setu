@@ -177,7 +177,9 @@ class TouchTargetsDeviceTest {
                 node.config.getOrNull(SemanticsActions.ScrollToIndex) != null
             if (isAction(node)) {
                 val b = node.touchBoundsInRoot
-                if (b.width > 0f && b.height > 0f) {
+                // A row a list has scrolled half out of view is reached by scrolling it, not where its hidden centre lies.
+                val scrolledOut = scrollsHere && !node.boundsInRoot.contains(b.center)
+                if (b.width > 0f && b.height > 0f && !scrolledOut) {
                     out += Control(
                         screen = screen,
                         name = nameOf(node),
