@@ -235,6 +235,9 @@ class StageEndToEndTest {
         rule.onNode(handle).performClick()
         tap(hasText(content.question("n1")!!.text.getValue("en")))
         tap(hasContentDescription(str(R.string.officer_show)))
+        // The stage cuts in: no frame of the officer's page fades through it to the person.
+        waitFor(handle)
+        assertEquals("the officer page is gone at once", 0, count(hasText(str(R.string.officer_tab_more))))
         val strip = hasContentDescription(str(R.string.stage_show_answers))
         val yes = (hasText(content.cards.getValue("yes").label.get("en")!!) or hasContentDescription(content.cards.getValue("yes").label.get("en")!!)) and hasClickAction()
         until { count(yes) > 0 || count(strip) > 0 }

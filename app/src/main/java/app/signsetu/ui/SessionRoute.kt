@@ -259,7 +259,10 @@ internal fun SessionRoute(
     val density = LocalDensity.current.density
     val shape = sessionShape((windowSize.width / density).roundToInt(), (windowSize.height / density).roundToInt(), paired)
 
-    Crossfade(targetState = if (paired) Mode.OFFICER else state.mode, animationSpec = motion(tween(220)), label = "mode") { shown ->
+    val mode = if (paired) Mode.OFFICER else state.mode
+    // The stage cuts in: a fade would show the officer's page, drafts and notes included, through it to the person.
+    val fade: androidx.compose.animation.core.FiniteAnimationSpec<Float> = if (mode == Mode.SHOW) androidx.compose.animation.core.snap() else motion(tween(220))
+    Crossfade(targetState = mode, animationSpec = fade, label = "mode") { shown ->
     when (shown) {
         // A paired phone in landscape docks the stage and the officer side instead of stacking them.
         Mode.OFFICER -> if (shape == SessionShape.DOCK) {
