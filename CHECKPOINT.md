@@ -1,61 +1,65 @@
-# Checkpoint, 14 Dec 2026 (second pass)
+# Checkpoint, 14 Dec 2026 (third pass)
 
-Branch `call-flow-and-hardening` on origin (`Yash-Awasthi/sign-setu`), not merged to master. The 200 working commits are squashed into eight; no other branches are kept. The parked emoji board and caption work is merged in by hand;
-its branch and checklist are retired, with what is still open listed below.
+Branch `call-flow-and-hardening` on origin (`Yash-Awasthi/sign-setu`), not merged to master. This pass's commits are
+local until pushed.
 
 ## Done in this pass
 
-- d925903: fingerprint lock and app pinning are off by default, including before settings load.
-- 18760e9: the call's emoji keyboard beside the picture cards (Emoji | Pictures); a picked emoji fills the caption.
-- f34b7b5: Typing and Drawing open on the call over any panel except a sign read-back; chat > More loses Pictures
-  and Draw (`Tool.DRAW` removed, so the officer can no longer ask for a drawing from the chat).
-- 4931aa8: during the introduction the footer's second row is Next, Language, water, food; a language pick switches
-  the session at once (the finder keeps its 5 s settle). After the introduction the row is Yes, No, water, food.
-- e62b9e7: emoji typed with a line show as a thought cloud beside the character's head (`ThoughtCloud.kt`); the
-  caption and the signs keep only the words.
-- 1027373: officer menu "Their camera": Hidden, Selfie (default), Skeleton. Tap steps right and wraps, a sideways
-  swipe moves one step. Hidden keeps the camera reading behind an invisible, untouchable window.
-- af7fdd7: the one-line caption pieces are gone; `CaptionLineDeviceTest` checks the wrapped caption.
-- 52c25cb: the emoji sheet covers 70% and clears the gesture bar; its backdrop is a plain tap.
-  `TalkBackPassTest` and `TouchTargetsDeviceTest` pass.
-- 0e24c14: `StageEndToEndTest` tearDown no longer hides its setup error.
-- 5f40c62: emoji suggestions match card labels in the subject's language too, and keep the typed word
-  (`EmojiSuggestDeviceTest`).
-- 5f25405: a new session opens straight on the call; a stand-in (call backdrop and the character's last picture)
-  replaces the blank frame. Call up at about 350 ms after Start session, from about 700 ms plus a crossfade.
-- cc09ee9: picture categories in even rows of four. 3b61d38: with a panel open the camera window shrinks to the
-  character's area instead of covering the panel.
+- b0d6bc9: nothing is read from the camera without a person in view. `FramePipeline` passes landmarks and cues on
+  only once a body and a face agree on the head (`PersonGate`, held 2 s while the body stays, so a face hidden by
+  signing hands keeps the person). The cause: on a bare ceiling the trackers reported a ghost body or hand on 70 of
+  90 frames, and `BowDetector` needs only a body, so a ghost bow was proposed as Namaste. `SplitTracker` also kept the
+  last face forever; it now clears a face it no longer finds. `PersonGateDeviceTest`: ceiling, ghost bow, real signer.
+- 0d18a43: `StageEndToEndTest`'s fake body had every point on one spot; it now has a person's shape.
+- 0181fa0: the failing device tests.
+  - `ReportExportDeviceTest`: report Latin runs are drawn without `liga`, `clig`, `calt` and `ccmp`, so "fi",
+    "SHA-256" and "05:39" copy and search as text. Other scripts keep their shaping.
+  - `LockedKeystoreDeviceTest`: the key is time-bound (1 s); a key for every use opens its cipher by design.
+  - `SkeletonOverlayDeviceTest`: tracked at timestamp 1; the GPU probe already spent 0.
+  - `VoicePermissionDeviceTest`: skips where adb can revoke but not grant (this phone), instead of leaving the app
+    without its microphone. It reads stderr to tell.
+  - `StageFrameRateTest` passes as it is.
+- Auto mode run end to end on the phone with no change needed: timed advance, re-ask, skip after no answer, pause
+  when the chat opens, resume, wrap-up, the two closing steps, then "No more suggested items".
+- d1406b0: when the phone voice reads typed English under a translated caption, its word lights the caption word with
+  the same words.json entry (`spokenInCaption`). English, Urdu (right to left) and three-line captions checked on the
+  phone and light correctly.
+- 4d6e234: framing sweep at 1080x2424 (density 476, 363 dp wide) over home, chat, More, menu, call and its panels,
+  board, settings, saved sessions, second screen and tour. Only the chat header cut text; the language now shows as
+  its own name over the English one, each shrinking to fit.
+- 61d9548: drop, droplets, tap, crossed tap and wave are off the emoji keyboard and suggestions
+  (`WATER_LOOKALIKES`); cards and chips already draw a glass.
+
+Full device suite before the later items: 152 tests, the only failure was the fake body fixed in 0d18a43; 2 skips
+(no-screen-lock case, microphone grant).
 
 ## Known bugs
 
-- Device tests still failing, not re-run in this pass unless named above:
-  - `StageFrameRateTest`: "frames were drawn: 0".
-  - `SkeletonOverlayDeviceTest`: "a person is found" fails.
-  - `LockedKeystoreDeviceTest.aKeystoreKeyThatNeedsAuthenticationRefusesToWorkWithoutIt`: no
-    UserNotAuthenticatedException on this phone.
-  - `ReportExportDeviceTest`: a ligature in "qualified" breaks the certificate page's text match.
-  - `VoicePermissionDeviceTest`: "the permission is back" fails.
-- `connectedAndroidTest` uninstalls the app afterwards and wipes its data and camera grant. Run it with
-  `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` to keep the phone's sessions.
-- With the camera on the ceiling, the sign reader logs "App's reading" guesses into the chat.
-- When the phone voice reads English while the caption shows a translation, no spoken word is lit; the signed word is.
+- Report PDFs: Devanagari conjuncts and pre-base vowel signs (क्ष, ि) copy as nothing, with or without this pass's
+  change; Skia's PDF text layer keeps no letters behind a shaped cluster.
+- Once, a three-line English caption showed "water" twice for one frame during a layout change; not reproduced.
+- The tour is out of date: step 2 describes a "Who are you helping?" picker the home screen no longer has, and step 8
+  says "Finish session" where the button is "End session".
+- After an answer the character keeps signing the rest of the question and the hint line.
+- A lone "?" is lit as its own word at the end of a signed question.
 
 ## Open work
 
-- Framing sweep: no text or icon outside its box on any screen at 1080x2424 (home, chat, call, board, settings,
-  saved sessions, second screen, tour).
-- Auto mode end to end.
-- The lit caption word: Hindi checked on the phone; English, Urdu (right to left) and three-line captions are not.
-- Water is a glass everywhere: sweep the emoji picker, cards, suggested chips and chat for 💧, 🚰 and 🌊.
+- Typed text has no offline translation outside Hindi, so an Urdu session shows typed English as it is.
 
 ## Working notes
 
 - adb is not on PATH; use `<sdk.dir from local.properties>\platform-tools\adb.exe`. The app id is `in.signsetu`
   (`in.signsetu.nearby` for the nearby flavour).
 - `adb shell input text` cannot type Devanagari; check Hindi input through a device test.
-- The RMX5061 (Android 16) refuses permission grants from adb and has no "Disable permission monitoring" option.
-  Camera tests use the app's own grant (`ensureCameraGranted`): allow the camera in the app once, and keep it by
-  running device tests with `leaveApksInstalledAfterRun=true`.
+- The RMX5061 (Android 16) refuses permission grants from adb, and taps injected on a permission dialog do nothing.
+  Camera tests use the app's own grant (`ensureCameraGranted`): run device tests with
+  `-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true` to keep it and the phone's sessions.
+- The phone is 1264x2780 at density 476 (a user override). For a 1080x2424 sweep: `wm size 1080x2424`, then
+  `wm size reset`.
+- Starting a session ends any unfinished one into Saved sessions; tapping a saved session reopens it.
+- Uiautomator does not see the call caption; read it from screenshots.
+- Commit messages from PowerShell 5.1 lose their line breaks with `-m`; write the message to a file and use `-F`.
 - The avatar bundle builds with `npm run build` in `avatar/` (needs the VC++ x64 runtime, now installed).
 - Card pictures: edit `content/symbols`, then `python tools/content/build_content.py --only <id>`; `--check` must pass.
 - A stale release Kotlin cache once showed false "Conflicting declarations" in StageFooter.kt;
