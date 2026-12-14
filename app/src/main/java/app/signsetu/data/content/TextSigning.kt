@@ -27,6 +27,18 @@ private const val LETTER_BREAK_HOLD = 0.2f
 /** One typed word, with a possessive or contraction ("Ravi's") kept on it. */
 internal val TOKEN = Regex("[\\p{L}\\p{M}\\p{N}]+(?:['’]\\p{L}+)?")
 
+private val QUESTION_ENDS = setOf('?', '؟', '？')
+
+/** The closing question mark of [text] with the word it ends: a mark lit alone reads as a stray dot. Null when
+ * [text] is not a question. */
+internal fun questionEnd(text: String): IntRange? {
+    val end = text.trimEnd()
+    if (end.lastOrNull() !in QUESTION_ENDS) return null
+    val mark = end.lastIndex
+    val word = TOKEN.findAll(end).lastOrNull { it.range.last < mark }?.takeIf { end.substring(it.range.last + 1, mark).isBlank() }
+    return (word?.range?.first ?: mark)..mark
+}
+
 val DEVANAGARI = 'ऀ'..'ॿ'
 
 fun String.isDevanagari() = any { it in DEVANAGARI }
@@ -182,10 +194,9 @@ fun ContentBundle.planText(text: String, modes: Set<SignMode>, order: List<Strin
             } else add(PAUSE)
         }
     }
-    if (text.trimEnd().endsWith("?") || text.trimEnd().endsWith("\u061F")) {
-        // The question mark is lit while the asking sign plays.
-        val mark = text.trimEnd().lastIndex
-        if (parts.none { it.id in QUESTION_SIGNS }) gestures["ask"]?.let { g -> settle(); wordStart = t; add(g); beats += WordBeat(mark..mark, null, null, wordStart, t) }
+    questionEnd(text)?.let { end ->
+        // The question mark is lit with its word while the asking sign plays.
+        if (parts.none { it.id in QUESTION_SIGNS }) gestures["ask"]?.let { g -> settle(); wordStart = t; add(g); beats += WordBeat(end, null, null, wordStart, t) }
     }
     return TextPlan(chain("text", parts, GAP, gaps).takeIf { it.keys.isNotEmpty() }, beats, parts.map { it.id })
 }

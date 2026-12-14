@@ -46,6 +46,7 @@ import app.signsetu.data.content.SignMode
 import app.signsetu.data.content.WordBeat
 import app.signsetu.data.content.planText
 import app.signsetu.data.content.negatedText
+import app.signsetu.data.content.questionEnd
 import app.signsetu.data.content.questionKind
 import app.signsetu.data.session.Profile
 import app.signsetu.data.settings.SwitchAccess
@@ -311,7 +312,9 @@ fun Stage(
     // A translated caption is signed from the English typed; each signed word lights its caption word through words.json.
     val translatedLights = remember(plan, typed, shownText, content) {
         if (typed?.caption == null || plan == null) emptyMap()
-        else plan.beats.associateWith { b -> captionRange(content, typed.text.substring(b.range), shownText) }
+        else plan.beats.associateWith { b ->
+            if (b.range == questionEnd(typed.text)) questionEnd(shownText) else captionRange(content, typed.text.substring(b.range), shownText)
+        }
     }
     val signedLight = when {
         typed == null -> beat?.range?.takeIf { !it.isEmpty() }?.let { CaptionLight(shownText, it) }

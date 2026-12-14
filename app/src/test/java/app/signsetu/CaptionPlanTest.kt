@@ -3,6 +3,7 @@ package app.signsetu
 import app.signsetu.data.content.CAPTION_MODES
 import app.signsetu.data.content.TOKEN
 import app.signsetu.data.content.planText
+import app.signsetu.data.content.questionEnd
 import app.signsetu.ui.session.RuleSteps
 import app.signsetu.ui.session.linePlan
 import app.signsetu.ui.session.ruleText
@@ -73,6 +74,21 @@ class CaptionPlanTest {
             }
         }
         assertEquals("every rule and stage line, in both languages", keys.size * 2, checked)
+    }
+
+    /** The asking sign lights the closing mark with its word, in the English line and on a caption. */
+    @Test
+    fun theQuestionMarkIsNeverLitAlone() {
+        assertEquals(8..12, questionEnd("Is Ravi okay?"))
+        assertEquals(7..11, questionEnd("आप ठीक हैं ?"))
+        assertEquals(6..6, questionEnd("Ravi, ?"))
+        assertEquals(null, questionEnd("Ravi is okay."))
+        val english = "Is Ravi your brother?"
+        val caption = "क्या Ravi आपका भाई है?"
+        val plan = linePlan(shipped, english, caption, CAPTION_MODES)
+        val last = plan.beats.last { !it.range.isEmpty() }
+        assertEquals("है?", caption.substring(last.range))
+        plan.beats.filter { !it.range.isEmpty() }.forEach { assertTrue("a beat lights a word", caption.substring(it.range).any(Char::isLetter)) }
     }
 
     private fun String.lightsAWord() = TOKEN.findAll(this).any { it.value.lowercase() in shipped.words }

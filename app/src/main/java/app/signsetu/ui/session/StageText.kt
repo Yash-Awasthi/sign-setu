@@ -9,6 +9,7 @@ import app.signsetu.data.content.TextPlan
 import app.signsetu.data.content.WordBeat
 import app.signsetu.data.content.chain
 import app.signsetu.data.content.planText
+import app.signsetu.data.content.questionEnd
 import app.signsetu.data.content.signBack
 
 /** The language tiles the finder shows. The tour below walks exactly this list, so no shown tile is skipped. */
@@ -110,11 +111,10 @@ internal fun linePlan(
     val plan = content.planText(english, modes)
     if (shown == english) return plan
     val part = shown.substring(from)
+    val asked = questionEnd(english)
     val lit = plan.beats.map { b ->
-        val word = english.substring(b.range)
-        val end = part.trimEnd()
-        val mark = end.lastIndex.takeIf { word.length == 1 && word[0] in QUESTION_MARKS && end.lastOrNull() in QUESTION_MARKS }
-        b to (mark?.let { it..it } ?: captionRange(content, word, part))?.let { it.first + from..it.last + from }
+        val r = if (asked != null && b.range == asked) questionEnd(part) else captionRange(content, english.substring(b.range), part)
+        b to r?.let { it.first + from..it.last + from }
     }
     fun withLights() = plan.copy(beats = lit.map { (b, r) -> b.copy(range = r ?: IntRange.EMPTY) })
     if (lit.all { it.second != null } || !again) return withLights()
@@ -151,8 +151,6 @@ internal fun readBackLine(content: ContentBundle, labels: List<String>, lang: St
     }
     return CaptionLine(shown, "$words… $askEn", TextPlan(chain("read_back", parts), beats))
 }
-
-private val QUESTION_MARKS = setOf('?', '؟', '？')
 
 /** The caption word meaning the English word the phone's voice is saying, when [said] is the [english] line under a
  * translated [caption]; null when the voice says something else or the word has no caption form. */
