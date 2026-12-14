@@ -63,6 +63,9 @@ class SpeechPlayer(private val context: Context, private val intact: (String) ->
         return wordAt(text, (player.currentPosition.toFloat() / duration * text.length).toInt())
     }
 
+    /** The line the phone's voice is saying and the characters of it said now; null between lines. */
+    val voiceSaying: Pair<String, IntRange>? get() = voice.peek()?.saying
+
     fun release() {
         player.release()
         voice.take()?.shutdown()

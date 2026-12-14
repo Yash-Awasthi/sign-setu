@@ -154,6 +154,14 @@ internal fun readBackLine(content: ContentBundle, labels: List<String>, lang: St
 
 private val QUESTION_MARKS = setOf('?', '؟', '？')
 
+/** The caption word meaning the English word the phone's voice is saying, when [said] is the [english] line under a
+ * translated [caption]; null when the voice says something else or the word has no caption form. */
+internal fun spokenInCaption(content: ContentBundle, said: Pair<String, IntRange>?, english: String, caption: String): IntRange? {
+    val range = said?.takeIf { it.first == english }?.second ?: return null
+    val word = app.signsetu.ui.components.wordAt(english, range.first) ?: return null
+    return captionRange(content, english.substring(word), caption)
+}
+
 /** The range in [caption] of the word that means [english]: a caption word written in the same words.json entry. */
 internal fun captionRange(content: ContentBundle, english: String, caption: String): IntRange? {
     val forms = content.words[english.lowercase()]?.w?.map { it.lowercase() }?.toSet() ?: return null

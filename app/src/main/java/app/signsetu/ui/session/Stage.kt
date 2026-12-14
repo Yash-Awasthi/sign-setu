@@ -299,8 +299,12 @@ fun Stage(
     }
     // While a line is heard, the word of the caption being said is lit; once the voice stops, the word being signed is.
     val spokenWord by produceState<IntRange?>(null, speech, shownText, pending) {
+        val english = (pending as? Pending.FreeText)?.takeIf { it.caption != null }?.text
         while (true) {
+            // The phone's voice reads typed English under a translated caption: its word lights the caption's word
+            // with the same words.json entry, as a signed word does.
             value = speech.spokenRange(shownText)
+                ?: english?.let { spokenInCaption(content, speech.voiceSaying, it, shownText) }
             delay(SPOKEN_POLL_MS)
         }
     }

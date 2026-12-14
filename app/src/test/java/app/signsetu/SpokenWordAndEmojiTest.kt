@@ -2,6 +2,7 @@ package app.signsetu
 
 import app.signsetu.ui.components.wordAt
 import app.signsetu.ui.session.EmojiSuggest
+import app.signsetu.ui.session.spokenInCaption
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -30,6 +31,19 @@ class SpokenWordAndEmojiTest {
     fun noWordInBlankOrPunctuation() {
         assertNull(wordAt("", 0))
         assertNull(wordAt(" ?! ", 2))
+    }
+
+    @Test
+    fun theVoiceReadingEnglishLightsTheTranslatedCaptionsWord() {
+        val english = "Your family is coming here"
+        val caption = "आपका परिवार यहाँ आ रहा है।"
+        fun lit(at: Int) = spokenInCaption(shipped, english to (at until at + 1), english, caption)?.let { caption.substring(it) }
+        assertEquals("परिवार", lit(english.indexOf("family")))
+        assertEquals("यहाँ", lit(english.indexOf("here")))
+        // A word with no caption form lights nothing, and so does any other line the voice is saying.
+        assertNull(lit(english.indexOf("is ")))
+        assertNull(spokenInCaption(shipped, "Something else" to (0 until 4), english, caption))
+        assertNull(spokenInCaption(shipped, null, english, caption))
     }
 
     private val names = mapOf(
