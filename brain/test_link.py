@@ -15,12 +15,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import iroh
+import numpy as np
 import uvicorn
 
 from brain import link
 from brain.app import create
 from brain.security import Secrets
-from brain.signs import Readers, _providers
+from brain.signs import FACE_MESH, Readers, Spec, _providers, raw218, spread_face
 
 MODELS = Path(__file__).resolve().parents[1] / "app/src/main/assets/content/models"
 
@@ -122,6 +123,46 @@ class LinkTest(unittest.TestCase):
     def test_the_graphics_card_goes_first_and_the_processor_stays(self):
         self.assertEqual(_providers(["CPUExecutionProvider", "CUDAExecutionProvider"]), ["CUDAExecutionProvider", "CPUExecutionProvider"])
         self.assertEqual(_providers(["AzureExecutionProvider", "CPUExecutionProvider"]), ["CPUExecutionProvider"])
+
+    def test_a_reader_without_face_points_asks_for_none(self):
+        self.assertEqual(self.phone.ask("GET", "/v1/status")[1]["face"], [])
+
+    def test_face_points_travel_with_their_numbers(self):
+        def ask(points, sent):
+            frames = [{**frame(i), "face": [0.5, 0.4] * sent} for i in range(20)]
+            return self.phone.ask("POST", "/v1/sign", json.dumps({"aspect": 0.75, "frames": frames, "face_points": points}).encode())[0]
+        self.assertEqual(ask([33, 263], 2), 200)
+        self.assertEqual(ask([33, 263], 3), 422)
+        self.assertEqual(ask([33, FACE_MESH], 2), 422)
+
+
+class FacePointsTest(unittest.TestCase):
+    def setUp(self):
+        self.spec = Spec(MODELS / "sign_reader_v3.json")
+        self.points = sorted(self.spec.raw["face_points"])
+        mesh = [round(v, 4) for k in range(FACE_MESH) for v in (0.3 + k / 2000, 0.2 + k / 4000)]
+        self.whole = [{**frame(i), "face": mesh} for i in range(40)]
+        self.few = [{**f, "face": [v for k in self.points for v in mesh[2 * k : 2 * k + 2]]} for f in self.whole]
+
+    def build(self, frames):
+        return raw218({**self.spec.raw, "frames": self.spec.frames}, frames, 0.75)
+
+    def test_the_points_sent_give_the_model_what_the_whole_mesh_would(self):
+        built = self.build(spread_face(self.few, self.points))
+        np.testing.assert_array_equal(built, self.build(self.whole))
+        self.assertTrue((built[:, -1] == 1).all())
+
+    def test_a_reader_missing_a_point_takes_the_face_as_unseen(self):
+        short = [{**f, "face": f["face"][2:]} for f in self.few]
+        built = self.build(spread_face(short, self.points[1:]))
+        self.assertTrue(np.isfinite(built).all())
+        self.assertFalse(built[:, 150:-4].any() or built[:, -1].any())
+
+    def test_the_station_asks_for_every_point_its_readers_take(self):
+        with tempfile.TemporaryDirectory() as d:
+            isl = Readers(Path(d), log=lambda *_: None)
+            isl._order = [SimpleNamespace(spec=self.spec)]
+            self.assertEqual(isl.face_points, self.points)
 
 
 if __name__ == "__main__":

@@ -93,6 +93,12 @@ without them.
 A sign led by the left hand is mirrored before it is sent, as the phone does for its own reader, since the models learnt
 right-led signs. When neither hand leads, both ways are sent and the surer answer is kept.
 
+Some models also read the face. The station's status lists the face points its loaded readers take (`"face"`, MediaPipe
+numbers, from each spec's `face_points`), and the phone sends those points and no others, with their numbers in
+`face_points`. A station whose readers take none, or an older station, is sent none. The full face mesh and the camera
+picture are never sent. The points are used for that one reading: the station does not store them, and the phone leaves
+them out of the record, the report and the inbox. Tell me drops the face, so its signs are sent without it.
+
 The landmarks are sent gzipped once the station's status says `"gzip": true` (header field `"z": "gzip"`); an older station
 gets them plain. A two-second sign goes from about 64 KB to about 10 KB. The station refuses a body that unpacks past its
 limit.

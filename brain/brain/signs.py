@@ -27,6 +27,7 @@ import numpy as np
 
 MAX_FRAMES = 600  # 20 s at 30 frames a second, the phone's sign window
 OTHER_SURE = 0.3  # app Kinetics.kt: another reader's top this sure of a different word disputes the first
+FACE_MESH = 478  # MediaPipe's face points, irises included
 MODEL_SUFFIXES = (".bin", ".tflite", ".onnx")
 TRAINING_SUFFIXES = (".pt", ".pth", ".ckpt", ".safetensors")
 
@@ -34,7 +35,7 @@ TRAINING_SUFFIXES = (".pt", ".pth", ".ckpt", ".safetensors")
 # ---- input builders -------------------------------------------------------------------------------------------
 
 def _points(flat, n: int, at_least: bool = False) -> np.ndarray | None:
-    if not flat:
+    if flat is None or len(flat) == 0:
         return None
     a = np.asarray(flat, dtype=np.float64).reshape(-1, 2)
     if len(a) < n or (len(a) != n and not at_least):
@@ -90,6 +91,25 @@ def shoulder98(spec: dict, frames: list[dict], aspect: float) -> np.ndarray | No
     return out
 
 
+def spread_face(frames: list[dict], points: list[int]) -> list[dict]:
+    """Frames whose "face" holds only the numbered [points], put back at their places in the mesh. A point that was not
+    sent is not a number, so a reader that needs it takes the face as unseen."""
+    if not points:
+        return frames
+    out = []
+    for f in frames:
+        flat = f.get("face")
+        if flat:
+            sent = np.asarray(flat, dtype=np.float64).reshape(-1, 2)
+            if len(sent) != len(points):
+                raise ValueError(f"face holds {len(sent)} points, face_points names {len(points)}")
+            mesh = np.full((FACE_MESH, 2), np.nan)
+            mesh[points] = sent
+            f = {**f, "face": mesh}
+        out.append(f)
+    return out
+
+
 def raw218(spec: dict, frames: list[dict], aspect: float) -> np.ndarray | None:
     """The phone's raw layout (LiteRtSignReader.rawFrames): hands, 33 pose points, the kept face points, four presence
     flags. The graph computes its features inside. None when no frame shows the shoulders."""
@@ -113,7 +133,7 @@ def raw218(spec: dict, frames: list[dict], aspect: float) -> np.ndarray | None:
         if pose is not None:
             out[j, 84:150] = pose[:33].reshape(-1)
             out[j, width - 2] = 1
-        if face is not None:
+        if face is not None and np.isfinite(face[face_points]).all():
             out[j, 150:width - 4] = face[face_points].reshape(-1)
             out[j, width - 1] = 1
     return out
@@ -401,6 +421,11 @@ class Readers:
 
     def __bool__(self) -> bool:
         return bool(self._order)
+
+    @property
+    def face_points(self) -> list[int]:
+        """The face points the readers in use take, and no others: what a phone is asked to send."""
+        return sorted({i for r in self._order if r.spec.input == "raw218" for i in r.spec.raw["face_points"]})
 
     @property
     def names(self) -> list[str]:

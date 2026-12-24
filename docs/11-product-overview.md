@@ -111,7 +111,7 @@ With the online assistant on, a paired stage can host the **AI counsellor** for 
 | Screen | Screenshots blocked in the final release build (`secureScreen`); taps through another app's overlay ignored; no backup or device transfer |
 | Keyboard | Every text field asks the keyboard not to learn from what is typed |
 | Integrity | Every content file, the vision and sign-reader models and the assistant model are checked by SHA-256 before use |
-| Landmarks | Biometric data: kept only from sign windows; the points of each signed answer are stored encrypted and sealed with it, deleted with the session, and go only to the department's station ([18](18-station.md)); never in the report |
+| Landmarks | Biometric data: kept only from sign windows; the points of each signed answer are stored encrypted and sealed with it, deleted with the session, and go only to the department's station ([18](18-station.md)), with the face points its sign reader asks for, which are never stored; never in the report |
 | Record integrity | Every row sealed into a SHA-256 hash chain, recorded audio included; an ended session's Merkle root is signed by a key that never leaves the Keystore; export re-checks the chain, adds a QR verification page and a draft BSA s.63 certificate; Check a report and `verify_seal.py` check a report later |
 | Voice | The person's own voice only, after consent is logged for the session, from the officer's tap until they stop speaking, with their words shown live when the station brain is paired; kept and exported like any answer; never the officer's voice |
 | Expiry | A build refuses new sessions 180 days after it was made; rooted phones are warned, list no saved sessions and delete a session when it is finished |

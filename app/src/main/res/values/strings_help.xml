@@ -185,7 +185,7 @@
     <string name="help_priv_1_h">Stays on this phone</string>
     <string name="help_priv_1_b">Every session is encrypted on this phone and deleted after the retention time. The camera picture is never recorded or saved. Voice is kept only after consent is logged.</string>
     <string name="help_priv_2_h">What can go online</string>
-    <string name="help_priv_2_b">Nothing, unless you switch on the online assistant or pair a station computer. The online assistant receives masked text only. The station computer keeps nothing except a conversation you send to its inbox.</string>
+    <string name="help_priv_2_b">Nothing, unless you switch on the online assistant or pair a station computer. The online assistant receives masked text only. The station computer keeps nothing except a conversation you send to its inbox. To read signs it gets hand, body and some face points, never a picture.</string>
     <string name="help_priv_3_h">Protecting the screen</string>
     <string name="help_priv_3_b">Screenshots are blocked. Settings can also pin the app in a session and ask for your fingerprint or screen lock before leaving a session or deleting; both start off. Turning any of these off needs you, not the person.</string>
     <string name="help_priv_4_h">Reports</string>

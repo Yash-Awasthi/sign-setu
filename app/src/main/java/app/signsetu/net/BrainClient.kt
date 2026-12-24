@@ -99,6 +99,7 @@ class BrainClient(
         beating?.cancel()
         beating = null
         unpacks = false
+        facePoints = emptyList()
         _state.update { it.copy(offered = null) }
         if (!_state.value.on || !foreground) {
             resetting = scope.launch { IrohBrain.reset() }
@@ -133,7 +134,12 @@ class BrainClient(
     /** The station's link unpacks gzip bodies, as its heartbeat says; an older one is sent them plain. */
     @Volatile private var unpacks = false
 
+    /** The face points the station's sign readers take, by MediaPipe number, as its heartbeat says; none unless it asks. */
+    @Volatile var facePoints: List<Int> = emptyList()
+        private set
+
     private fun heard(status: String) {
+        facePoints = wantedFace(status)
         unpacks = runCatching { JSON.parseToJsonElement(status).jsonObject["gzip"]?.jsonPrimitive?.content == "true" }.getOrDefault(false)
         val offered = runCatching {
             val c = JSON.parseToJsonElement(status).jsonObject.getValue("caps").jsonObject
@@ -253,10 +259,11 @@ class BrainClient(
         }.getOrNull()
     }
 
-    /** The station reader's likeliest words for one sign: [frames] as StationExport.frameJson writes them. */
-    suspend fun sign(frames: JsonArray, aspect: Float, timeoutMs: Int): List<Pair<String, Float>>? = withContext(Dispatchers.IO) {
+    /** The station reader's likeliest words for one sign: [frames] as StationExport.signFrame writes them, each with the
+     * [face] points. */
+    suspend fun sign(frames: JsonArray, aspect: Float, timeoutMs: Int, face: List<Int> = emptyList()): List<Pair<String, Float>>? = withContext(Dispatchers.IO) {
         val p = pairing()?.takeIf { can(Feature.ISL) } ?: return@withContext null
-        val body = buildJsonObject { put("aspect", aspect); put("frames", frames); put("top", 20) }.toString()
+        val body = buildJsonObject { put("aspect", aspect); put("frames", frames); put("top", 20); put("face_points", JsonArray(face.map(::JsonPrimitive))) }.toString()
         val r = call(p, "POST", "/v1/sign", body.toByteArray(), JSON_TYPE, timeoutMs)
         val guesses = r?.let {
             runCatching {
@@ -395,6 +402,13 @@ class BrainClient(
         private const val BEAT_MS = 5_000L
         /** Shorter bodies fit in a packet or two as they are. */
         private const val PACK_FROM = 1024
+
+        internal fun wantedFace(status: String): List<Int> = runCatching {
+            JSON.parseToJsonElement(status).jsonObject["face"]?.jsonArray?.map { it.jsonPrimitive.content.toInt() }?.filter { it in 0 until FACE_MESH }?.distinct()
+        }.getOrNull().orEmpty()
+
+        /** MediaPipe's face points, irises included. */
+        private const val FACE_MESH = 478
 
         internal fun gzip(b: ByteArray): ByteArray = ByteArrayOutputStream().also { o -> java.util.zip.GZIPOutputStream(o).use { it.write(b) } }.toByteArray()
         /** The brain's largest reply, as over iroh; a longer one is refused rather than read into memory. */

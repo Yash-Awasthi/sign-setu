@@ -41,14 +41,17 @@ class StationLinkDeviceTest {
             withTimeout(20_000) { client.state.first { it.uses(BrainClient.Feature.ISL) } }
             val hand = { x: Float -> (0 until 21).joinToString(",") { "${x + 0.01f * (it % 5)},${0.6f + 0.01f * (it / 5)}" } }
             val pose = (0 until 33).joinToString(",") { if (it == 11) "0.65,0.45" else if (it == 12) "0.35,0.45" else "0.5,0.3" }
-            val frames = Json.parseToJsonElement((0 until 60).joinToString(",", "[", "]") { "{\"left\":[${hand(0.6f)}],\"right\":[${hand(0.3f + it * 0.002f)}],\"pose\":[$pose]}" }).jsonArray
+            // The face points this station's readers take, if any, as the app sends them.
+            val face = client.facePoints
+            val mesh = if (face.isEmpty()) "" else face.joinToString(",", ",\"face\":[", "]") { "${0.4f + it / 5000f},0.35" }
+            val frames = Json.parseToJsonElement((0 until 60).joinToString(",", "[", "]") { "{\"left\":[${hand(0.6f)}],\"right\":[${hand(0.3f + it * 0.002f)}],\"pose\":[$pose]$mesh}" }).jsonArray
             val warm = SystemClock.elapsedRealtime()
-            val first = client.sign(frames, 0.75f, 20_000)
-            Log.i("StationLink", "first sign ${SystemClock.elapsedRealtime() - warm} ms, error ${IrohBrain.lastError}, guesses ${first?.size}")
+            val first = client.sign(frames, 0.75f, 20_000, face)
+            Log.i("StationLink", "${face.size} face points, first sign ${SystemClock.elapsedRealtime() - warm} ms, error ${IrohBrain.lastError}, guesses ${first?.size}")
             assertNotNull("the first sign: ${IrohBrain.lastError}", first)
             val took = (1..10).map {
                 val t = SystemClock.elapsedRealtime()
-                assertNotNull("sign $it: ${IrohBrain.lastError}", client.sign(frames, 0.75f, 2_500))
+                assertNotNull("sign $it: ${IrohBrain.lastError}", client.sign(frames, 0.75f, 2_500, face))
                 SystemClock.elapsedRealtime() - t
             }.sorted()
             Log.i("StationLink", "sign round trip ms: median ${took[5]}, worst ${took.last()}")
@@ -57,7 +60,7 @@ class StationLinkDeviceTest {
             val t = SystemClock.elapsedRealtime()
             withTimeout(20_000) { client.state.first { it.uses(BrainClient.Feature.ISL) } }
             Log.i("StationLink", "back after a network change in ${SystemClock.elapsedRealtime() - t} ms")
-            assertNotNull("signs are read again", client.sign(frames, 0.75f, 2_500))
+            assertNotNull("signs are read again", client.sign(frames, 0.75f, 2_500, face))
         } finally {
             client.setOn(false)
         }

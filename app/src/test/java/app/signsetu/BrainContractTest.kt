@@ -59,7 +59,7 @@ class BrainContractTest {
         Api("POST", "/v1/live", "/v1/live", "liveStart", "5_000", "LiveIn", setOf("lang")),
         Api("POST", "/v1/live/{tid}", "/v1/live/${D}id", "liveFeed", "5_000"),
         Api("POST", "/v1/live/{tid}/stop", "/v1/live/${D}id/stop", "liveStop", "5_000"),
-        Api("POST", "/v1/sign", "/v1/sign", "sign", "timeoutMs", "SignIn", setOf("aspect", "frames", "top"), optional = setOf("top")),
+        Api("POST", "/v1/sign", "/v1/sign", "sign", "timeoutMs", "SignIn", setOf("aspect", "frames", "top", "face_points"), optional = setOf("top", "face_points")),
         Api("POST", "/v1/chat", "/v1/chat", "chat", "timeoutMs", "ChatIn", setOf("messages", "max_tokens", "names", "details"), extras = setOf("temperature")),
         Api("POST", "/v1/plan", "/v1/plan", "plan", "timeoutMs", "PlanIn", setOf("turns", "items", "names", "details", "lang"), nested = setOf("id", "text", "cues")),
         Api("POST", "/v1/archive", "/v1/archive", "archive", "20_000", "ArchiveIn", setOf("name", "size", "sha256")),

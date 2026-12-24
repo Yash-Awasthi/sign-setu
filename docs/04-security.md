@@ -160,7 +160,7 @@ Status from code and configuration; dynamic testing by the empanelled auditor co
 | RESILIENCE-2 Anti-tampering | Partial: signing only | | 0040, 0224 |
 | RESILIENCE-3 Anti-static analysis | Implemented: R8 | `app/build.gradle.kts` | 0045 |
 | RESILIENCE-4 Anti-dynamic analysis | Gap | NOTE E-5 | 0039, 0263 |
-| PRIVACY-1 Minimisation | Implemented | Landmarks only from sign windows, no face mesh, deleted with the session; no identity columns; masked online text | 0254, 0255 |
+| PRIVACY-1 Minimisation | Implemented | Landmarks only from sign windows, deleted with the session; no face mesh kept or sent, only the face points a station's sign reader asks for, for that one reading; no identity columns; masked online text | 0254, 0255 |
 | PRIVACY-2 No identification | Implemented | No identifiers; no analytics; MediaPipe statistics stubbed | 0318 |
 | PRIVACY-3 Transparency | Implemented | First run, online notice, per-session consent, not-a-statement notice | 0256 |
 | PRIVACY-4 Control | Implemented | Retention, delete, Clear all data | 0319 |

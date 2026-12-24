@@ -1,5 +1,6 @@
 """The brain's HTTP API. Every route but /healthz needs the pairing token; only private and loopback clients are served."""
 import time
+from typing import Annotated
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
@@ -11,7 +12,7 @@ from .mask import guard as masked
 from .inbox import MAX_PIECE, Inbox
 from .live import MAX_CHUNK, Live
 from .models import Asr, Llm, Translator
-from .signs import MAX_FRAMES, Readers
+from .signs import FACE_MESH, MAX_FRAMES, Readers, spread_face
 from .security import PEER_HEADER, RateLimit, Secrets, bearer_ok, client_allowed
 
 VERSION = "1"
@@ -78,6 +79,7 @@ class SignIn(BaseModel):
     aspect: float = Field(gt=0.1, lt=10)
     frames: list[dict] = Field(min_length=1, max_length=MAX_FRAMES)
     top: int = Field(10, ge=1, le=50)
+    face_points: list[Annotated[int, Field(ge=0, lt=FACE_MESH)]] = Field([], max_length=FACE_MESH)
 
 
 class ArchiveIn(BaseModel):
@@ -172,6 +174,7 @@ def create(secrets: Secrets, asr: Asr, translator: Translator, llm: Llm, limit: 
         return {"asr": asr.loaded, "translation": translator.loaded, "llm": caps["llm"], "llm_model": llm.model, "llm_remote": getattr(llm, "remote", False), "plan_mode": plan_mode, "refused": {"asr": asr.error, "llm": None if caps["llm"] else llm.error},
                 "isl_model": isl.names[0] if isl else None,
                 "isl": isl.status() if isl is not None else {"models": [], "refused": []}, "caps": caps,
+                "face": isl.face_points if isl is not None else [],  # a phone sends these face points and no others
                 "gzip": True}  # the iroh link unpacks gzip bodies; a phone packs only for a station that says so
 
     @app.post("/v1/sign")
@@ -180,7 +183,7 @@ def create(secrets: Secrets, asr: Asr, translator: Translator, llm: Llm, limit: 
         if not isl:
             raise HTTPException(503, detail={"error": "no sign reader on this station", "unavailable": "isl"})
         try:
-            return isl.read(body.frames, body.aspect, body.top)
+            return isl.read(spread_face(body.frames, body.face_points), body.aspect, body.top)
         except ValueError as e:
             raise HTTPException(422, f"bad frames: {e}")
         except LookupError:

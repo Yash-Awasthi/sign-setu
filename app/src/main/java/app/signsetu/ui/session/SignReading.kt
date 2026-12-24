@@ -253,8 +253,9 @@ internal class SignReading(
             val remote = st?.let { s ->
                 async(Dispatchers.IO) {
                     // Turned to lead with the right hand, as this phone's own reader sees it: the station's models learnt that way.
+                    val face = s.facePoints
                     val views = dominant.orientations(frames).map { v ->
-                        async { runCatching { s.sign(JsonArray(v.map(StationExport::frameJson)), v.first().aspect, STATION_SIGN_MS) }.getOrNull() }
+                        async { runCatching { s.sign(JsonArray(v.map { StationExport.signFrame(it, face) }), v.first().aspect, STATION_SIGN_MS, face) }.getOrNull() }
                     }
                     surest(views.awaitAll())
                 }

@@ -116,7 +116,7 @@ object StationExport {
 
     /** One frame: hands as 21 (x, y), pose as 33 (x, y), MediaPipe normalised image points, flat; a missing part is
      * null. The face mesh is never kept, only the cues read from it. The station's reader (brain/signs.py) takes the
-     * same frames. */
+     * same frames, through [signFrame]. */
     fun frameJson(f: LandmarkFrame): JsonObject = buildJsonObject {
         put("t", f.timestampMs)
         put("left", points(f.leftHand))
@@ -127,6 +127,12 @@ object StationExport {
         f.yaw?.let { put("yaw", round(it)) }
         f.pitch?.let { put("pitch", round(it)) }
         f.mouth?.let { m -> put("mouth", JsonArray(m.map { JsonPrimitive(round(it)) })) }
+    }
+
+    /** One frame for the station's reader alone, never kept or exported: [frameJson] and the [face] points it asked for. */
+    fun signFrame(f: LandmarkFrame, face: List<Int>): JsonObject {
+        val mesh = f.face?.takeIf { m -> face.isNotEmpty() && face.all { it < m.size } } ?: return frameJson(f)
+        return JsonObject(frameJson(f) + ("face" to points(face.map { mesh[it] })))
     }
 
     private fun points(p: List<androidx.compose.ui.geometry.Offset>?): JsonElement =
