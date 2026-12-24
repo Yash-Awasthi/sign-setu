@@ -9,6 +9,7 @@ vulnerability with no fix is printed but does not fail, because no pin can clear
 reproduced without the network, and fails when the lockfile has a triple the
 snapshot never queried, because then the snapshot cannot certify it.
 """
+
 import argparse
 import datetime
 import hashlib
@@ -21,7 +22,7 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 LOCK = ROOT / "app" / "gradle.lockfile"
-SNAPSHOT = ROOT / "tools" / "security" / "data" / "osv-snapshot-2026-11-27.json"
+SNAPSHOT = ROOT / "tools" / "security" / "data" / "osv-snapshot-2026-12-24.json"
 BATCH_ENDPOINT = "https://api.osv.dev/v1/querybatch"
 VULN_ENDPOINT = "https://api.osv.dev/v1/vulns/"
 ECOSYSTEM = "Maven"
@@ -31,7 +32,11 @@ TIMEOUT = 90
 
 def shipped_lines(lines):
     """Lockfile lines on any release runtime classpath, the set the SBOM and CI scan."""
-    return [line for line in lines if "=" in line and "releaseruntimeclasspath" in line.split("=", 1)[1].lower()]
+    return [
+        line
+        for line in lines
+        if "=" in line and "releaseruntimeclasspath" in line.split("=", 1)[1].lower()
+    ]
 
 
 def components(lines):
@@ -107,17 +112,19 @@ def _fetch(request, attempts=3):
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
                 return json.load(response)
-        except (urllib.error.URLError, TimeoutError):
+        except urllib.error.URLError, TimeoutError:
             if attempt == attempts - 1:
                 raise
 
 
 def _post(body):
-    return _fetch(urllib.request.Request(
-        BATCH_ENDPOINT,
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-    ))
+    return _fetch(
+        urllib.request.Request(
+            BATCH_ENDPOINT,
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+        )
+    )
 
 
 def _get(vuln_id):
@@ -126,16 +133,22 @@ def _get(vuln_id):
 
 def query_ids(pairs, post=_post):
     """{package, version, vuln_ids} for each (package, version), paging per query as OSV asks."""
-    found = [{"package": package, "version": version, "vuln_ids": []} for package, version in pairs]
+    found = [
+        {"package": package, "version": version, "vuln_ids": []}
+        for package, version in pairs
+    ]
     for start in range(0, len(found), BATCH_SIZE):
-        chunk = found[start:start + BATCH_SIZE]
+        chunk = found[start : start + BATCH_SIZE]
         pending = list(range(len(chunk)))
         first = True
         while pending:
             queries = []
             for index in pending:
                 row = chunk[index]
-                query = {"package": {"ecosystem": ECOSYSTEM, "name": row["package"]}, "version": row["version"]}
+                query = {
+                    "package": {"ecosystem": ECOSYSTEM, "name": row["package"]},
+                    "version": row["version"],
+                }
                 if not first:
                     query["page_token"] = row.pop("_token")
                 queries.append(query)
@@ -168,10 +181,14 @@ def collect(pairs, post=_post, get=_get, generated=None, lock=LOCK):
         "ecosystem": ECOSYSTEM,
         "source": "https://api.osv.dev/v1",
         "lockfile": {
-            "path": lock.relative_to(ROOT).as_posix() if lock.is_relative_to(ROOT) else str(lock),
+            "path": lock.relative_to(ROOT).as_posix()
+            if lock.is_relative_to(ROOT)
+            else str(lock),
             "sha256": hashlib.sha256(lock.read_bytes()).hexdigest(),
         },
-        "components": [{"package": package, "version": version} for package, version in pairs],
+        "components": [
+            {"package": package, "version": version} for package, version in pairs
+        ],
         "results": results,
         "vulns": {vid: get(vid) for vid in ids},
     }
@@ -184,61 +201,89 @@ def hits(snapshot):
     for row in snapshot["results"]:
         for vid in row["vuln_ids"]:
             vuln = vulns[vid]
-            out.append({
-                "id": vid,
-                "aliases": aliases(vuln),
-                "severity": severity(vuln),
-                "package": row["package"],
-                "version": row["version"],
-                "fixed": fixed_after(vuln, row["package"], row["version"]),
-                "summary": vuln.get("summary") or "",
-            })
+            out.append(
+                {
+                    "id": vid,
+                    "aliases": aliases(vuln),
+                    "severity": severity(vuln),
+                    "package": row["package"],
+                    "version": row["version"],
+                    "fixed": fixed_after(vuln, row["package"], row["version"]),
+                    "summary": vuln.get("summary") or "",
+                }
+            )
     return sorted(out, key=lambda h: (h["package"], h["version"], h["id"]))
 
 
 def uncovered(snapshot, pairs=None):
     """Lockfile triples the snapshot never queried, so an offline run cannot vouch for them."""
     queried = {(row["package"], row["version"]) for row in snapshot["results"]}
-    return [f"{package}:{version}" for package, version in (pairs if pairs is not None else components(
-        LOCK.read_text(encoding="utf-8").splitlines())) if (package, version) not in queried]
+    return [
+        f"{package}:{version}"
+        for package, version in (
+            pairs
+            if pairs is not None
+            else components(LOCK.read_text(encoding="utf-8").splitlines())
+        )
+        if (package, version) not in queried
+    ]
 
 
 def line(hit):
     names = f" ({', '.join(hit['aliases'])})" if hit["aliases"] else ""
     fix = hit["fixed"] or "no fixed release"
-    return (f"{hit['id']}{names} {hit['severity']} {hit['package']}:{hit['version']} "
-            f"fixed-in {fix}: {hit['summary']}")
+    return (
+        f"{hit['id']}{names} {hit['severity']} {hit['package']}:{hit['version']} "
+        f"fixed-in {fix}: {hit['summary']}"
+    )
 
 
 def main(argv=None, lock=LOCK, snapshot=SNAPSHOT) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--lock", type=pathlib.Path, default=lock)
     parser.add_argument("--snapshot", type=pathlib.Path, default=snapshot)
-    parser.add_argument("--offline", action="store_true", help="re-check the committed snapshot, no network")
-    parser.add_argument("--write-snapshot", action="store_true", help="write the live result to --snapshot")
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="re-check the committed snapshot, no network",
+    )
+    parser.add_argument(
+        "--write-snapshot",
+        action="store_true",
+        help="write the live result to --snapshot",
+    )
     args = parser.parse_args(argv)
 
     pairs = components(args.lock.read_text(encoding="utf-8").splitlines())
     if args.offline:
         if args.write_snapshot:
-            print("--write-snapshot needs a live query; drop --offline", file=sys.stderr)
+            print(
+                "--write-snapshot needs a live query; drop --offline", file=sys.stderr
+            )
             return 2
         data = json.loads(args.snapshot.read_text(encoding="utf-8"))
         missing = uncovered(data, pairs)
         if missing:
             for triple in missing:
                 print(f"snapshot does not cover {triple}", file=sys.stderr)
-            print(f"{len(missing)} lockfile triples missing from {args.snapshot}", file=sys.stderr)
+            print(
+                f"{len(missing)} lockfile triples missing from {args.snapshot}",
+                file=sys.stderr,
+            )
             return 1
     else:
         data = collect(pairs, lock=args.lock)
         if args.write_snapshot:
             args.snapshot.parent.mkdir(parents=True, exist_ok=True)
-            args.snapshot.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+            args.snapshot.write_text(
+                json.dumps(data, indent=1) + "\n", encoding="utf-8"
+            )
 
     found = hits(data)
     failing = [hit for hit in found if hit["fixed"]]
-    print(f"{len(pairs)} components, {len(found)} vulnerabilities, {len(failing)} below a fixed release")
+    print(
+        f"{len(pairs)} components, {len(found)} vulnerabilities, {len(failing)} below a fixed release"
+    )
     for hit in found:
         print(line(hit))
     return 1 if failing else 0

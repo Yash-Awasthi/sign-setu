@@ -39,9 +39,9 @@ Each component here is used under this licence. The obligation is to keep the co
 
 | Component | Version | Attribution |
 | --- | --- | --- |
-| `androidx.activity:activity` | 1.13.0 | The Android Open Source Project |
-| `androidx.activity:activity-compose` | 1.13.0 | The Android Open Source Project |
-| `androidx.activity:activity-ktx` | 1.13.0 | The Android Open Source Project |
+| `androidx.activity:activity` | 1.13.1 | The Android Open Source Project |
+| `androidx.activity:activity-compose` | 1.13.1 | The Android Open Source Project |
+| `androidx.activity:activity-ktx` | 1.13.1 | The Android Open Source Project |
 | `androidx.annotation:annotation` | 1.10.0 | The Android Open Source Project |
 | `androidx.annotation:annotation-experimental` | 1.5.0 | The Android Open Source Project |
 | `androidx.annotation:annotation-jvm` | 1.10.0 | The Android Open Source Project |
@@ -121,40 +121,40 @@ Each component here is used under this licence. The obligation is to keep the co
 | `androidx.graphics:graphics-shapes` | 1.0.1 | The Android Open Source Project |
 | `androidx.graphics:graphics-shapes-android` | 1.0.1 | The Android Open Source Project |
 | `androidx.interpolator:interpolator` | 1.0.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-common` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-common-java8` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-common-jvm` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-livedata` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-livedata-core` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-livedata-core-ktx` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-process` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-runtime` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-runtime-android` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-runtime-compose` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-runtime-compose-android` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-runtime-ktx` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-runtime-ktx-android` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-viewmodel` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-viewmodel-android` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-viewmodel-compose` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-viewmodel-compose-android` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-viewmodel-ktx` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-viewmodel-navigation3` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-viewmodel-navigation3-android` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-viewmodel-savedstate` | 2.11.0 | The Android Open Source Project |
-| `androidx.lifecycle:lifecycle-viewmodel-savedstate-android` | 2.11.0 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-common` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-common-java8` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-common-jvm` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-livedata` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-livedata-core` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-livedata-core-ktx` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-process` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-runtime` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-runtime-android` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-runtime-compose` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-runtime-compose-android` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-runtime-ktx` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-runtime-ktx-android` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-viewmodel` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-viewmodel-android` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-viewmodel-compose` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-viewmodel-compose-android` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-viewmodel-ktx` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-viewmodel-navigation3` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-viewmodel-navigation3-android` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-viewmodel-savedstate` | 2.11.1 | The Android Open Source Project |
+| `androidx.lifecycle:lifecycle-viewmodel-savedstate-android` | 2.11.1 | The Android Open Source Project |
 | `androidx.loader:loader` | 1.0.0 | The Android Open Source Project |
-| `androidx.media3:media3-common` | 1.11.1 | The Android Open Source Project |
-| `androidx.media3:media3-container` | 1.11.1 | The Android Open Source Project |
-| `androidx.media3:media3-database` | 1.11.1 | The Android Open Source Project |
-| `androidx.media3:media3-datasource` | 1.11.1 | The Android Open Source Project |
-| `androidx.media3:media3-decoder` | 1.11.1 | The Android Open Source Project |
-| `androidx.media3:media3-exoplayer` | 1.11.1 | The Android Open Source Project |
-| `androidx.media3:media3-extractor` | 1.11.1 | The Android Open Source Project |
-| `androidx.navigation3:navigation3-runtime` | 1.2.0 | The Android Open Source Project |
-| `androidx.navigation3:navigation3-runtime-android` | 1.2.0 | The Android Open Source Project |
-| `androidx.navigation3:navigation3-ui` | 1.2.0 | The Android Open Source Project |
-| `androidx.navigation3:navigation3-ui-android` | 1.2.0 | The Android Open Source Project |
+| `androidx.media3:media3-common` | 1.11.2 | The Android Open Source Project |
+| `androidx.media3:media3-container` | 1.11.2 | The Android Open Source Project |
+| `androidx.media3:media3-database` | 1.11.2 | The Android Open Source Project |
+| `androidx.media3:media3-datasource` | 1.11.2 | The Android Open Source Project |
+| `androidx.media3:media3-decoder` | 1.11.2 | The Android Open Source Project |
+| `androidx.media3:media3-exoplayer` | 1.11.2 | The Android Open Source Project |
+| `androidx.media3:media3-extractor` | 1.11.2 | The Android Open Source Project |
+| `androidx.navigation3:navigation3-runtime` | 1.2.2 | The Android Open Source Project |
+| `androidx.navigation3:navigation3-runtime-android` | 1.2.2 | The Android Open Source Project |
+| `androidx.navigation3:navigation3-ui` | 1.2.2 | The Android Open Source Project |
+| `androidx.navigation3:navigation3-ui-android` | 1.2.2 | The Android Open Source Project |
 | `androidx.navigationevent:navigationevent` | 1.1.1 | The Android Open Source Project |
 | `androidx.navigationevent:navigationevent-android` | 1.1.1 | The Android Open Source Project |
 | `androidx.navigationevent:navigationevent-compose` | 1.1.1 | The Android Open Source Project |
@@ -192,13 +192,13 @@ Each component here is used under this licence. The obligation is to keep the co
 | `com.google.android.datatransport:transport-runtime` | 3.1.0 | not stated in the POM |
 | `com.google.auto.value:auto-value-annotations` | 1.6.3 | not stated in the POM |
 | `com.google.dagger:dagger` | 2.59 | Google, Inc. |
-| `com.google.errorprone:error_prone_annotations` | 2.50.0 | not stated in the POM |
+| `com.google.errorprone:error_prone_annotations` | 2.52.0 | not stated in the POM |
 | `com.google.firebase:firebase-encoders` | 17.0.0 | not stated in the POM |
 | `com.google.firebase:firebase-encoders-proto` | 16.0.0 | not stated in the POM |
 | `com.google.flogger:flogger` | 0.6 | Google, Inc. |
 | `com.google.flogger:flogger-system-backend` | 0.6 | Google, Inc. |
 | `com.google.guava:failureaccess` | 1.0.3 | not stated in the POM |
-| `com.google.guava:guava` | 33.7.2-android | not stated in the POM |
+| `com.google.guava:guava` | 33.8.0-android | not stated in the POM |
 | `com.google.guava:listenablefuture` | 9999.0-empty-to-avoid-conflict-with-guava | not stated in the POM |
 | `com.google.j2objc:j2objc-annotations` | 3.1 | Tom Ball |
 | `com.google.mediapipe:tasks-core` | 1.1.1 | The MediaPipe Authors |
@@ -277,9 +277,9 @@ Each component here is used under this licence. The obligation is to keep the Bo
 
 | Component | Version | Attribution |
 | --- | --- | --- |
-| `org.bouncycastle:bcpkix-jdk15to18` | 1.86 | The Legion of the Bouncy Castle Inc. |
-| `org.bouncycastle:bcprov-jdk15to18` | 1.86 | The Legion of the Bouncy Castle Inc. |
-| `org.bouncycastle:bcutil-jdk15to18` | 1.86 | The Legion of the Bouncy Castle Inc. |
+| `org.bouncycastle:bcpkix-jdk15to18` | 1.87 | The Legion of the Bouncy Castle Inc. |
+| `org.bouncycastle:bcprov-jdk15to18` | 1.87 | The Legion of the Bouncy Castle Inc. |
+| `org.bouncycastle:bcutil-jdk15to18` | 1.87 | The Legion of the Bouncy Castle Inc. |
 
 Full text: Appendix 5.
 

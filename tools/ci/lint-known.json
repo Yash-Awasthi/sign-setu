@@ -3,11 +3,6 @@
   "known": [
     {
       "rule": "AndroidGradlePluginVersion",
-      "file": "gradle/libs.versions.toml",
-      "count": 1
-    },
-    {
-      "rule": "AndroidGradlePluginVersion",
       "file": "gradle/wrapper/gradle-wrapper.properties",
       "count": 1
     },
@@ -29,7 +24,7 @@
     {
       "rule": "GradleDependency",
       "file": "gradle/libs.versions.toml",
-      "count": 13
+      "count": 8
     },
     {
       "rule": "IconXmlAndPng",
@@ -83,7 +78,7 @@
     },
     {
       "rule": "TrustAllX509TrustManager",
-      "file": ".gradle/caches/modules-2/files-2.1/org.bouncycastle/bcpkix-jdk15to18/1.86/39bc0c0d7d42684c2532f0bf503b344cc091e5d3/bcpkix-jdk15to18-1.86.jar",
+      "file": ".gradle/caches/modules-2/files-2.1/org.bouncycastle/bcpkix-jdk15to18/1.87/8d65f59c2d279c09bb8a35f5f9a24f2d86a1260e/bcpkix-jdk15to18-1.87.jar",
       "count": 1
     },
     {

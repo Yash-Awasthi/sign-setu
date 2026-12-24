@@ -1,5 +1,6 @@
 package app.signsetu.assistant
 
+import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
@@ -76,6 +77,8 @@ class ModelStore(
     internal suspend fun accept(input: InputStream, target: File = file, known: Set<String> = this.known, declaredLength: Long = -1L): Boolean =
         withContext(Dispatchers.IO) { lock.withLock { acceptLocked(input, target, known, declaredLength) } }
 
+    // Free space only, on purpose: counting clearable cache would let a large import evict other apps' files.
+    @SuppressLint("UsableSpace")
     private fun acceptLocked(input: InputStream, target: File, known: Set<String>, declaredLength: Long): Boolean {
         val partial = partialOf(target).apply { parentFile?.mkdirs(); delete() }
         // A provider that reports an oversized file, or a phone with too little room, is refused before any byte is copied.

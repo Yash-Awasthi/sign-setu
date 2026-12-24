@@ -225,7 +225,7 @@ internal fun Ended(onExit: () -> Unit) = Centered {
 }
 
 @Composable
-internal fun Break(text: String, rotated: Boolean = false) = Centered(Modifier.fillMaxSize().graphicsLayer { rotationZ = if (rotated) 180f else 0f }) {
+internal fun Break(text: String, rotated: Boolean = false) = Centered(Modifier.graphicsLayer { rotationZ = if (rotated) 180f else 0f }) {
     Text(text, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
 }
 
@@ -464,9 +464,9 @@ private fun StageOutlinedButton(onClick: () -> Unit, content: @Composable RowSco
 }
 
 @Composable
-private fun Centered(modifier: Modifier = Modifier.fillMaxSize(), body: @Composable () -> Unit) {
+private fun Centered(modifier: Modifier = Modifier, body: @Composable () -> Unit) {
     val stage = LocalStageColors.current
-    Surface(color = stage.skyBottom, contentColor = stage.title, modifier = modifier) {
+    Surface(color = stage.skyBottom, contentColor = stage.title, modifier = modifier.fillMaxSize()) {
         Column(
             Modifier.safeDrawingPadding().padding(horizontal = Space.lg, vertical = Space.xl).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(Space.lg, Alignment.CenterVertically),

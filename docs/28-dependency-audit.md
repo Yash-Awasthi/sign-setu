@@ -1,18 +1,18 @@
 # 28. Dependency audit
 
-The lockfile is the list of coordinates that ship. This page records what was asked of OSV about those coordinates on 2026-11-27, the two hits the first run of the gate returned, and how both were cleared. The checker in `tools/security/check_dependencies.py` repeats the query and fails the gate when a pinned version sits below a fixed release; `tools/security/data/osv-snapshot-2026-11-27.json` is the committed answer so the same decision can be reproduced without the network.
+The lockfile is the list of coordinates that ship. This page records what was asked of OSV about those coordinates, last on 2026-12-24, the two hits the first run of the gate returned, and how both were cleared. The checker in `tools/security/check_dependencies.py` repeats the query and fails the gate when a pinned version sits below a fixed release; `tools/security/data/osv-snapshot-2026-12-24.json` is the committed answer so the same decision can be reproduced without the network.
 
 ## 1. What was queried
 
 | Input | Value |
 | --- | --- |
-| Lockfile | `app/gradle.lockfile`, SHA-256 `dd2f9793a514d846ce648df4e991d5cb95766aad03552b72e88cec7aecdc6520` |
-| Coordinate lines in the file | 471 |
-| Lines on a release runtime classpath, queried | 274 |
-| Unique group:artifact:version triples queried | 274 |
+| Lockfile | `app/gradle.lockfile`, SHA-256 `4525de20b9e0e4e153d6bd550c1cf0e7d20a136df16fe92bf2c8287248517efd` |
+| Coordinate lines in the file | 390 |
+| Lines on a release runtime classpath, queried | 202 |
+| Unique group:artifact:version triples queried | 202 |
 | `settings-gradle.lockfile` | one line, `empty=incomingCatalogForLibs0`; no coordinates, nothing to query |
 | Ecosystem and version | Maven, the version pinned in the lockfile |
-| Batches | 3 (100, 100 and 74 queries), no pagination token returned |
+| Batches | 3 (100, 100 and 2 queries), no pagination token returned |
 | Ecosystem records returned | none; no triple is below a fixed release |
 
 The scope is the release runtime classpath, the same filter the osv job in `.github/workflows/ci.yml` and `tools/security/sbom_lockfile.py` use. Lint, test, KSP and annotation-tool lines in the lockfile do not ship and were not audited.

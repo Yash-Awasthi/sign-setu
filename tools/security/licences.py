@@ -11,6 +11,7 @@ reproducible byte for byte on a machine with an empty cache; `--write` refreshes
 `check_notices.py` refuses a stale map. `Elections` records the dual-grant choices the notices
 state: JNA under Apache-2.0 and checker-compat-qual under MIT.
 """
+
 import argparse
 import json
 import os
@@ -44,16 +45,21 @@ NAMES = {
     "android software development kit license": ANDROID,
     "bouncy castle licence": BOUNCY,
     "lgpl-2.1-or-later": "LGPL-2.1-or-later",
-    "gnu general public license, version 2 (gpl2), with the classpath exception":
-        "GPL-2.0-with-classpath-exception",
+    "gnu general public license, version 2 (gpl2), with the classpath exception": "GPL-2.0-with-classpath-exception",
 }
 
 # A dual grant is a choice the distributor makes; the elected grant is the one relied on.
 ELECTIONS = {
-    "net.java.dev.jna:jna": ("Apache-2.0", "LGPL-2.1-or-later",
-                             "upstream LICENSE: Apache-2.0 OR LGPL-2.1-or-later, freely chosen"),
-    "org.checkerframework:checker-compat-qual": ("MIT", "GPL-2.0-with-classpath-exception",
-                                                 "POM declares GPL-2.0 with classpath exception or MIT"),
+    "net.java.dev.jna:jna": (
+        "Apache-2.0",
+        "LGPL-2.1-or-later",
+        "upstream LICENSE: Apache-2.0 OR LGPL-2.1-or-later, freely chosen",
+    ),
+    "org.checkerframework:checker-compat-qual": (
+        "MIT",
+        "GPL-2.0-with-classpath-exception",
+        "POM declares GPL-2.0 with classpath exception or MIT",
+    ),
 }
 
 # Coordinates whose POM is absent from the cache or states no licence. The evidence is the POM or
@@ -63,36 +69,83 @@ OVERRIDES = {
     "androidx.appcompat:appcompat-resources:1.2.0": (APACHE, "Google Maven POM"),
     "androidx.biometric:biometric:1.1.0": (APACHE, "Google Maven POM"),
     "androidx.compose.ui:ui-tooling-preview:1.12.1": (APACHE, "Google Maven POM"),
-    "androidx.compose.ui:ui-tooling-preview-android:1.12.1": (APACHE, "Google Maven POM"),
+    "androidx.compose.ui:ui-tooling-preview-android:1.12.1": (
+        APACHE,
+        "Google Maven POM",
+    ),
     "androidx.fragment:fragment:1.9.1": (APACHE, "Google Maven POM"),
     "androidx.fragment:fragment-ktx:1.9.1": (APACHE, "Google Maven POM"),
     "androidx.lifecycle:lifecycle-service:2.11.0": (APACHE, "Google Maven POM"),
     "androidx.work:work-runtime:2.12.0": (APACHE, "Google Maven POM"),
     "androidx.work:work-runtime-ktx:2.12.0": (APACHE, "Google Maven POM"),
-    "com.google.errorprone:error_prone_annotations:2.28.0": (APACHE, "Google Maven POM"),
+    "com.google.errorprone:error_prone_annotations:2.28.0": (
+        APACHE,
+        "Google Maven POM",
+    ),
     "com.google.mediapipe:tasks-core:1.0.0": (APACHE, "Google Maven POM"),
     "com.google.mediapipe:tasks-vision:1.0.0": (APACHE, "Google Maven POM"),
-    "org.jetbrains.kotlinx:kotlinx-serialization-bom:1.11.0": (APACHE, "Maven Central POM"),
-    "org.jetbrains.kotlinx:kotlinx-serialization-core:1.11.0": (APACHE, "Maven Central POM"),
-    "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.11.0": (APACHE, "Maven Central POM"),
-    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0": (APACHE, "Maven Central POM"),
-    "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.11.0": (APACHE, "Maven Central POM"),
-    "com.google.auto.value:auto-value-annotations:1.6.3": (APACHE, "parent POM com.google.auto:auto-parent:7"),
-    "com.google.guava:failureaccess:1.0.2": (APACHE, "parent POM com.google.guava:guava-parent:26.0-android"),
+    "org.jetbrains.kotlinx:kotlinx-serialization-bom:1.11.0": (
+        APACHE,
+        "Maven Central POM",
+    ),
+    "org.jetbrains.kotlinx:kotlinx-serialization-core:1.11.0": (
+        APACHE,
+        "Maven Central POM",
+    ),
+    "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.11.0": (
+        APACHE,
+        "Maven Central POM",
+    ),
+    "org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0": (
+        APACHE,
+        "Maven Central POM",
+    ),
+    "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.11.0": (
+        APACHE,
+        "Maven Central POM",
+    ),
+    "com.google.auto.value:auto-value-annotations:1.6.3": (
+        APACHE,
+        "parent POM com.google.auto:auto-parent:7",
+    ),
+    "com.google.guava:failureaccess:1.0.2": (
+        APACHE,
+        "parent POM com.google.guava:guava-parent:26.0-android",
+    ),
     "com.google.guava:failureaccess:1.0.3": (APACHE, "jar META-INF/LICENSE"),
-    "com.google.guava:guava:33.3.1-android": (APACHE, "parent POM com.google.guava:guava-parent:33.3.1-android"),
+    "com.google.guava:guava:33.3.1-android": (
+        APACHE,
+        "parent POM com.google.guava:guava-parent:33.3.1-android",
+    ),
     "com.google.guava:guava:33.7.2-android": (APACHE, "jar META-INF/LICENSE"),
-    "com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava":
-        (APACHE, "parent POM com.google.guava:guava-parent:26.0-android; empty placeholder jar"),
-    "com.google.protobuf:protobuf-javalite:4.26.1": (BSD, "parent POM com.google.protobuf:protobuf-parent:4.26.1"),
-    "com.google.protobuf:protobuf-javalite:4.36.2": (BSD, "parent POM com.google.protobuf:protobuf-parent:4.36.2"),
-    "com.google.zxing:core:3.5.3": (APACHE, "parent POM com.google.zxing:zxing-parent:3.5.3"),
+    "com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava": (
+        APACHE,
+        "parent POM com.google.guava:guava-parent:26.0-android; empty placeholder jar",
+    ),
+    "com.google.protobuf:protobuf-javalite:4.26.1": (
+        BSD,
+        "parent POM com.google.protobuf:protobuf-parent:4.26.1",
+    ),
+    "com.google.protobuf:protobuf-javalite:4.36.2": (
+        BSD,
+        "parent POM com.google.protobuf:protobuf-parent:4.36.2",
+    ),
+    "com.google.zxing:core:3.5.3": (
+        APACHE,
+        "parent POM com.google.zxing:zxing-parent:3.5.3",
+    ),
     "javax.inject:javax.inject:1": (APACHE, "Gradle cache POM"),
-    "net.zetetic:sqlcipher-android:4.19.1": (BSD, "POM has an empty <name>; upstream sqlcipher/sqlcipher LICENSE.md"),
-    "net.zetetic:sqlcipher-android:4.20.0": (BSD, "POM has an empty <name>; upstream sqlcipher/sqlcipher LICENSE.md"),
-    "org.bouncycastle:bcpkix-jdk15to18:1.86": (BOUNCY, "Gradle cache POM"),
-    "org.bouncycastle:bcprov-jdk15to18:1.86": (BOUNCY, "Gradle cache POM"),
-    "org.bouncycastle:bcutil-jdk15to18:1.86": (BOUNCY, "Gradle cache POM"),
+    "net.zetetic:sqlcipher-android:4.19.1": (
+        BSD,
+        "POM has an empty <name>; upstream sqlcipher/sqlcipher LICENSE.md",
+    ),
+    "net.zetetic:sqlcipher-android:4.20.0": (
+        BSD,
+        "POM has an empty <name>; upstream sqlcipher/sqlcipher LICENSE.md",
+    ),
+    "org.bouncycastle:bcpkix-jdk15to18:1.87": (BOUNCY, "Gradle cache POM"),
+    "org.bouncycastle:bcprov-jdk15to18:1.87": (BOUNCY, "Gradle cache POM"),
+    "org.bouncycastle:bcutil-jdk15to18:1.87": (BOUNCY, "Gradle cache POM"),
 }
 
 
@@ -127,8 +180,10 @@ def pom_path(group, artifact, version, cache) -> pathlib.Path | None:
 def pom_licences(path, cache, depth=0) -> list[str]:
     """Licence names from a POM, or from its parent chain when the POM names none."""
     root = ET.parse(path).getroot()
-    declared = [entry.findtext("m:name", default="", namespaces=NS).strip()
-                for entry in root.findall("m:licenses/m:license", NS)]
+    declared = [
+        entry.findtext("m:name", default="", namespaces=NS).strip()
+        for entry in root.findall("m:licenses/m:license", NS)
+    ]
     names = [name for name in declared if name]
     if names:
         return names
@@ -137,9 +192,12 @@ def pom_licences(path, cache, depth=0) -> list[str]:
     parent = root.find("m:parent", NS)
     if parent is None:
         return []
-    parent_pom = pom_path(parent.findtext("m:groupId", default="", namespaces=NS),
-                          parent.findtext("m:artifactId", default="", namespaces=NS),
-                          parent.findtext("m:version", default="", namespaces=NS), cache)
+    parent_pom = pom_path(
+        parent.findtext("m:groupId", default="", namespaces=NS),
+        parent.findtext("m:artifactId", default="", namespaces=NS),
+        parent.findtext("m:version", default="", namespaces=NS),
+        cache,
+    )
     return pom_licences(parent_pom, cache, depth + 1) if parent_pom else []
 
 
@@ -190,7 +248,11 @@ def resolve(lines, cache=None) -> dict:
         if key in ELECTIONS:
             elected, alternative, why = ELECTIONS[key]
             if elected in entry["licences"]:
-                entry["election"] = {"elected": elected, "alternative": alternative, "basis": why}
+                entry["election"] = {
+                    "elected": elected,
+                    "alternative": alternative,
+                    "basis": why,
+                }
         components[coord] = entry
     return components
 
@@ -210,7 +272,9 @@ def save(components, path=DATA) -> int:
         "resolver": "tools/security/licences.py",
         "components": dict(sorted(components.items())),
     }
-    path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+    path.write_text(
+        json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+    )
     return 0
 
 
@@ -223,9 +287,12 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--lock", type=pathlib.Path, default=LOCK)
     parser.add_argument("--out", type=pathlib.Path, default=DATA)
-    parser.add_argument("--write", action="store_true", help="rewrite the map from the local cache")
+    parser.add_argument(
+        "--write", action="store_true", help="rewrite the map from the local cache"
+    )
     args = parser.parse_args(argv)
     from sbom import shipped_lines
+
     lines = shipped_lines(args.lock.read_text(encoding="utf-8").splitlines())
     if not args.write:
         current = load(args.out)
@@ -233,7 +300,9 @@ def main(argv=None) -> int:
         print(f"{len(lines)} shipped components, {len(stale)} not in {args.out.name}")
         return 1 if stale else 0
     components = resolve(lines)
-    save(components, args.out)
+    # Versions no longer locked stay: a published release's SBOM is re-derived from this map.
+    kept = load(args.out) if args.out.exists() else {}
+    save(dict(sorted({**kept, **components}.items())), args.out)
     unresolved = [coord for coord, entry in components.items() if not entry["licences"]]
     print(f"{len(components)} components -> {args.out}; unresolved {len(unresolved)}")
     for coord in unresolved:

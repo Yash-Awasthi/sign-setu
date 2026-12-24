@@ -7,6 +7,13 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.activity:activity-compose:1.13.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.activity:activity-ktx:1.13.0": {
       "attribution": "The Android Open Source Project",
       "licences": [
@@ -14,7 +21,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.activity:activity-ktx:1.13.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.activity:activity:1.13.0": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.activity:activity:1.13.1": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -895,7 +916,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.lifecycle:lifecycle-common-java8:2.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.lifecycle:lifecycle-common-jvm:2.11.0": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.lifecycle:lifecycle-common-jvm:2.11.1": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -909,7 +944,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.lifecycle:lifecycle-common:2.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.lifecycle:lifecycle-livedata-core-ktx:2.11.0": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.lifecycle:lifecycle-livedata-core-ktx:2.11.1": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -923,7 +972,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.lifecycle:lifecycle-livedata-core:2.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.lifecycle:lifecycle-livedata:2.11.0": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.lifecycle:lifecycle-livedata:2.11.1": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -937,7 +1000,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.lifecycle:lifecycle-process:2.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.lifecycle:lifecycle-runtime-android:2.11.0": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.lifecycle:lifecycle-runtime-android:2.11.1": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -951,7 +1028,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.lifecycle:lifecycle-runtime-compose-android:2.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.lifecycle:lifecycle-runtime-compose:2.11.0": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.lifecycle:lifecycle-runtime-compose:2.11.1": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -965,6 +1056,13 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.lifecycle:lifecycle-runtime-ktx-android:2.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.lifecycle:lifecycle-runtime-ktx:2.11.0": {
       "attribution": "The Android Open Source Project",
       "licences": [
@@ -972,7 +1070,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.lifecycle:lifecycle-runtime-ktx:2.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.lifecycle:lifecycle-runtime:2.11.0": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.lifecycle:lifecycle-runtime:2.11.1": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -992,7 +1104,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.lifecycle:lifecycle-viewmodel-android:2.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.lifecycle:lifecycle-viewmodel-compose-android:2.11.0": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.lifecycle:lifecycle-viewmodel-compose-android:2.11.1": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -1006,7 +1132,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -1020,7 +1160,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.lifecycle:lifecycle-viewmodel-navigation3-android:2.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.lifecycle:lifecycle-viewmodel-navigation3:2.11.0": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.lifecycle:lifecycle-viewmodel-navigation3:2.11.1": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -1034,6 +1188,13 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.0": {
       "attribution": "The Android Open Source Project",
       "licences": [
@@ -1041,7 +1202,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.lifecycle:lifecycle-viewmodel-savedstate:2.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.lifecycle:lifecycle-viewmodel:2.11.0": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.lifecycle:lifecycle-viewmodel:2.11.1": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -1062,7 +1237,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.media3:media3-common:1.11.2": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.media3:media3-container:1.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.media3:media3-container:1.11.2": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -1076,7 +1265,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.media3:media3-database:1.11.2": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.media3:media3-datasource:1.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.media3:media3-datasource:1.11.2": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -1090,7 +1293,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.media3:media3-decoder:1.11.2": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.media3:media3-exoplayer:1.11.1": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.media3:media3-exoplayer:1.11.2": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -1104,7 +1321,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.media3:media3-extractor:1.11.2": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.navigation3:navigation3-runtime-android:1.2.0": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.navigation3:navigation3-runtime-android:1.2.2": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -1118,6 +1349,13 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.navigation3:navigation3-runtime:1.2.2": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.navigation3:navigation3-ui-android:1.2.0": {
       "attribution": "The Android Open Source Project",
       "licences": [
@@ -1125,7 +1363,21 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "androidx.navigation3:navigation3-ui-android:1.2.2": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "androidx.navigation3:navigation3-ui:1.2.0": {
+      "attribution": "The Android Open Source Project",
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "androidx.navigation3:navigation3-ui:1.2.2": {
       "attribution": "The Android Open Source Project",
       "licences": [
         "Apache-2.0"
@@ -1526,6 +1778,12 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "com.google.errorprone:error_prone_annotations:2.52.0": {
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "com.google.firebase:firebase-encoders-proto:16.0.0": {
       "licences": [
         "Apache-2.0"
@@ -1571,6 +1829,12 @@
       "source": "override: parent POM com.google.guava:guava-parent:33.3.1-android"
     },
     "com.google.guava:guava:33.7.2-android": {
+      "licences": [
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "com.google.guava:guava:33.8.0-android": {
       "licences": [
         "Apache-2.0"
       ],
@@ -1721,13 +1985,31 @@
       ],
       "source": "override: Gradle cache POM"
     },
+    "org.bouncycastle:bcpkix-jdk15to18:1.87": {
+      "licences": [
+        "Bouncy Castle Licence"
+      ],
+      "source": "override: Gradle cache POM"
+    },
     "org.bouncycastle:bcprov-jdk15to18:1.86": {
       "licences": [
         "Bouncy Castle Licence"
       ],
       "source": "override: Gradle cache POM"
     },
+    "org.bouncycastle:bcprov-jdk15to18:1.87": {
+      "licences": [
+        "Bouncy Castle Licence"
+      ],
+      "source": "override: Gradle cache POM"
+    },
     "org.bouncycastle:bcutil-jdk15to18:1.86": {
+      "licences": [
+        "Bouncy Castle Licence"
+      ],
+      "source": "override: Gradle cache POM"
+    },
+    "org.bouncycastle:bcutil-jdk15to18:1.87": {
       "licences": [
         "Bouncy Castle Licence"
       ],
