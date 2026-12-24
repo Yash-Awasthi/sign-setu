@@ -7,7 +7,7 @@ is opened at the station. The relay is the department's own (`--relay`); no thir
 used, so without one only direct paths work.
 
 Each request is one bidirectional stream: a u32 length and a UTF-8 JSON header ({"m": method, "p": path, "t":
-content type, "a": authorization}), then a u32 length and the body. The reply is a u32 length and a JSON header
+content type, "a": authorization, "z": "gzip" when the body is packed}), then a u32 length and the body. The reply is a u32 length and a JSON header
 ({"s": status, "t": content type}), then a u32 length and the body. The bridge forwards each request to the brain's own
 HTTPS API on the loopback address, so the token, size limits and rate limits apply exactly as on the LAN.
 
@@ -21,6 +21,7 @@ import sys
 import struct
 import threading
 import time
+import zlib
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -55,6 +56,17 @@ def _path_ok(path: str) -> bool:
 
 class TooBig(ValueError):
     """A frame longer than its limit: answered 413 like the LAN API does."""
+
+
+def _unpack(data: bytes, limit: int) -> bytes:
+    """A gzip body, never let past [limit]: a few bytes can otherwise claim gigabytes."""
+    d = zlib.decompressobj(31)
+    out = d.decompress(data, limit + 1)
+    if len(out) > limit:
+        raise TooBig(f"body over the {limit} limit once unpacked")
+    if not d.eof:
+        raise ValueError("gzip body cut short")
+    return out
 
 
 async def _read_frame(recv, limit: int) -> bytes:
@@ -156,6 +168,8 @@ class Link:
         try:
             head = json.loads(await _read_frame(recv, MAX_HEADER))
             body = await _read_frame(recv, MAX_BODY)
+            if head.get("z") == "gzip":
+                body = _unpack(body, MAX_BODY)
             path = str(head.get("p", ""))
             method = str(head.get("m", "GET")).upper()
             if method == "GET" and path == "/v1/beat":

@@ -59,7 +59,7 @@
     {
       "rule": "NewerVersionAvailable",
       "file": "gradle/libs.versions.toml",
-      "count": 8
+      "count": 7
     },
     {
       "rule": "ObsoleteSdkInt",

@@ -317,6 +317,11 @@ class LiteRt(_Graph):
         return self.interp.get_tensor(self.out[0]["index"])
 
 
+def _providers(available: list[str]) -> list[str]:
+    """The station's graphics card first where onnxruntime was installed with support for it, the processor always last."""
+    return [p for p in ("CUDAExecutionProvider", "DmlExecutionProvider", "CoreMLExecutionProvider") if p in available] + ["CPUExecutionProvider"]
+
+
 class Onnx(_Graph):
     def __init__(self, spec: Spec, name: str, file: str, path: Path):
         super().__init__(spec, name, file)
@@ -325,7 +330,7 @@ class Onnx(_Graph):
         except ImportError:
             raise Refused("onnxruntime is not installed on this station")
         try:
-            self.session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
+            self.session = ort.InferenceSession(str(path), providers=_providers(ort.get_available_providers()))
         except Exception as e:
             raise Refused(f"onnxruntime cannot load the file ({type(e).__name__}: {e})")
         ins, outs = self.session.get_inputs(), self.session.get_outputs()

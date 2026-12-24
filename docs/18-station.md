@@ -69,6 +69,16 @@ Settings, Online, lists the station's services (the in-app Help, under Station c
 this phone instead; those it does not have, or all of them while the link is off, are dimmed and off, and a tap says
 why.
 
+### The transport stays iroh
+
+The link is built on iroh (QUIC) and stays on it: work on it improves the link, and does not replace it. Its purpose is
+to let a phone use a computer elsewhere that runs a stronger sign model than the phone can.
+
+Keep the phone's iroh at 2.0.0 or later. Up to iroh 1.5, Android refused iroh's batched sends (EIO) on an interface with no
+checksum offload and iroh never stopped batching, so every request longer than one packet hung while pairing and the
+heartbeat still worked. `StationLinkDeviceTest` covers it: run it with `-e ticket <ticket> -e token <token>` of a running
+station.
+
 ## 3. Reading signs: the station first, the phone beside it
 
 When a sign ends, the phone sends its landmarks to the station's reader (`POST /v1/sign`) and runs its own reader at
@@ -79,6 +89,16 @@ The one wait the officer notices is on the last sign, after the hands drop; the 
 is still signing. Only ISL signs go
 to the station. The phone's conformal thresholds belong to the phone's reader, so a station reading is ranked
 without them.
+
+A sign led by the left hand is mirrored before it is sent, as the phone does for its own reader, since the models learnt
+right-led signs. When neither hand leads, both ways are sent and the surer answer is kept.
+
+The landmarks are sent gzipped once the station's status says `"gzip": true` (header field `"z": "gzip"`); an older station
+gets them plain. A two-second sign goes from about 64 KB to about 10 KB. The station refuses a body that unpacks past its
+limit.
+
+An `.onnx` reader runs on the station's graphics card when onnxruntime is installed with support for it, and on the
+processor otherwise, so a larger model needs no change on the phone.
 
 The station's reader is any model in the phone's format 1, a spec `.json` beside its `.bin` weights as
 `tools/ml/export.py` writes them, placed in the `--isl` folder by the department. Who trains it and which one is used is

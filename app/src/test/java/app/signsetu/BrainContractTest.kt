@@ -275,7 +275,8 @@ class BrainContractTest {
 
     /** The Form/File parameters of a handler, which are the multipart fields a phone may send. */
     private fun brainFormFields(src: String, handler: String): Set<String> {
-        val line = Regex("(?:async\\s+)?def ${Regex.escape(handler)}\\([^\\n]*").find(src)?.value ?: return emptySet()
+        // The parameters may sit on one line or one a line.
+        val line = Regex("def ${Regex.escape(handler)}\\(.*?\\)(?:\\s*->[^\\n]*)?:\\r?\\n", RegexOption.DOT_MATCHES_ALL).find(src)?.value ?: return emptySet()
         return Regex("(\\w+):\\s*[^,]*\\b(?:Form|File)\\(").findAll(line).map { it.groupValues[1] }.toSet()
     }
 

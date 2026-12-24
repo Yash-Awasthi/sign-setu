@@ -61,6 +61,11 @@ Full device suite on the phone after it: 156 tests, no failures, 1 skip (no-scre
 
 None open.
 
+## Standing decisions
+
+- The station link stays on iroh/QUIC: improve it, do not migrate it (docs/18-station.md). It exists so a phone can use a
+  remote computer with a stronger sign model.
+
 ## Open work
 
 - Typed text has no offline translation outside Hindi, so an Urdu session shows typed English as it is.

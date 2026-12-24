@@ -1933,7 +1933,23 @@
       ],
       "source": "gradle-cache-pom"
     },
+    "computer.iroh:iroh-android:2.0.0": {
+      "attribution": "n0",
+      "licences": [
+        "MIT",
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
     "computer.iroh:iroh:1.2.0": {
+      "attribution": "n0",
+      "licences": [
+        "MIT",
+        "Apache-2.0"
+      ],
+      "source": "gradle-cache-pom"
+    },
+    "computer.iroh:iroh:2.0.0": {
       "attribution": "n0",
       "licences": [
         "MIT",

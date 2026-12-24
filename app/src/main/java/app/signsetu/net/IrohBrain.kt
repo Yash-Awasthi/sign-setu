@@ -78,8 +78,8 @@ object IrohBrain {
     /** A pairing ticket as printed by the brain; anything else is not one. */
     fun validTicket(ticket: String): Boolean = runCatching { EndpointTicket.fromString(ticket.trim()) }.isSuccess
 
-    /** Status and body of one request, or null when the brain cannot be reached. */
-    suspend fun call(ticket: String, method: String, path: String, body: ByteArray?, type: String?, bearer: String, timeoutMs: Long): Pair<Int, ByteArray>? {
+    /** Status and body of one request, or null when the brain cannot be reached. [packed] marks [body] as gzip. */
+    suspend fun call(ticket: String, method: String, path: String, body: ByteArray?, type: String?, bearer: String, timeoutMs: Long, packed: Boolean = false): Pair<Int, ByteArray>? {
         var used: Connection? = null
         var pending: LinkSlot.Dial<Connection, Endpoint>? = null
         return try {
@@ -87,7 +87,7 @@ object IrohBrain {
                 val d = use(ticket)
                 used = d.conn
                 pending = d.takeIf { it.pending }
-                val x = open(d.conn, method, path, bearer, type, body)
+                val x = open(d.conn, method, path, bearer, type, body, packed)
                 var whole = false
                 try { (x.status to read(x.recv)).also { whole = true } } finally { x.end(abandon = !whole) }
             }.also { reply ->
@@ -250,11 +250,11 @@ object IrohBrain {
         }
     }
 
-    private suspend fun open(conn: Connection, method: String, path: String, bearer: String, type: String?, body: ByteArray?): Exchange {
+    private suspend fun open(conn: Connection, method: String, path: String, bearer: String, type: String?, body: ByteArray?, packed: Boolean = false): Exchange {
         val bi = conn.openBi()
         val x = Exchange(bi, bi.send(), bi.recv())
         try {
-            val head = buildJsonObject { put("m", method); put("p", path); put("a", "Bearer $bearer"); type?.let { put("t", it) } }.toString().toByteArray()
+            val head = buildJsonObject { put("m", method); put("p", path); put("a", "Bearer $bearer"); type?.let { put("t", it) }; if (packed) put("z", "gzip") }.toString().toByteArray()
             x.send.writeAll(frame(head) + frame(body ?: ByteArray(0)))
             x.send.finish()
             x.status = Json.parseToJsonElement(read(x.recv).decodeToString()).jsonObject.getValue("s").jsonPrimitive.content.toInt()

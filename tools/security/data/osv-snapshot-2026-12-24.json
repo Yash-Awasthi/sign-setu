@@ -4,7 +4,7 @@
  "source": "https://api.osv.dev/v1",
  "lockfile": {
   "path": "app/gradle.lockfile",
-  "sha256": "4525de20b9e0e4e153d6bd550c1cf0e7d20a136df16fe92bf2c8287248517efd"
+  "sha256": "cc484fa372782d46838c3f417fe8047e32bada7b5ba43decd0bdb2f55de77ca9"
  },
  "components": [
   {
@@ -713,11 +713,11 @@
   },
   {
    "package": "computer.iroh:iroh",
-   "version": "1.2.0"
+   "version": "2.0.0"
   },
   {
    "package": "computer.iroh:iroh-android",
-   "version": "1.2.0"
+   "version": "2.0.0"
   },
   {
    "package": "jakarta.inject:jakarta.inject-api",
@@ -1699,12 +1699,12 @@
   },
   {
    "package": "computer.iroh:iroh",
-   "version": "1.2.0",
+   "version": "2.0.0",
    "vuln_ids": []
   },
   {
    "package": "computer.iroh:iroh-android",
-   "version": "1.2.0",
+   "version": "2.0.0",
    "vuln_ids": []
   },
   {

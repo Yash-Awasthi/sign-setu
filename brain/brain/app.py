@@ -171,7 +171,8 @@ def create(secrets: Secrets, asr: Asr, translator: Translator, llm: Llm, limit: 
                 "llm": llm.available() and up("llm"), "gloss": up("gloss"), "plan": llm.available() and up("llm"), "archive": inbox is not None and up("archive")}
         return {"asr": asr.loaded, "translation": translator.loaded, "llm": caps["llm"], "llm_model": llm.model, "llm_remote": getattr(llm, "remote", False), "plan_mode": plan_mode, "refused": {"asr": asr.error, "llm": None if caps["llm"] else llm.error},
                 "isl_model": isl.names[0] if isl else None,
-                "isl": isl.status() if isl is not None else {"models": [], "refused": []}, "caps": caps}
+                "isl": isl.status() if isl is not None else {"models": [], "refused": []}, "caps": caps,
+                "gzip": True}  # the iroh link unpacks gzip bodies; a phone packs only for a station that says so
 
     @app.post("/v1/sign")
     def read_sign(body: SignIn):

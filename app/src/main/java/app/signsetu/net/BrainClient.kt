@@ -80,6 +80,9 @@ class BrainClient(
      * interfaces with, so the endpoint would keep sockets bound to the old network: it is dropped and dialled afresh. */
     fun networkChanged() {
         if (!_state.value.on) return
+        // Stopped first: a heartbeat still dialling on the network that went holds the link for up to 15 s.
+        synchronized(this) { beating?.cancel(); beating = null }
+        _state.update { it.copy(offered = null) }
         scope.launch { IrohBrain.reset(); restartBeat() }
     }
 
@@ -95,6 +98,7 @@ class BrainClient(
     private fun restartBeat() {
         beating?.cancel()
         beating = null
+        unpacks = false
         _state.update { it.copy(offered = null) }
         if (!_state.value.on || !foreground) {
             resetting = scope.launch { IrohBrain.reset() }
@@ -126,7 +130,11 @@ class BrainClient(
         }
     }
 
+    /** The station's link unpacks gzip bodies, as its heartbeat says; an older one is sent them plain. */
+    @Volatile private var unpacks = false
+
     private fun heard(status: String) {
+        unpacks = runCatching { JSON.parseToJsonElement(status).jsonObject["gzip"]?.jsonPrimitive?.content == "true" }.getOrDefault(false)
         val offered = runCatching {
             val c = JSON.parseToJsonElement(status).jsonObject.getValue("caps").jsonObject
             Feature.entries.filter { c[it.key]?.jsonPrimitive?.content == "true" }.toSet()
@@ -350,7 +358,9 @@ class BrainClient(
     }
 
     private suspend fun call(p: Pairing, method: String, path: String, body: ByteArray?, type: String?, timeoutMs: Int): String? {
-        p.ticket?.let { t -> return IrohBrain.call(t, method, path, body, type, p.token, timeoutMs.toLong())?.takeIf { it.first == 200 }?.second?.decodeToString() }
+        // Landmarks shrink several times over, which is what a sign waits for on mobile data or through the relay.
+        val pack = unpacks && type == JSON_TYPE && body != null && body.size >= PACK_FROM
+        p.ticket?.let { t -> return IrohBrain.call(t, method, path, if (pack) gzip(body!!) else body, type, p.token, timeoutMs.toLong(), packed = pack)?.takeIf { it.first == 200 }?.second?.decodeToString() }
         return https(p, method, path, body, type, timeoutMs)
     }
 
@@ -383,6 +393,10 @@ class BrainClient(
         private const val ARCHIVE_PIECE = 2 * 1024 * 1024
         /** Asked for this often on the station network, where no heartbeat stream is held open. */
         private const val BEAT_MS = 5_000L
+        /** Shorter bodies fit in a packet or two as they are. */
+        private const val PACK_FROM = 1024
+
+        internal fun gzip(b: ByteArray): ByteArray = ByteArrayOutputStream().also { o -> java.util.zip.GZIPOutputStream(o).use { it.write(b) } }.toByteArray()
         /** The brain's largest reply, as over iroh; a longer one is refused rather than read into memory. */
         private const val MAX_REPLY = 8 shl 20
         private val IPV4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")

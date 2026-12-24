@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -250,7 +251,13 @@ internal class SignReading(
             val st = station?.takeIf { frames.isNotEmpty() && it.can(BrainClient.Feature.ISL) }
             // A failure stays inside the request: thrown from async it would fail this read and the window with it.
             val remote = st?.let { s ->
-                async(Dispatchers.IO) { runCatching { s.sign(JsonArray(frames.map(StationExport::frameJson)), frames.first().aspect, STATION_SIGN_MS) }.getOrNull() }
+                async(Dispatchers.IO) {
+                    // Turned to lead with the right hand, as this phone's own reader sees it: the station's models learnt that way.
+                    val views = dominant.orientations(frames).map { v ->
+                        async { runCatching { s.sign(JsonArray(v.map(StationExport::frameJson)), v.first().aspect, STATION_SIGN_MS) }.getOrNull() }
+                    }
+                    surest(views.awaitAll())
+                }
             }
             val r = reader
             val mine = r?.let { runCatching { dominant.read(it, frames) }.getOrNull() }.orEmpty()
@@ -264,3 +271,8 @@ internal class SignReading(
         }
     }
 }
+
+/** The station's guesses for a sign sent as seen and mirrored: the view whose top guess is surer, as on the phone. Null when
+ * either view went unread, since the one that came back may be the wrong way round. */
+internal fun surest(views: List<List<Pair<String, Float>>?>): List<Pair<String, Float>>? =
+    if (views.any { it == null }) null else views.filterNotNull().maxByOrNull { v -> v.maxOfOrNull { it.second } ?: 0f }

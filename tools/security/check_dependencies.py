@@ -112,7 +112,7 @@ def _fetch(request, attempts=3):
         try:
             with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
                 return json.load(response)
-        except urllib.error.URLError, TimeoutError:
+        except (urllib.error.URLError, TimeoutError):
             if attempt == attempts - 1:
                 raise
 
