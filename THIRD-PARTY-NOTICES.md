@@ -254,8 +254,8 @@ Each component here is used under this licence. The obligation is to keep the co
 
 | Component | Version | Attribution |
 | --- | --- | --- |
-| `computer.iroh:iroh` | 1.2.0 | n0 |
-| `computer.iroh:iroh-android` | 1.2.0 | n0 |
+| `computer.iroh:iroh` | 2.0.0 | n0 |
+| `computer.iroh:iroh-android` | 2.0.0 | n0 |
 
 Full text: Appendix 2, Appendix 4.
 
