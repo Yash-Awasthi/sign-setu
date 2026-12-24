@@ -5,16 +5,83 @@ comment as said, negation after the verb, the question word last; articles, copu
 The language model, when Ollama serves one, may only reorder and replace words with others from the vocabulary;
 any word it invents is dropped again, and a reply that fails the check falls back to the rules.
 """
+
 import json
 import re
 
-TIME = {"today", "tomorrow", "yesterday", "now", "morning", "evening", "night", "afternoon", "later", "before", "after", "week", "month", "year", "day"}
-QUESTION = {"what", "where", "when", "who", "why", "how", "which", "whose", "how-many", "how-much"}
+TIME = {
+    "today",
+    "tomorrow",
+    "yesterday",
+    "now",
+    "morning",
+    "evening",
+    "night",
+    "afternoon",
+    "later",
+    "before",
+    "after",
+    "week",
+    "month",
+    "year",
+    "day",
+}
+QUESTION = {
+    "what",
+    "where",
+    "when",
+    "who",
+    "why",
+    "how",
+    "which",
+    "whose",
+    "how-many",
+    "how-much",
+}
 NEGATION = {"not", "no", "never", "nothing", "none"}
-DROP = {"a", "an", "the", "is", "am", "are", "was", "were", "be", "been", "being", "do", "does", "did", "to", "of",
-        "will", "shall", "would", "should", "can", "could", "please", "very", "just", "that", "this", "it", "there"}
-PAIRS = {("how", "many"): "how-many", ("how", "much"): "how-much", ("do", "not"): "not", ("don't",): "not",
-         ("didn't",): "not", ("doesn't",): "not", ("can't",): "not", ("won't",): "not", ("isn't",): "not", ("aren't",): "not"}
+DROP = {
+    "a",
+    "an",
+    "the",
+    "is",
+    "am",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "being",
+    "do",
+    "does",
+    "did",
+    "to",
+    "of",
+    "will",
+    "shall",
+    "would",
+    "should",
+    "can",
+    "could",
+    "please",
+    "very",
+    "just",
+    "that",
+    "this",
+    "it",
+    "there",
+}
+PAIRS = {
+    ("how", "many"): "how-many",
+    ("how", "much"): "how-much",
+    ("do", "not"): "not",
+    ("don't",): "not",
+    ("didn't",): "not",
+    ("doesn't",): "not",
+    ("can't",): "not",
+    ("won't",): "not",
+    ("isn't",): "not",
+    ("aren't",): "not",
+}
 
 
 def tokens(text: str) -> list[str]:
@@ -22,7 +89,7 @@ def tokens(text: str) -> list[str]:
     out, i = [], 0
     while i < len(words):
         for size in (2, 1):
-            key = tuple(words[i:i + size])
+            key = tuple(words[i : i + size])
             if key in PAIRS:
                 out.append(PAIRS[key])
                 i += size
@@ -57,7 +124,18 @@ SENTENCE: {text}"""
 
 def by_model(llm, text: str, vocabulary: set[str]) -> list[str] | None:
     try:
-        reply = llm.chat([{"role": "user", "content": PROMPT.format(vocab=", ".join(sorted(vocabulary)[:1500]), text=text)}], temperature=0.0, max_tokens=80)
+        reply = llm.chat(
+            [
+                {
+                    "role": "user",
+                    "content": PROMPT.format(
+                        vocab=", ".join(sorted(vocabulary)[:1500]), text=text
+                    ),
+                }
+            ],
+            temperature=0.0,
+            max_tokens=80,
+        )
     except Exception:  # an unreachable or failing model is the rules' case
         return None
     m = re.search(r"\[.*?\]", reply, re.S)

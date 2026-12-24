@@ -32,7 +32,13 @@ class InventoryTest(unittest.TestCase):
         )
 
     def test_the_real_document_matches_the_navigation(self):
-        self.assertEqual([], check_inventory.problems(check_inventory.DOC.read_text(encoding="utf-8"), check_inventory.routes()))
+        self.assertEqual(
+            [],
+            check_inventory.problems(
+                check_inventory.DOC.read_text(encoding="utf-8"),
+                check_inventory.routes(),
+            ),
+        )
 
 
 if __name__ == "__main__":

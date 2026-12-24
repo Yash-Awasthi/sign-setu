@@ -10,13 +10,14 @@ The person answers in their own language. When the station's translator covers i
 here before the model reads it, and a written sentence is put back into the person's language as its caption; the
 phone never sees the English. Without a translator the model reads the answer as given.
 """
+
 import json
 import re
 
 # The phone sends the same instructions to its own model and to the gateway (app: ui/session/Planner.kt).
 PROMPT = (
     "A frightened child at a police station gave an answer. Which one word from the list is closest to what the "
-    "answer says they need or feel? If none is close, reply none. Reply with JSON only: {\"word\": \"<one word from the list or none>\"}"
+    'answer says they need or feel? If none is close, reply none. Reply with JSON only: {"word": "<one word from the list or none>"}'
 )
 
 
@@ -24,12 +25,12 @@ PROMPT = (
 WRITE_PROMPT = (
     "You plan the next step of a welfare conversation between a police officer and a person who may be a frightened child. "
     "They answer with pictures, yes or no, writing or sign language. The conversation so far is a JSON array of turns: "
-    "\"officer\" is what was shown to them, \"user\" is their answer; a signed answer is a machine's unconfirmed reading. "
+    '"officer" is what was shown to them, "user" is their answer; a signed answer is a machine\'s unconfirmed reading. '
     "Choose one: an item from the list, when one fits what they just showed; or one short new sentence about their comfort or needs "
     "(water, food, toilet, rest, cold, feeling unwell, a trusted person, a break). A new sentence has at most 10 simple everyday words "
     "and is never about what happened, violence, the body, touching, secrets or who did something; never asks why; never suggests "
     "a person, place, act or detail they have not given; never asks for names, numbers or addresses; never promises anything. "
-    "Reply with JSON only: {\"id\": \"<item id>\", \"why\": \"<at most 12 words>\"} or {\"say\": \"<sentence>\", \"why\": \"<at most 12 words>\"}"
+    'Reply with JSON only: {"id": "<item id>", "why": "<at most 12 words>"} or {"say": "<sentence>", "why": "<at most 12 words>"}'
 )
 MAX_SAY_WORDS = 14
 MAX_WHY = 120
@@ -70,12 +71,23 @@ def cue_in(text: str, items: list[dict]) -> tuple[str, str] | None:
     return None
 
 
-def write(llm, turns: list[dict], items: list[dict], english: str | None = None) -> dict:
+def write(
+    llm, turns: list[dict], items: list[dict], english: str | None = None
+) -> dict:
     listing = "\n".join(f"{i['id']}: {i['text']}" for i in items)
     extra = f"\nTheir last answer in English: {english}" if english else ""
-    reply = llm.chat([{"role": "system", "content": WRITE_PROMPT},
-                      {"role": "user", "content": f"Conversation: {json.dumps(turns, ensure_ascii=False)}\nItems:\n{listing}{extra}"}],
-                     temperature=0.0, max_tokens=120, fmt="json")
+    reply = llm.chat(
+        [
+            {"role": "system", "content": WRITE_PROMPT},
+            {
+                "role": "user",
+                "content": f"Conversation: {json.dumps(turns, ensure_ascii=False)}\nItems:\n{listing}{extra}",
+            },
+        ],
+        temperature=0.0,
+        max_tokens=120,
+        fmt="json",
+    )
     m = re.search(r"\{.*\}", reply, re.S)
     try:
         o = json.loads(m.group(0)) if m else {}
@@ -86,19 +98,38 @@ def write(llm, turns: list[dict], items: list[dict], english: str | None = None)
     if isinstance(pick, str) and pick.strip() in {i["id"] for i in items}:
         return {**NONE, "id": pick.strip(), "why": why}
     # The phone checks a sentence fully; this only drops what is plainly not one short line.
-    if isinstance(say, str) and say.strip() and "\n" not in say.strip() and len(say.split()) <= MAX_SAY_WORDS:
+    if (
+        isinstance(say, str)
+        and say.strip()
+        and "\n" not in say.strip()
+        and len(say.split()) <= MAX_SAY_WORDS
+    ):
         return {**NONE, "say": " ".join(say.split()), "why": why}
     return NONE
 
 
-def plan(llm, turns: list[dict], items: list[dict], mode: str = "words", lang: str = "en", translate=None) -> dict:
+def plan(
+    llm,
+    turns: list[dict],
+    items: list[dict],
+    mode: str = "words",
+    lang: str = "en",
+    translate=None,
+) -> dict:
     """[translate](text, src, tgt) gives the text in [tgt], or None when this station cannot."""
     asked, answer = last_exchange(turns)
-    english = translate(answer, lang, "en") if translate and answer and lang != "en" else None
+    english = (
+        translate(answer, lang, "en") if translate and answer and lang != "en" else None
+    )
     if english:
         hit = cue_in(english, items)
         if hit:
-            return {**NONE, "id": hit[0], "why": f"answer fits {hit[1]}", "word": hit[1]}
+            return {
+                **NONE,
+                "id": hit[0],
+                "why": f"answer fits {hit[1]}",
+                "word": hit[1],
+            }
     if mode == "write":
         out = write(llm, turns, items, english)
         if out["say"] and translate and lang != "en":
@@ -109,8 +140,22 @@ def plan(llm, turns: list[dict], items: list[dict], mode: str = "words", lang: s
     said = english if lang != "en" else answer
     if not said or not words:
         return NONE
-    reply = llm.chat([{"role": "system", "content": PROMPT}, {"role": "user", "content": user_text(words, asked, said)}],
-                     temperature=0.0, max_tokens=24, fmt="json")
+    reply = llm.chat(
+        [
+            {"role": "system", "content": PROMPT},
+            {"role": "user", "content": user_text(words, asked, said)},
+        ],
+        temperature=0.0,
+        max_tokens=24,
+        fmt="json",
+    )
     word = word_of(reply)
-    pick = next((i["id"] for i in items if word in (c.lower() for c in i["cues"])), None)
-    return {**NONE, "id": pick, "why": f"answer fits {word}" if pick else None, "word": word if pick else None}
+    pick = next(
+        (i["id"] for i in items if word in (c.lower() for c in i["cues"])), None
+    )
+    return {
+        **NONE,
+        "id": pick,
+        "why": f"answer fits {word}" if pick else None,
+        "word": word if pick else None,
+    }

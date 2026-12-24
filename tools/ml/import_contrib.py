@@ -4,6 +4,7 @@ clips join the signer-grouped splits: a contributor lands in train or test, neve
     python import_contrib.py OUT SOURCE [...]
 SOURCE is a gateway file (CONTRIB_DIR/<signer>.jsonl) or a folder of phone exports (files/contrib/sessions/*.json).
 """
+
 import json
 import pathlib
 import sys
@@ -46,8 +47,15 @@ def sample(frames, aspect):
         if f.get("arms"):
             pose[i, list(ARM_POSE)] = np.reshape(f["arms"], (6, 2))
             has["has_pose"][i] = True
-    return {"left": left, "right": right, "pose": pose, "face": np.zeros((n, FACE, 2), np.float32),
-            "has_face": np.zeros(n, bool), **has, "aspect": aspect}
+    return {
+        "left": left,
+        "right": right,
+        "pose": pose,
+        "face": np.zeros((n, FACE, 2), np.float32),
+        "has_face": np.zeros(n, bool),
+        **has,
+        "aspect": aspect,
+    }
 
 
 def main(out: pathlib.Path, sources):
@@ -55,16 +63,35 @@ def main(out: pathlib.Path, sources):
     for src in sources:
         for signer, r in records(pathlib.Path(src)):
             w = r["window"]
-            gloss = [g.lower() for g in (r.get("correction") and r["correction"].split() or r["gloss"])]
+            gloss = [
+                g.lower()
+                for g in (r.get("correction") and r["correction"].split() or r["gloss"])
+            ]
             signs = w.get("signs", [])
             # One sign per gloss word when the counts agree; otherwise the window is kept whole as a sentence.
-            parts = list(zip(signs, gloss)) if len(signs) == len(gloss) else [({"frames": [f for s in signs for f in s["frames"]]}, " ".join(gloss))]
+            parts = (
+                list(zip(signs, gloss))
+                if len(signs) == len(gloss)
+                else [
+                    (
+                        {"frames": [f for s in signs for f in s["frames"]]},
+                        " ".join(gloss),
+                    )
+                ]
+            )
             for k, (s, label) in enumerate(parts):
                 if len(s["frames"]) < 3:
                     continue
-                samples.append({**sample(s["frames"], float(w.get("aspect", 480 / 848))), "label": label,
-                                "signer": f"contrib:{signer}", "source": f"contrib:{r['kind']}", "split": "",
-                                "clip": f"{signer}/{w.get('eventId', 0)}/{k}"})
+                samples.append(
+                    {
+                        **sample(s["frames"], float(w.get("aspect", 480 / 848))),
+                        "label": label,
+                        "signer": f"contrib:{signer}",
+                        "source": f"contrib:{r['kind']}",
+                        "split": "",
+                        "clip": f"{signer}/{w.get('eventId', 0)}/{k}",
+                    }
+                )
     if not samples:
         print("no contributed clips", flush=True)
         return

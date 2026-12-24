@@ -8,7 +8,7 @@ class WaysOutTest(unittest.TestCase):
         return src
 
     def test_a_labelled_button_is_one_way_out(self):
-        src = 'Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wrap_save)) }'
+        src = "Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.wrap_save)) }"
         self.assertEqual({"wrap_save"}, count_paths.ways_out(self.body(src)))
 
     def test_an_armed_delete_is_still_one_path(self):
@@ -20,23 +20,23 @@ class WaysOutTest(unittest.TestCase):
         self.assertEqual({"wrap_delete"}, count_paths.ways_out(self.body(src)))
 
     def test_a_discard_is_the_same_path_worded_for_a_reopened_session(self):
-        src = 'TextButton(onClick = onDelete) { Text(stringResource(R.string.wrap_discard)) }'
+        src = "TextButton(onClick = onDelete) { Text(stringResource(R.string.wrap_discard)) }"
         self.assertEqual({"wrap_delete"}, count_paths.ways_out(self.body(src)))
 
     def test_keep_going_keeps_you_there_so_it_is_no_path(self):
-        src = 'TextButton(onClick = onDismiss) { Text(stringResource(R.string.wrap_keep_going)) }'
+        src = "TextButton(onClick = onDismiss) { Text(stringResource(R.string.wrap_keep_going)) }"
         self.assertEqual(set(), count_paths.ways_out(self.body(src)))
 
     def test_an_ordinary_action_is_not_a_way_out(self):
-        src = 'IconButton(onClick = call) { Icon(Icons.Filled.Call, contentDescription = stringResource(R.string.officer_call)) }'
+        src = "IconButton(onClick = call) { Icon(Icons.Filled.Call, contentDescription = stringResource(R.string.officer_call)) }"
         self.assertEqual(set(), count_paths.ways_out(self.body(src)))
 
     def test_a_label_outside_a_control_does_not_count(self):
-        src = 'Text(stringResource(R.string.wrap_save))'
+        src = "Text(stringResource(R.string.wrap_save))"
         self.assertEqual(set(), count_paths.ways_out(self.body(src)))
 
     def test_toggle_rows_are_not_counted(self):
-        src = 'Row(Modifier.toggleable(on = true, role = Role.Checkbox) {}) { Text(stringResource(R.string.end_export)) }'
+        src = "Row(Modifier.toggleable(on = true, role = Role.Checkbox) {}) { Text(stringResource(R.string.end_export)) }"
         self.assertEqual(set(), count_paths.ways_out(self.body(src)))
 
 

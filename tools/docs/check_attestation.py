@@ -5,6 +5,7 @@ relative/path#symbol whose file exists and whose text contains the symbol. A row
 marked Aspirational only needs a non-empty Evidence cell, since the control is
 described but not built.
 """
+
 import pathlib
 import re
 import sys
@@ -24,7 +25,7 @@ def table(text: str) -> list[str] | None:
     except ValueError:
         return None
     out = []
-    for line in lines[start + 1:]:
+    for line in lines[start + 1 :]:
         if line.startswith("## "):
             break
         if line.startswith("|"):
@@ -48,7 +49,9 @@ def check(root: pathlib.Path) -> list[str]:
             continue
         control, status, evidence = cells
         if status not in STATUSES:
-            errors.append(f"{DOC}: status is not Implemented or Aspirational: {control}")
+            errors.append(
+                f"{DOC}: status is not Implemented or Aspirational: {control}"
+            )
             continue
         if not evidence:
             errors.append(f"{DOC}: no evidence: {control}")
@@ -70,7 +73,9 @@ def check(root: pathlib.Path) -> list[str]:
                 try:
                     text = target.read_text(encoding="utf-8")
                 except (OSError, UnicodeDecodeError) as error:
-                    errors.append(f"{DOC}: evidence is not readable UTF-8 text: {rel} ({error})")
+                    errors.append(
+                        f"{DOC}: evidence is not readable UTF-8 text: {rel} ({error})"
+                    )
                 else:
                     if symbol not in text:
                         errors.append(f"{DOC}: {rel} has no '{symbol}'")

@@ -24,13 +24,21 @@ class TokenTest(unittest.TestCase):
         self.assertEqual([], check_tokens.problems(tree({"a/Ok.kt": CLEAN})))
 
     def test_dp_and_sp_numbers_are_reported(self):
-        bad = check_tokens.problems(tree({"a/Bad.kt": 'Modifier.padding(12.dp)\nText("x", fontSize = 26.sp)\n'}))
+        bad = check_tokens.problems(
+            tree({"a/Bad.kt": 'Modifier.padding(12.dp)\nText("x", fontSize = 26.sp)\n'})
+        )
         self.assertEqual(2, len(bad))
         self.assertTrue(bad[0].endswith(": 12.dp"), bad[0])
         self.assertTrue(bad[1].endswith(": 26.sp"), bad[1])
 
     def test_inline_corner_radius_is_reported(self):
-        bad = check_tokens.problems(tree({"a/Bad.kt": "Surface(shape = RoundedCornerShape(16.dp))\nBox(Modifier.clip(RoundedCornerShape(50)))\n"}))
+        bad = check_tokens.problems(
+            tree(
+                {
+                    "a/Bad.kt": "Surface(shape = RoundedCornerShape(16.dp))\nBox(Modifier.clip(RoundedCornerShape(50)))\n"
+                }
+            )
+        )
         self.assertEqual(2, len(bad))
 
     def test_hex_colour_is_reported(self):
@@ -39,15 +47,25 @@ class TokenTest(unittest.TestCase):
         self.assertTrue(bad[0].endswith(": Color(0xFF4F4539)"), bad[0])
 
     def test_shape_counts_once_with_its_dp(self):
-        bad = check_tokens.problems(tree({"a/Bad.kt": "Surface(shape = RoundedCornerShape(8.dp))\n"}))
+        bad = check_tokens.problems(
+            tree({"a/Bad.kt": "Surface(shape = RoundedCornerShape(8.dp))\n"})
+        )
         self.assertEqual(1, len(bad))
 
     def test_theme_directory_is_the_allowed_home(self):
-        bad = check_tokens.problems(tree({"theme/Tokens.kt": "val x = 12.dp\nval c = Color(0xFF112233)\n"}))
+        bad = check_tokens.problems(
+            tree({"theme/Tokens.kt": "val x = 12.dp\nval c = Color(0xFF112233)\n"})
+        )
         self.assertEqual([], bad)
 
     def test_comments_are_ignored(self):
-        bad = check_tokens.problems(tree({"a/Ok.kt": "// 12.dp and Color(0xFF112233) explain the token\nval x = Space.md\n"}))
+        bad = check_tokens.problems(
+            tree(
+                {
+                    "a/Ok.kt": "// 12.dp and Color(0xFF112233) explain the token\nval x = Space.md\n"
+                }
+            )
+        )
         self.assertEqual([], bad)
 
     def test_the_real_ui_has_no_raw_values(self):

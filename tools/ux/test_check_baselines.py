@@ -21,7 +21,9 @@ class BaselineTest(unittest.TestCase):
             (self.before / name).write_bytes(b"png-" + name.encode())
 
     def test_the_catalogue_names_each_image_once(self):
-        self.assertEqual(["01-home.png", "05-home-language.png"], check_baselines.names(DOC + DOC))
+        self.assertEqual(
+            ["01-home.png", "05-home-language.png"], check_baselines.names(DOC + DOC)
+        )
 
     def test_copied_files_pass(self):
         self.assertEqual([], check_baselines.problems(DOC, self.before, self.screens))
@@ -42,7 +44,12 @@ class BaselineTest(unittest.TestCase):
 
     def test_the_real_baselines_match_the_catalogue(self):
         text = check_baselines.DOC.read_text(encoding="utf-8")
-        self.assertEqual([], check_baselines.problems(text, check_baselines.BEFORE, check_baselines.SCREENS))
+        self.assertEqual(
+            [],
+            check_baselines.problems(
+                text, check_baselines.BEFORE, check_baselines.SCREENS
+            ),
+        )
         self.assertEqual(50, len(check_baselines.names(text)))
 
 

@@ -1,5 +1,6 @@
 """Scores the shipped ISL readers, the sign-or-spell gate and ISLRTC real signers, with a glossToText sentence demo.
 See tools/README.md."""
+
 import json
 import os
 import pathlib
@@ -18,19 +19,56 @@ DATA_ROOT = pathlib.Path(os.environ.get("SIGNSETU_DATA", "ml-data"))
 INCLUDE = str(DATA_ROOT / "include_pose/include.pkl")
 SPELL = str(DATA_ROOT / "isl_spell/isl_spell.pkl")
 ISLRTC = str(DATA_ROOT / "islrtc/islrtc.pkl")
-CONTENT = pathlib.Path(__file__).resolve().parents[2] / "app" / "src" / "main" / "assets" / "content"
+CONTENT = (
+    pathlib.Path(__file__).resolve().parents[2]
+    / "app"
+    / "src"
+    / "main"
+    / "assets"
+    / "content"
+)
 
 # Mirrors TextSigning.kt; keep the two in step.
-TIME_SIGNS = {"sign.today", "sign.yesterday", "sign.tomorrow", "sign.now", "sign.morning", "sign.night", "sign.day", "sign.time"}
+TIME_SIGNS = {
+    "sign.today",
+    "sign.yesterday",
+    "sign.tomorrow",
+    "sign.now",
+    "sign.morning",
+    "sign.night",
+    "sign.day",
+    "sign.time",
+}
 WHEN = {"when", "kab", "कब"}
 QUESTION_SIGNS = {"ask", "sign.what", "sign.where", "sign.how", "sign.how_many"}
-HINDI = {"what": "क्या", "where": "कहाँ", "who": "कौन", "why": "क्यों", "how": "कैसे", "which": "कौन सा", "when": "कब",
-         "yesterday": "कल", "tomorrow": "कल", "today": "आज", "now": "अब", "morning": "सुबह", "night": "रात"}
+HINDI = {
+    "what": "क्या",
+    "where": "कहाँ",
+    "who": "कौन",
+    "why": "क्यों",
+    "how": "कैसे",
+    "which": "कौन सा",
+    "when": "कब",
+    "yesterday": "कल",
+    "tomorrow": "कल",
+    "today": "आज",
+    "now": "अब",
+    "morning": "सुबह",
+    "night": "रात",
+}
 
 
 def isl_rank(word: str, entry) -> int:
     sign = (entry or {}).get("sign")
-    return 3 if sign in QUESTION_SIGNS or word in WHEN else 2 if sign == "no.shake" else 0 if sign in TIME_SIGNS else 1
+    return (
+        3
+        if sign in QUESTION_SIGNS or word in WHEN
+        else 2
+        if sign == "no.shake"
+        else 0
+        if sign in TIME_SIGNS
+        else 1
+    )
 
 
 def gloss_to_text(gloss: list[str], words: dict) -> tuple[str, str]:
@@ -48,23 +86,43 @@ def gloss_to_text(gloss: list[str], words: dict) -> tuple[str, str]:
     negated = any(rank(t) == 2 for t in tokens)
     ask = [t[0] for t in tokens if rank(t) == 3]
     question = bool(ask)
-    en = lambda t: t[0].capitalize() if t[1] else (words.get(t[0], {}).get("w") or [t[0]])[0]
+    en = lambda t: (
+        t[0].capitalize() if t[1] else (words.get(t[0], {}).get("w") or [t[0]])[0]
+    )
     verb_last = [en(t) for t in rest]
     if len(verb_last) >= 3:
         verb_last.insert(1, verb_last.pop())
-    svo = ["I" if i == 0 and w in ("i", "me") else "me" if w == "i" else w for i, w in enumerate(verb_last)]
+    svo = [
+        "I" if i == 0 and w in ("i", "me") else "me" if w == "i" else w
+        for i, w in enumerate(verb_last)
+    ]
     aux = "did" if any(t[0] == "yesterday" for t in time) else "do"
     if negated:
         svo.insert(min(1, len(svo)), f"{aux} not")
-    out = ask + ([aux] if question and not negated else []) + ([] if question else [en(t) for t in time]) + svo + \
-        ([en(t) for t in time] if question else [])
+    out = (
+        ask
+        + ([aux] if question and not negated else [])
+        + ([] if question else [en(t) for t in time])
+        + svo
+        + ([en(t) for t in time] if question else [])
+    )
     english = " ".join(out)
     english = english[:1].upper() + english[1:] + ("?" if question else ".")
     deva = lambda w: any("\u0900" <= c <= "\u097f" for c in w)
-    hi = lambda t: t[0] if t[1] else HINDI.get(t[0]) or next((w for w in words.get(t[0], {}).get("w", []) if deva(w)), t[0])
+    hi = lambda t: (
+        t[0]
+        if t[1]
+        else HINDI.get(t[0])
+        or next((w for w in words.get(t[0], {}).get("w", []) if deva(w)), t[0])
+    )
     hi_rest = [hi(t) for t in rest]
-    hindi = " ".join([hi(t) for t in time] + hi_rest[:-1] + [HINDI.get(a, a) for a in ask] + (["नहीं"] if negated else []) +
-                     hi_rest[-1:]) + ("?" if question else "।")
+    hindi = " ".join(
+        [hi(t) for t in time]
+        + hi_rest[:-1]
+        + [HINDI.get(a, a) for a in ask]
+        + (["नहीं"] if negated else [])
+        + hi_rest[-1:]
+    ) + ("?" if question else "।")
     return english, hindi
 
 
@@ -72,40 +130,75 @@ def sentence_demo(include: str, spell: str) -> None:
     """The glossToText wiring on the sentence the demo signs (asserted), then what the readers actually say on
     today's held-out samples (reported only: the caches are rebuilt independently of the models, so a stale
     reading is a data fact, not a wiring failure)."""
-    words = {w: e for e in json.loads((CONTENT / "words.json").read_text(encoding="utf-8"))["words"] for w in e["w"]}
-    sign_words = json.loads((CONTENT / "sign_words.json").read_text(encoding="utf-8"))["words"]
-    plan = [("yesterday", include), ("r", spell), ("a", spell), ("m", spell), ("hospital", include)]
-    intended = [sign_words.get(label, label) if path == include else label for label, path in plan]
+    words = {
+        w: e
+        for e in json.loads((CONTENT / "words.json").read_text(encoding="utf-8"))[
+            "words"
+        ]
+        for w in e["w"]
+    }
+    sign_words = json.loads((CONTENT / "sign_words.json").read_text(encoding="utf-8"))[
+        "words"
+    ]
+    plan = [
+        ("yesterday", include),
+        ("r", spell),
+        ("a", spell),
+        ("m", spell),
+        ("hospital", include),
+    ]
+    intended = [
+        sign_words.get(label, label) if path == include else label
+        for label, path in plan
+    ]
     got = gloss_to_text(intended, words)
     expected = ("Yesterday Ram hospital.", "कल ram अस्पताल।")
-    assert got == expected, f"sentence demo: gloss {intended} gave {got}, expected {expected}"
+    assert got == expected, (
+        f"sentence demo: gloss {intended} gave {got}, expected {expected}"
+    )
     print(f"ISL sentence demo passed: {' '.join(intended)} -> {got[0]} / {got[1]}")
     caches = {p: pickle.load(open(p, "rb")) for p in {include, spell}}
     models = {include: reader("sign_reader"), spell: reader("isl_spell")}
     read = []
     for label, path in plan:
-        s = next((s for s in caches[path]["samples"] if s["split"] == "test" and s["label"] == label), None)
+        s = next(
+            (
+                s
+                for s in caches[path]["samples"]
+                if s["split"] == "test" and s["label"] == label
+            ),
+            None,
+        )
         if s is None:
             read.append(f"{label}(missing)")
             continue
         spec, logits = models[path]
         x = featured(s, caches[path]["aspect"], spec.get("norm"))
         top = spec["labels"][int(np.argmax(logits(x[None].astype(np.float64))))]
-        read.append(sign_words.get(top, top) if path == include else top.lower().removeprefix("letter.").removeprefix("digit."))
+        read.append(
+            sign_words.get(top, top)
+            if path == include
+            else top.lower().removeprefix("letter.").removeprefix("digit.")
+        )
     print(f"ISL sentence demo, as today's samples read: {' '.join(read)}")
-
 
 
 SPELL_ODDS = 2.0  # SignReaders.kt; a word reader's "spell_odds" overrides it
 
 
-def held_out(cache_path: str, labels: list[str], keep=lambda label: True, norms=(None,)):
+def held_out(
+    cache_path: str, labels: list[str], keep=lambda label: True, norms=(None,)
+):
     """Feature batches (one per entry of [norms], each model's feature mode) and label indices of the test split,
     skipping labels outside [labels] and samples any mode cannot read."""
     with open(cache_path, "rb") as f:
         cache = pickle.load(f)
     index = {l: i for i, l in enumerate(labels)}
-    test = [s for s in cache["samples"] if s["split"] == "test" and keep(s["label"]) and s["label"] in index]
+    test = [
+        s
+        for s in cache["samples"]
+        if s["split"] == "test" and keep(s["label"]) and s["label"] in index
+    ]
     xs = [[featured(s, cache["aspect"], n) for s in test] for n in norms]
     ok = [i for i in range(len(test)) if all(x[i] is not None for x in xs)]
     y = np.array([index[test[i]["label"]] for i in ok])
@@ -120,7 +213,10 @@ def featured(s, aspect, norm):
 
 def probs(logits, x, temperature=1.0):
     """Softmax after the reader's temperature, as the app's readers score (the gate compares these)."""
-    z = np.concatenate([logits(x[i:i + 256]) for i in range(0, len(x), 256)]) / temperature
+    z = (
+        np.concatenate([logits(x[i : i + 256]) for i in range(0, len(x), 256)])
+        / temperature
+    )
     e = np.exp(z - z.max(1, keepdims=True))
     return e / e.sum(1, keepdims=True)
 
@@ -134,17 +230,32 @@ def score(model: str, cache_path: str, keep=lambda label: True):
 def combined(include: str, spell: str) -> None:
     """Word top-1 through the gate against word-only, and how often held-out letters and digits still read as spelled."""
     (ws, wl), (ss, sl) = reader("sign_reader"), reader("isl_spell")
-    for what, path, labels in (("words", include, ws["labels"]), ("spelled", spell, ss["labels"])):
+    for what, path, labels in (
+        ("words", include, ws["labels"]),
+        ("spelled", spell, ss["labels"]),
+    ):
         xw, xs, y = held_out(path, labels, norms=(ws.get("norm"), ss.get("norm")))
-        pw, ps = probs(wl, xw, ws.get("temperature", 1.0)), probs(sl, xs, ss.get("temperature", 1.0))
+        pw, ps = (
+            probs(wl, xw, ws.get("temperature", 1.0)),
+            probs(sl, xs, ss.get("temperature", 1.0)),
+        )
         spelled = ps.max(1) > ws.get("spell_odds", SPELL_ODDS) * pw.max(1)
         if what == "words":
-            alone, gated = (pw.argmax(1) == y).mean(), ((pw.argmax(1) == y) & ~spelled).mean()
-            print(f"ISL combined words   top-1 {gated:.4f}  word-only {alone:.4f}  (n={len(y)}, gate costs {alone - gated:.4f})")
-            assert alone - gated <= 0.02, "the sign-or-spell gate costs word reading more than 0.02 top-1"
+            alone, gated = (
+                (pw.argmax(1) == y).mean(),
+                ((pw.argmax(1) == y) & ~spelled).mean(),
+            )
+            print(
+                f"ISL combined words   top-1 {gated:.4f}  word-only {alone:.4f}  (n={len(y)}, gate costs {alone - gated:.4f})"
+            )
+            assert alone - gated <= 0.02, (
+                "the sign-or-spell gate costs word reading more than 0.02 top-1"
+            )
         else:
-            print(f"ISL combined spelled read as spelling {spelled.mean():.4f}, "
-                  f"correctly {(spelled & (ps.argmax(1) == y)).mean():.4f}  (n={len(y)})")
+            print(
+                f"ISL combined spelled read as spelling {spelled.mean():.4f}, "
+                f"correctly {(spelled & (ps.argmax(1) == y)).mean():.4f}  (n={len(y)})"
+            )
 
 
 def real_segments(path: str):
@@ -159,7 +270,9 @@ def real_segments(path: str):
             continue
         k = np.array([1.0, 1.0 / c["aspect"]])
         pose = c["pose"] * k
-        chest = (pose[:, 11, 1] + pose[:, 12, 1]) / 2 + 0.9 * np.linalg.norm(pose[:, 11] - pose[:, 12], axis=1)
+        chest = (pose[:, 11, 1] + pose[:, 12, 1]) / 2 + 0.9 * np.linalg.norm(
+            pose[:, 11] - pose[:, 12], axis=1
+        )
         up = lambda hand, has: has & (c[hand][:, 0, 1] / c["aspect"] < chest)
         active = up("left", c["has_left"]) | up("right", c["has_right"])
         runs, start, gap = [], None, 0
@@ -174,8 +287,23 @@ def real_segments(path: str):
         for a, b in runs[:takes]:
             cut = np.linspace(a, b, len(c["letters"]) + 1).round().astype(int)
             for ch, i, j in zip(c["letters"], cut, cut[1:]):
-                out.append((ch, {key: c[key][i:j] for key in ("left", "right", "pose", "has_left", "has_right", "has_pose")},
-                            c["aspect"]))
+                out.append(
+                    (
+                        ch,
+                        {
+                            key: c[key][i:j]
+                            for key in (
+                                "left",
+                                "right",
+                                "pose",
+                                "has_left",
+                                "has_right",
+                                "has_pose",
+                            )
+                        },
+                        c["aspect"],
+                    )
+                )
     return out
 
 
@@ -184,28 +312,51 @@ def real(islrtc: str, include: str) -> None:
     (ws, wl), (ss, sl) = reader("sign_reader"), reader("isl_spell")
     segs = real_segments(islrtc)
     index = {l: i for i, l in enumerate(ss["labels"])}
-    segs = [g for g in segs if featured(g[1], g[2], ss.get("norm")) is not None and featured(g[1], g[2], ws.get("norm")) is not None]
-    x = np.stack([featured(s, a, ss.get("norm")) for _, s, a in segs]).astype(np.float64)
-    xr = np.stack([featured(s, a, ws.get("norm")) for _, s, a in segs]).astype(np.float64)
+    segs = [
+        g
+        for g in segs
+        if featured(g[1], g[2], ss.get("norm")) is not None
+        and featured(g[1], g[2], ws.get("norm")) is not None
+    ]
+    x = np.stack([featured(s, a, ss.get("norm")) for _, s, a in segs]).astype(
+        np.float64
+    )
+    xr = np.stack([featured(s, a, ws.get("norm")) for _, s, a in segs]).astype(
+        np.float64
+    )
     y = np.array([index[l] for l, _, _ in segs])
-    ps, pw = probs(sl, x, ss.get("temperature", 1.0)), probs(wl, xr, ws.get("temperature", 1.0))
-    xw, xws, yw = held_out(include, ws["labels"], norms=(ws.get("norm"), ss.get("norm")))
-    pww, psw = probs(wl, xw, ws.get("temperature", 1.0)), probs(sl, xws, ss.get("temperature", 1.0))
+    ps, pw = (
+        probs(sl, x, ss.get("temperature", 1.0)),
+        probs(wl, xr, ws.get("temperature", 1.0)),
+    )
+    xw, xws, yw = held_out(
+        include, ws["labels"], norms=(ws.get("norm"), ss.get("norm"))
+    )
+    pww, psw = (
+        probs(wl, xw, ws.get("temperature", 1.0)),
+        probs(sl, xws, ss.get("temperature", 1.0)),
+    )
     for what, keep in (("letters", str.isalpha), ("digits", str.isdigit)):
         m = np.array([keep(l) for l, _, _ in segs])
         top1, top3 = topk(ps[m], y[m])
-        print(f"ISL real {what:8s} top-1 {top1:.4f}  top-3 {top3:.4f}  (n={m.sum()}, ISLRTC signers, isl_spell)")
+        print(
+            f"ISL real {what:8s} top-1 {top1:.4f}  top-3 {top3:.4f}  (n={m.sum()}, ISLRTC signers, isl_spell)"
+        )
     for odds in sorted({1.5, ws.get("spell_odds", SPELL_ODDS), SPELL_ODDS, 3.0, 4.0}):
         spelled = ps.max(1) > odds * pw.max(1)
         cost = ((pww.argmax(1) == yw) & (psw.max(1) > odds * pww.max(1))).mean()
-        print(f"ISL real gate odds {odds:.1f}: spelled {spelled.mean():.4f}, correctly {(spelled & (ps.argmax(1) == y)).mean():.4f}"
-              f"  (n={len(y)}); INCLUDE words lost {cost:.4f}")
+        print(
+            f"ISL real gate odds {odds:.1f}: spelled {spelled.mean():.4f}, correctly {(spelled & (ps.argmax(1) == y)).mean():.4f}"
+            f"  (n={len(y)}); INCLUDE words lost {cost:.4f}"
+        )
 
 
 def main(include: str, spell: str, islrtc: str = ISLRTC) -> None:
-    rows = [("words", "sign_reader", include, lambda l: True),
-            ("letters", "isl_spell", spell, str.isalpha),
-            ("digits", "isl_spell", spell, str.isdigit)]
+    rows = [
+        ("words", "sign_reader", include, lambda l: True),
+        ("letters", "isl_spell", spell, str.isalpha),
+        ("digits", "isl_spell", spell, str.isdigit),
+    ]
     for what, model, cache, keep in rows:
         try:
             top1, top3, n = score(model, cache, keep)
@@ -221,10 +372,16 @@ def main(include: str, spell: str, islrtc: str = ISLRTC) -> None:
         real(islrtc, include)
     except FileNotFoundError as e:
         print(f"ISL real skipped: {e.filename} missing")
-    sentence_demo(include, SPELL)  # the wiring, on synthetic letters; real accuracy is the rows above
+    sentence_demo(
+        include, SPELL
+    )  # the wiring, on synthetic letters; real accuracy is the rows above
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")  # the Hindi line fails on a cp1252 console
     a = sys.argv[1:]
-    main(a[0] if a else INCLUDE, a[1] if len(a) > 1 else SPELL, a[2] if len(a) > 2 else ISLRTC)
+    main(
+        a[0] if a else INCLUDE,
+        a[1] if len(a) > 1 else SPELL,
+        a[2] if len(a) > 2 else ISLRTC,
+    )

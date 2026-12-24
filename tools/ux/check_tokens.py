@@ -16,6 +16,7 @@ defined. Line comments are ignored.
 
 Run: py -3 tools/ux/check_tokens.py
 """
+
 from __future__ import annotations
 
 import argparse
@@ -26,7 +27,9 @@ ROOT = Path(__file__).resolve().parents[2]
 UI = ROOT / "app/src/main/java/app/signsetu/ui"
 
 DIMENSION = re.compile(r"(?<![\w.])\d+(?:\.\d+)?\.(?:dp|sp)")
-SHAPE = re.compile(r"RoundedCornerShape\([^)]*?(?<![\w.])\d+(?:\.\d+)?(?:\.dp)?" + r"\s*[,)]")
+SHAPE = re.compile(
+    r"RoundedCornerShape\([^)]*?(?<![\w.])\d+(?:\.\d+)?(?:\.dp)?" + r"\s*[,)]"
+)
 COLOUR = re.compile(r"Color\(\s*0x[0-9A-Fa-f]{6,8}\s*\)")
 COMMENT = re.compile(r"//.*$")
 
@@ -46,19 +49,27 @@ def problems(root: Path = UI) -> list[str]:
             code = COMMENT.sub("", line)
             spans: list[tuple[int, int, str]] = []
             for pattern in (DIMENSION, SHAPE, COLOUR):
-                spans.extend((m.start(), m.end(), m.group(0)) for m in pattern.finditer(code))
+                spans.extend(
+                    (m.start(), m.end(), m.group(0)) for m in pattern.finditer(code)
+                )
             merged: list[tuple[int, int, str]] = []
             for start, end, value in sorted(spans):
                 if merged and start < merged[-1][1]:
                     continue
                 merged.append((start, end, value))
-            found.extend(f"{rel}:{number}:{start + 1}: {value}" for start, _, value in merged)
+            found.extend(
+                f"{rel}:{number}:{start + 1}: {value}" for start, _, value in merged
+            )
     return found
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Raw dp, sp, shape and colour literals in composables.")
-    ap.add_argument("--root", type=Path, default=UI, help="directory to scan (default: ui)")
+    ap = argparse.ArgumentParser(
+        description="Raw dp, sp, shape and colour literals in composables."
+    )
+    ap.add_argument(
+        "--root", type=Path, default=UI, help="directory to scan (default: ui)"
+    )
     args = ap.parse_args()
     bad = problems(args.root)
     print("\n".join(bad))

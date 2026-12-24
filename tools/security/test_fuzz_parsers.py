@@ -19,8 +19,13 @@ class SealFuzzTest(unittest.TestCase):
     def test_a_garbage_key_is_an_answer_not_a_traceback(self):
         import verify_seal
 
-        self.assertEqual((2, "the seal's key is not base64 of a DER public key"), verify_seal.check("SS1|s|3|h|r|d|sig|!!!!"))
-        code, message = verify_seal.check("SS1|s|3|h|r|d|sig|" + base64.b64encode(b"\x00" * 20).decode())
+        self.assertEqual(
+            (2, "the seal's key is not base64 of a DER public key"),
+            verify_seal.check("SS1|s|3|h|r|d|sig|!!!!"),
+        )
+        code, message = verify_seal.check(
+            "SS1|s|3|h|r|d|sig|" + base64.b64encode(b"\x00" * 20).decode()
+        )
         self.assertEqual(2, code)
         self.assertIn("DER", message)
 
@@ -36,7 +41,14 @@ class SealFuzzTest(unittest.TestCase):
 
     def test_the_signed_line_is_what_the_signature_covers(self):
         good = fuzz_parsers.a_signed_seal()
-        self.assertEqual("SS1|session-1|3", fuzz_parsers.signed_line(good).split("|")[0:3][0] + "|" + good.split("|")[1] + "|" + good.split("|")[2])
+        self.assertEqual(
+            "SS1|session-1|3",
+            fuzz_parsers.signed_line(good).split("|")[0:3][0]
+            + "|"
+            + good.split("|")[1]
+            + "|"
+            + good.split("|")[2],
+        )
 
 
 class PdfFuzzTest(unittest.TestCase):
@@ -70,14 +82,18 @@ class RecordFuzzTest(unittest.TestCase):
 
     def test_a_seeded_run_finds_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
-            self.assertEqual([], fuzz_parsers.fuzz_record(40, random.Random(9), Path(tmp)))
+            self.assertEqual(
+                [], fuzz_parsers.fuzz_record(40, random.Random(9), Path(tmp))
+            )
 
     def test_an_id_that_is_not_text_is_refused(self):
         from brain.inbox import _record
 
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "r.zip"
-            path.write_bytes(fuzz_parsers.a_record_zip(json.dumps({"id": {"nested": True}}), "[]"))
+            path.write_bytes(
+                fuzz_parsers.a_record_zip(json.dumps({"id": {"nested": True}}), "[]")
+            )
             self.assertEqual((None, []), _record(path))
 
     def test_deeply_nested_json_is_refused_not_fatal(self):
@@ -85,7 +101,9 @@ class RecordFuzzTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "r.zip"
-            path.write_bytes(fuzz_parsers.a_record_zip("[" * 100_000 + "]" * 100_000, "[]"))
+            path.write_bytes(
+                fuzz_parsers.a_record_zip("[" * 100_000 + "]" * 100_000, "[]")
+            )
             self.assertEqual((None, []), _record(path))
 
     def test_rows_that_are_not_objects_keep_their_place_as_none(self):
@@ -93,7 +111,11 @@ class RecordFuzzTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "r.zip"
-            path.write_bytes(fuzz_parsers.a_record_zip(json.dumps({"id": "s"}), json.dumps([1, {"hash": "aa"}])))
+            path.write_bytes(
+                fuzz_parsers.a_record_zip(
+                    json.dumps({"id": "s"}), json.dumps([1, {"hash": "aa"}])
+                )
+            )
             self.assertEqual(("s", [None, "aa"]), _record(path))
 
     def test_a_zip_that_is_not_a_zip(self):

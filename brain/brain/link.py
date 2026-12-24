@@ -15,6 +15,7 @@ GET /v1/beat is the one stream that stays open: the reply header, then the brain
 more frame each, until the phone closes it. It is how a phone learns what the station can do, and that it is there,
 without asking for each feature (docs/18-station.md).
 """
+
 import asyncio
 import json
 import sys
@@ -34,7 +35,9 @@ ALPN = b"signsetu/brain/1"
 MAX_HEADER = 16 * 1024
 MAX_BODY = 8 * 1024 * 1024 + 1024
 ALLOWED_PATHS = ("/healthz", "/v1/")
-BEAT = 5.0  # a phone counts the station gone after 12 s without one (IrohBrain.STALE_MS)
+BEAT = (
+    5.0  # a phone counts the station gone after 12 s without one (IrohBrain.STALE_MS)
+)
 
 
 def secret_key(state: Path) -> bytes:
@@ -50,8 +53,13 @@ def secret_key(state: Path) -> bytes:
 def _path_ok(path: str) -> bool:
     """Only the API's own routes, with no way out of them however the path is encoded."""
     plain = unquote(path)
-    return (path.startswith(ALLOWED_PATHS) and ".." not in plain and "\\" not in plain and path.isprintable()
-            and not any(c.isspace() for c in path))
+    return (
+        path.startswith(ALLOWED_PATHS)
+        and ".." not in plain
+        and "\\" not in plain
+        and path.isprintable()
+        and not any(c.isspace() for c in path)
+    )
 
 
 class TooBig(ValueError):
@@ -85,7 +93,12 @@ async def _local(http, method: str, path: str, **kw):
     reaching it; the request then goes once more on a fresh connection, so a phone never sees that race."""
     try:
         return await http.request(method, path, **kw)
-    except (httpx.RemoteProtocolError, httpx.ReadError, httpx.WriteError, httpx.ConnectError):
+    except (
+        httpx.RemoteProtocolError,
+        httpx.ReadError,
+        httpx.WriteError,
+        httpx.ConnectError,
+    ):
         return await http.request(method, path, **kw)
 
 
@@ -110,7 +123,9 @@ class Link:
 
     def start(self, timeout: float = 30.0) -> str:
         """Binds in a thread of its own and returns the ticket once the endpoint is reachable."""
-        threading.Thread(target=lambda: asyncio.run(self._run()), name="iroh-link", daemon=True).start()
+        threading.Thread(
+            target=lambda: asyncio.run(self._run()), name="iroh-link", daemon=True
+        ).start()
         if not self._ready.wait(timeout):
             raise TimeoutError("the iroh endpoint did not come online")
         if self._error:
@@ -119,23 +134,45 @@ class Link:
 
     async def _run(self) -> None:
         try:
-            mode = iroh.RelayMode.custom_from_urls([self.relay]) if self.relay else iroh.RelayMode.disabled()
-            ep = await iroh.Endpoint.bind(iroh.EndpointOptions(preset=iroh.preset_minimal(), secret_key=secret_key(self.state),
-                                                               alpns=[ALPN], relay_mode=mode))
+            mode = (
+                iroh.RelayMode.custom_from_urls([self.relay])
+                if self.relay
+                else iroh.RelayMode.disabled()
+            )
+            ep = await iroh.Endpoint.bind(
+                iroh.EndpointOptions(
+                    preset=iroh.preset_minimal(),
+                    secret_key=secret_key(self.state),
+                    alpns=[ALPN],
+                    relay_mode=mode,
+                )
+            )
             if self.relay:
                 try:
                     await asyncio.wait_for(ep.online(), 10)
                 except asyncio.TimeoutError:
-                    print(f"iroh: relay {self.relay} not reachable yet; phones off the station network wait for it", file=sys.stderr, flush=True)
+                    print(
+                        f"iroh: relay {self.relay} not reachable yet; phones off the station network wait for it",
+                        file=sys.stderr,
+                        flush=True,
+                    )
             # Built by hand so the ticket names the relay even while it is down; iroh reconnects to it on its own.
             addr = ep.addr()
-            self.ticket = str(iroh.EndpointTicket.from_addr(iroh.EndpointAddr(addr.id(), self.relay, addr.direct_addresses())))
-        except BaseException as e:  # reported to start(), which raises it in the main thread
+            self.ticket = str(
+                iroh.EndpointTicket.from_addr(
+                    iroh.EndpointAddr(addr.id(), self.relay, addr.direct_addresses())
+                )
+            )
+        except (
+            BaseException
+        ) as e:  # reported to start(), which raises it in the main thread
             self._error = e
             self._ready.set()
             return
         self._ready.set()
-        async with httpx.AsyncClient(base_url=self.local, verify=str(self.cert), timeout=180) as http:
+        async with httpx.AsyncClient(
+            base_url=self.local, verify=str(self.cert), timeout=180
+        ) as http:
             while True:
                 incoming = await ep.accept_next()
                 if incoming is None:
@@ -161,7 +198,10 @@ class Link:
                 self._spawn(self._request(bi, http, peer))
         except Exception as e:
             why = conn.close_reason() or f"{type(e).__name__}: {e}"
-            print(f"{time.strftime('%H:%M:%S')} phone {who} gone after {time.monotonic() - start:.0f} s ({why})", flush=True)
+            print(
+                f"{time.strftime('%H:%M:%S')} phone {who} gone after {time.monotonic() - start:.0f} s ({why})",
+                flush=True,
+            )
 
     async def _request(self, bi, http, peer: str) -> None:
         recv, send = bi.recv(), bi.send()
@@ -178,20 +218,45 @@ class Link:
             if method not in ("GET", "POST") or not _path_ok(path):
                 status, ctype, out = 404, "application/json", b'{"error":"not found"}'
             else:
-                headers = {k: str(v) for k, v in (("authorization", head.get("a")), ("content-type", head.get("t"))) if v}
+                headers = {
+                    k: str(v)
+                    for k, v in (
+                        ("authorization", head.get("a")),
+                        ("content-type", head.get("t")),
+                    )
+                    if v
+                }
                 headers[PEER_HEADER] = peer
-                r = await _local(http, method, path, content=body or None, headers=headers)
-                status, ctype, out = r.status_code, r.headers.get("content-type", "application/json"), r.content
+                r = await _local(
+                    http, method, path, content=body or None, headers=headers
+                )
+                status, ctype, out = (
+                    r.status_code,
+                    r.headers.get("content-type", "application/json"),
+                    r.content,
+                )
         except TooBig:
-            status, ctype, out = 413, "application/json", b'{"error":"request too large"}'
+            status, ctype, out = (
+                413,
+                "application/json",
+                b'{"error":"request too large"}',
+            )
             try:
-                await recv.stop(1)  # tells the phone to stop sending, so its write ends and it reads this answer
+                await recv.stop(
+                    1
+                )  # tells the phone to stop sending, so its write ends and it reads this answer
             except Exception:
                 pass
         except Exception as e:
-            status, ctype, out = 400, "application/json", json.dumps({"error": f"bad request: {type(e).__name__}"}).encode()
+            status, ctype, out = (
+                400,
+                "application/json",
+                json.dumps({"error": f"bad request: {type(e).__name__}"}).encode(),
+            )
         try:
-            await send.write_all(_frame(json.dumps({"s": status, "t": ctype}).encode()) + _frame(out))
+            await send.write_all(
+                _frame(json.dumps({"s": status, "t": ctype}).encode()) + _frame(out)
+            )
             await send.finish()
         except Exception:
             pass
@@ -207,7 +272,14 @@ class Link:
                 r = await _local(http, "GET", "/v1/status", headers=headers)
                 frame = _frame(r.content)
                 if first:
-                    frame = _frame(json.dumps({"s": r.status_code, "t": "application/json"}).encode()) + frame
+                    frame = (
+                        _frame(
+                            json.dumps(
+                                {"s": r.status_code, "t": "application/json"}
+                            ).encode()
+                        )
+                        + frame
+                    )
                     first = False
                 await send.write_all(frame)
                 if r.status_code != 200:
@@ -215,5 +287,8 @@ class Link:
                     return
                 await asyncio.sleep(BEAT)
         except Exception as e:  # the phone closed the stream or the connection
-            print(f"{time.strftime('%H:%M:%S')} heartbeat stream ended: {type(e).__name__}: {e}", flush=True)
+            print(
+                f"{time.strftime('%H:%M:%S')} heartbeat stream ended: {type(e).__name__}: {e}",
+                flush=True,
+            )
             return

@@ -3,6 +3,7 @@
 
     python soup.py WF 1 2 3 [--as 98]   (written as seed 99 unless --as says otherwise)
 """
+
 import sys
 
 import torch
@@ -11,11 +12,21 @@ from exp import RUNS
 
 
 def main(row, seeds, out_seed=99):
-    states = [torch.load(RUNS / f"{row}_s{s}" / "best.pt", weights_only=True, map_location="cpu") for s in seeds]  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
-    soup = {k: (sum(st[k].float() for st in states) / len(states)).to(states[0][k].dtype) for k in states[0]}
+    states = [
+        torch.load(
+            RUNS / f"{row}_s{s}" / "best.pt", weights_only=True, map_location="cpu"
+        )
+        for s in seeds
+    ]  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
+    soup = {
+        k: (sum(st[k].float() for st in states) / len(states)).to(states[0][k].dtype)
+        for k in states[0]
+    }
     out = RUNS / f"{row}_s{out_seed}"
     out.mkdir(parents=True, exist_ok=True)
-    torch.save(soup, out / "best.pt")  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
+    torch.save(
+        soup, out / "best.pt"
+    )  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
     print(f"soup of {row} seeds {seeds} -> {out / 'best.pt'}")
 
 

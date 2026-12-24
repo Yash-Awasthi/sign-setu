@@ -5,6 +5,7 @@ Each must name an action (Allow, Import, Pair, Free, Open, Tap, ...) and none ma
 
 Run: python tools/ux/check_error_copies.py
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,8 +23,12 @@ STATES = {
     "storage full": "export_failed",
 }
 
-FIX = re.compile(r"\b(Allow|Import|Pair|Free|Open|Tap|Turn on|Connect|Update|Choose|Type)\b")
-CODE = re.compile(r"\b(?:error|errno|code)\s*[:#]?\s*[A-Z0-9][A-Z0-9-]{1,}\b", re.IGNORECASE)
+FIX = re.compile(
+    r"\b(Allow|Import|Pair|Free|Open|Tap|Turn on|Connect|Update|Choose|Type)\b"
+)
+CODE = re.compile(
+    r"\b(?:error|errno|code)\s*[:#]?\s*[A-Z0-9][A-Z0-9-]{1,}\b", re.IGNORECASE
+)
 
 
 def messages(text: str) -> dict[str, str]:
@@ -53,7 +58,11 @@ def main() -> int:
     ap.add_argument("--strings", type=Path, default=STRINGS)
     args = ap.parse_args()
     bad = problems(args.strings.read_text(encoding="utf-8"))
-    print("\n".join(bad) if bad else f"{len(STATES)} broken states, each with a fix and no error code.")
+    print(
+        "\n".join(bad)
+        if bad
+        else f"{len(STATES)} broken states, each with a fix and no error code."
+    )
     return 1 if bad else 0
 
 

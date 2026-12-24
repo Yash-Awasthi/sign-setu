@@ -5,6 +5,7 @@ mislabelled or badly tracked recording is never the one shipped.
 
     python pick_clips.py --data_dir processed_data --labels labels.csv --out medoids.json
 """
+
 import argparse
 import json
 from pathlib import Path
@@ -44,8 +45,13 @@ def pick(data_dir: Path, labels: pd.DataFrame) -> dict:
         names = sorted(rows["filename"])
         clips = [np.load(data_dir / f"{n}.npy") for n in names]
         best = medoid(clips)
-        out[sentence.strip()] = {"source": names[best],
-                                 "frames": [{"blendshapes": f[:52].tolist(), "coordinates": f[52:].tolist()} for f in clips[best]]}
+        out[sentence.strip()] = {
+            "source": names[best],
+            "frames": [
+                {"blendshapes": f[:52].tolist(), "coordinates": f[52:].tolist()}
+                for f in clips[best]
+            ],
+        }
         print(f"{sentence.strip()}: {names[best]} of {len(names)}")
     return out
 

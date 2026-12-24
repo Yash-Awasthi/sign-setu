@@ -1,4 +1,5 @@
 """Scores the shipped ASL readers and the app's sign-or-spell gate (SignReaders.kt). See tools/README.md."""
+
 import os
 import pathlib
 import pickle
@@ -42,27 +43,46 @@ def combined(asl: str, spell_dir: pathlib.Path) -> None:
     alone = n = 0
     gated = dict.fromkeys(peaks, 0)
     for s in cache["samples"]:
-        x = features(s, cache["aspect"]) if s["split"] == "test" and s["label"] in spec["labels"] else None
+        x = (
+            features(s, cache["aspect"])
+            if s["split"] == "test" and s["label"] in spec["labels"]
+            else None
+        )
         if x is None:
             continue
-        right = spec["labels"][int(np.argmax(words(x[None].astype(np.float64))))] == s["label"]
+        right = (
+            spec["labels"][int(np.argmax(words(x[None].astype(np.float64))))]
+            == s["label"]
+        )
         ts = (np.arange(len(s["pose"])) * 1000 / cache["fps"]).astype(np.int64)
-        f = spell_features(ts, s["left"], s["right"], s["has_left"], s["has_right"], cache["aspect"])
+        f = spell_features(
+            ts, s["left"], s["right"], s["has_left"], s["has_right"], cache["aspect"]
+        )
         n, alone = n + 1, alone + right
         z = ctc(f) if right and f[:, -1].any() else None
         for p in peaks:
             gated[p] += right and not (z is not None and spelled(z, p))
     g = gated[SPELL_MIN_PEAK]
-    print(f"ASL combined words   top-1 {g / n:.4f}  word-only {alone / n:.4f}  (n={n}, gate costs {(alone - g) / n:.4f})")
-    assert (alone - g) / n <= 0.02, "the sign-or-spell gate costs word reading more than 0.02 top-1"
+    print(
+        f"ASL combined words   top-1 {g / n:.4f}  word-only {alone / n:.4f}  (n={n}, gate costs {(alone - g) / n:.4f})"
+    )
+    assert (alone - g) / n <= 0.02, (
+        "the sign-or-spell gate costs word reading more than 0.02 top-1"
+    )
     letters, aspect = load(spell_dir)
     rng = np.random.default_rng(99)
-    seqs = [sequence(t, letters, "test", aspect, rng) for t in texts(rng, word_list(), 400)]
+    seqs = [
+        sequence(t, letters, "test", aspect, rng) for t in texts(rng, word_list(), 400)
+    ]
     z = [ctc(spell_features(ts, l, r, hl, hr, aspect)) for ts, l, r, hl, hr in seqs]
-    print(f"ASL combined spelled read as spelling {np.mean([spelled(q) for q in z]):.4f}  (400 sequences)")
+    print(
+        f"ASL combined spelled read as spelling {np.mean([spelled(q) for q in z]):.4f}  (400 sequences)"
+    )
     for p in peaks:
-        print(f"ASL gate peak {p:.2f}: real PopSign words lost {(alone - gated[p]) / n:.4f}, "
-              f"spelled sequences passed {np.mean([spelled(q, p) for q in z]):.4f}")
+        print(
+            f"ASL gate peak {p:.2f}: real PopSign words lost {(alone - gated[p]) / n:.4f}, "
+            f"spelled sequences passed {np.mean([spelled(q, p) for q in z]):.4f}"
+        )
 
 
 def main(asl: str, spell_dir: pathlib.Path) -> None:
@@ -77,7 +97,9 @@ def main(asl: str, spell_dir: pathlib.Path) -> None:
         print(f"ASL spelling skipped: {e.filename} missing")
         return
     _, logits = speller()
-    print(f"ASL spelling CER {cer(lambda f: greedy(logits(f)), letters, aspect):.4f}  (400 sequences, asl_spell)")
+    print(
+        f"ASL spelling CER {cer(lambda f: greedy(logits(f)), letters, aspect):.4f}  (400 sequences, asl_spell)"
+    )
     try:
         combined(asl, spell_dir)
     except FileNotFoundError as e:

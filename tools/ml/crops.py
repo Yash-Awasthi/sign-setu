@@ -8,6 +8,7 @@ OUT: crops.npy (rows, 8, 2, 96, 96, 3) uint8 memmap, present.npy (rows, 8, 2) bo
 source, split, signer, label, offset). A cache row is a span of its clip's landmarks; its offset is found by matching
 the row's frames to the landmark file, and frame times come from that file.
 """
+
 import multiprocessing as mp
 import os
 import pathlib
@@ -45,8 +46,14 @@ def source_of(clip, source):
     if source == "kaggle":
         p = kaggle_files()[int(clip.split("/")[-1]) - N_INCLUDE]
         _, word, stem = p.stem.split("__")
-        c = pickle.load(open(p, "rb"))  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
-        return KAGGLE_VIDEO / word / f"{stem}.mp4", c, np.arange(len(c["pose"])) * 1000.0 / float(c["fps"])
+        c = pickle.load(
+            open(p, "rb")
+        )  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
+        return (
+            KAGGLE_VIDEO / word / f"{stem}.mp4",
+            c,
+            np.arange(len(c["pose"])) * 1000.0 / float(c["fps"]),
+        )
     rel = clip.replace("\\", "/")
     c = dict(np.load(LM / (rel + ".npz")))
     return DATA / rel, c, c["t"].astype(np.float64)
@@ -61,16 +68,22 @@ def box(points, w, h):
 
 def cut(img, b):
     import cv2
+
     x, y, s = b
     h, w = img.shape[:2]
     pad = cv2.copyMakeBorder(img, s, s, s, s, cv2.BORDER_CONSTANT, value=0)
-    return cv2.resize(pad[y + s:y + 2 * s, x + s:x + 2 * s], (SIZE, SIZE), interpolation=cv2.INTER_AREA)
+    return cv2.resize(
+        pad[y + s : y + 2 * s, x + s : x + 2 * s],
+        (SIZE, SIZE),
+        interpolation=cv2.INTER_AREA,
+    )
 
 
 def one(job):
     """Crops of one cache row, or None when its video or landmarks cannot be matched."""
     import cv2
     import torch
+
     cv2.setNumThreads(1)
     torch.set_num_threads(1)
     clip, source, x = job
@@ -80,11 +93,13 @@ def one(job):
         return None
     full = raw_frames(c)
     n = len(x)
-    starts = np.where(np.abs(full[:len(full) - n + 1] - x[0]).max(1) < 1e-4)[0]
-    off = next((int(o) for o in starts if np.allclose(full[o:o + n], x, atol=1e-4)), None)
+    starts = np.where(np.abs(full[: len(full) - n + 1] - x[0]).max(1) < 1e-4)[0]
+    off = next(
+        (int(o) for o in starts if np.allclose(full[o : o + n], x, atol=1e-4)), None
+    )
     if off is None:
         return None
-    frames = off + resample_index(n, READER_T)[::READER_T // PICK]
+    frames = off + resample_index(n, READER_T)[:: READER_T // PICK]
     cap = cv2.VideoCapture(str(video), cv2.CAP_FFMPEG, [cv2.CAP_PROP_N_THREADS, 1])
     if not cap.isOpened():
         return None
@@ -131,13 +146,25 @@ def main(cache, out, workers=4, limit=0, sources=("islrtc", "rkmvu", "kaggle")):
         present, offsets, tried = p["present"], p["offsets"], p["tried"]
     else:
         crops = np.lib.format.open_memmap(out / "crops.npy", "w+", np.uint8, shape)
-        present, offsets, tried = np.zeros(shape[:3], bool), np.full(len(rows), -1), np.zeros(len(rows), bool)
+        present, offsets, tried = (
+            np.zeros(shape[:3], bool),
+            np.full(len(rows), -1),
+            np.zeros(len(rows), bool),
+        )
     todo = np.where(~tried)[0]
 
     def jobs():
         for i in todo:
             r = rows.index[i]
-            yield rows.at[r, "clip"], rows.at[r, "source"], np.asarray(raw(r)[rows.at[r, "start"]:rows.at[r, "start"] + rows.at[r, "length"]])
+            yield (
+                rows.at[r, "clip"],
+                rows.at[r, "source"],
+                np.asarray(
+                    raw(r)[
+                        rows.at[r, "start"] : rows.at[r, "start"] + rows.at[r, "length"]
+                    ]
+                ),
+            )
 
     with mp.Pool(workers, maxtasksperchild=200) as pool:
         for k, (i, res) in enumerate(zip(todo, pool.imap(one, jobs(), chunksize=4))):
@@ -155,11 +182,19 @@ def main(cache, out, workers=4, limit=0, sources=("islrtc", "rkmvu", "kaggle")):
     meta.insert(0, "row", rows.index)
     meta["offset"] = offsets
     meta.to_csv(out / "index.csv", index=False)
-    print(f"JOB crops ok={int((offsets >= 0).sum())} failed={int((offsets < 0).sum())} rows={len(rows)} "
-          f"hands_seen={present.mean():.3f} status=done")
+    print(
+        f"JOB crops ok={int((offsets >= 0).sum())} failed={int((offsets < 0).sum())} rows={len(rows)} "
+        f"hands_seen={present.mean():.3f} status=done"
+    )
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     opt = lambda k, d: type(d)(a[a.index(k) + 1]) if k in a else d  # noqa: E731
-    main(a[0], a[1], opt("--workers", 4), opt("--limit", 0), tuple(opt("--sources", "islrtc,rkmvu,kaggle").split(",")))
+    main(
+        a[0],
+        a[1],
+        opt("--workers", 4),
+        opt("--limit", 0),
+        tuple(opt("--sources", "islrtc,rkmvu,kaggle").split(",")),
+    )

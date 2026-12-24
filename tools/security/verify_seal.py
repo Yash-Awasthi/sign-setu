@@ -8,6 +8,7 @@ encrypted; `--passphrase` still opens one of those, and is not needed for a curr
 Exit status: 0 valid, 1 signature invalid or key mismatch, 2 no seal or malformed.
 Needs `cryptography`, and `pypdf` for `--pdf`.
 """
+
 import argparse
 import base64
 import hashlib
@@ -53,7 +54,9 @@ def check(payload: str, fingerprint: str | None = None) -> tuple[int, str]:
         found = hashlib.sha256(der).hexdigest()
     except Exception:  # noqa: BLE001
         return 2, "the seal's key is not base64 of a DER public key"
-    if fingerprint and found.lower() != fingerprint.lower().replace(":", "").replace(" ", ""):
+    if fingerprint and found.lower() != fingerprint.lower().replace(":", "").replace(
+        " ", ""
+    ):
         return 1, f"the seal's key {found} is not the certificate's key"
     try:
         public = serialization.load_der_public_key(der)
@@ -68,20 +71,32 @@ def check(payload: str, fingerprint: str | None = None) -> tuple[int, str]:
     try:
         public.verify(raw, line.encode(), ec.ECDSA(hashes.SHA256()))
     except InvalidSignature:
-        return 1, "INVALID: the signature does not match the seal line; treat the report as altered"
+        return (
+            1,
+            "INVALID: the signature does not match the seal line; treat the report as altered",
+        )
     except Exception:  # noqa: BLE001 - a signature of the wrong shape is not a valid one
         return 1, "INVALID: the signature cannot be checked against the seal line"
-    return 0, (f"valid: session {session}, {count} sealed entries, chain head {head}, Merkle root {root}, "
-               f"printed-rows digest {digest}, device key {found}")
+    return 0, (
+        f"valid: session {session}, {count} sealed entries, chain head {head}, Merkle root {root}, "
+        f"printed-rows digest {digest}, device key {found}"
+    )
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--qr", help="the QR code's text")
     src.add_argument("--pdf", help="the exported report")
-    ap.add_argument("--passphrase", help="only for a report exported by an older build, which was encrypted")
-    ap.add_argument("--key-fingerprint", help="the device key SHA-256 printed on the certificate")
+    ap.add_argument(
+        "--passphrase",
+        help="only for a report exported by an older build, which was encrypted",
+    )
+    ap.add_argument(
+        "--key-fingerprint", help="the device key SHA-256 printed on the certificate"
+    )
     a = ap.parse_args()
     payload = a.qr if a.qr else seal_from_pdf(a.pdf, a.passphrase or "")
     if payload is None:

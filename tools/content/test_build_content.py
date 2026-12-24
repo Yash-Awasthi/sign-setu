@@ -8,7 +8,9 @@ from contextlib import redirect_stdout
 from io import StringIO
 from unittest import mock
 
-SPEC = importlib.util.spec_from_file_location("build_content", pathlib.Path(__file__).resolve().parent / "build_content.py")
+SPEC = importlib.util.spec_from_file_location(
+    "build_content", pathlib.Path(__file__).resolve().parent / "build_content.py"
+)
 build = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(build)
 
@@ -44,10 +46,16 @@ class ManifestCheckTest(unittest.TestCase):
 
     def test_the_written_manifest_lists_every_file_by_hash_and_check_accepts_it(self):
         self.run_quietly(build.write_manifest)
-        self.assertEqual(self.manifest(), {"version": 1, "files": {
-            "a.json": digest(b'{"a": 1}'),
-            "cards/x.webp": digest(b"picture"),
-        }})
+        self.assertEqual(
+            self.manifest(),
+            {
+                "version": 1,
+                "files": {
+                    "a.json": digest(b'{"a": 1}'),
+                    "cards/x.webp": digest(b"picture"),
+                },
+            },
+        )
         ok, out = self.run_quietly(build.check_manifest)
         self.assertTrue(ok)
         self.assertIn("manifest is current: 2 files", out)

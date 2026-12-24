@@ -17,6 +17,7 @@ prints every input it can see and one JSON line, so a run can be pasted into evi
 
 Exit codes: 0 identical, 1 different, 2 bad input or a build/tooling failure.
 """
+
 import argparse
 import hashlib
 import json
@@ -149,7 +150,13 @@ def zip_entries(path: pathlib.Path) -> list[dict]:
         raise CompareError(f"{path.as_posix()}: not a readable zip/APK: {exc}") from exc
 
 
-def first_difference(path_a: pathlib.Path, offset_a: int, path_b: pathlib.Path, offset_b: int, length: int) -> int | None:
+def first_difference(
+    path_a: pathlib.Path,
+    offset_a: int,
+    path_b: pathlib.Path,
+    offset_b: int,
+    length: int,
+) -> int | None:
     """Offset of the first differing byte in two equal-length regions, or None."""
     with path_a.open("rb") as handle_a, path_b.open("rb") as handle_b:
         handle_a.seek(offset_a)
@@ -168,7 +175,9 @@ def first_difference(path_a: pathlib.Path, offset_a: int, path_b: pathlib.Path, 
     return None
 
 
-def whole_file_difference(path_a: pathlib.Path, size_a: int, path_b: pathlib.Path, size_b: int) -> int | None:
+def whole_file_difference(
+    path_a: pathlib.Path, size_a: int, path_b: pathlib.Path, size_b: int
+) -> int | None:
     common = min(size_a, size_b)
     found = first_difference(path_a, 0, path_b, 0, common)
     if found is not None:
@@ -176,7 +185,9 @@ def whole_file_difference(path_a: pathlib.Path, size_a: int, path_b: pathlib.Pat
     return common if size_a != size_b else None
 
 
-def compare_apks(apk1: pathlib.Path, apk2: pathlib.Path) -> tuple[bool, list[str], dict]:
+def compare_apks(
+    apk1: pathlib.Path, apk2: pathlib.Path
+) -> tuple[bool, list[str], dict]:
     """Compare two APKs and return (identical, printable lines, JSON payload)."""
     lines: list[str] = []
     reasons: list[str] = []
@@ -199,7 +210,11 @@ def compare_apks(apk1: pathlib.Path, apk2: pathlib.Path) -> tuple[bool, list[str
         blocks[key] = signing_block(path)
         if blocks[key] is None:
             lines.append(f"{key} signing block: absent")
-            payload[f"{key}_signing_block"] = {"present": False, "start": None, "length": None}
+            payload[f"{key}_signing_block"] = {
+                "present": False,
+                "start": None,
+                "length": None,
+            }
         else:
             start, length, cd_offset = blocks[key]
             lines.append(f"{key} signing block: present start {start} length {length}")
@@ -230,7 +245,9 @@ def compare_apks(apk1: pathlib.Path, apk2: pathlib.Path) -> tuple[bool, list[str
         )
         left = names_a[index] if index < len(names_a) else "(end)"
         right = names_b[index] if index < len(names_b) else "(end)"
-        lines.append(f"reason: zip entry order differs at index {index}: {left} -> {right}")
+        lines.append(
+            f"reason: zip entry order differs at index {index}: {left} -> {right}"
+        )
         reasons.append(f"zip entry order differs at index {index}")
 
     only_a = sorted(set(names_a) - set(names_b))
@@ -260,7 +277,9 @@ def compare_apks(apk1: pathlib.Path, apk2: pathlib.Path) -> tuple[bool, list[str
         for field in ("crc32", "uncompressed", "compressed", "date_time"):
             if left[field] != right[field]:
                 lines.append(f"entry {name}: {field} {left[field]} -> {right[field]}")
-                lines.append(f"reason: zip entry {name} differs in {field} ({left[field]} -> {right[field]})")
+                lines.append(
+                    f"reason: zip entry {name} differs in {field} ({left[field]} -> {right[field]})"
+                )
                 reasons.append(f"zip entry {name} differs in {field}")
     payload["differing_entries"] = differing
     if differing:
@@ -272,7 +291,9 @@ def compare_apks(apk1: pathlib.Path, apk2: pathlib.Path) -> tuple[bool, list[str
     duplicate_b = len(names_b) != len(set(names_b))
     payload["duplicate_entry_names"] = {"apk1": duplicate_a, "apk2": duplicate_b}
     if duplicate_a or duplicate_b:
-        lines.append(f"reason: duplicate zip entry names (apk1 {duplicate_a}, apk2 {duplicate_b})")
+        lines.append(
+            f"reason: duplicate zip entry names (apk1 {duplicate_a}, apk2 {duplicate_b})"
+        )
         reasons.append("duplicate zip entry names")
 
     entries_match = (
@@ -298,14 +319,20 @@ def compare_apks(apk1: pathlib.Path, apk2: pathlib.Path) -> tuple[bool, list[str
         outside_same = True
         if start_a != start_b:
             outside_same = False
-            lines.append(f"reason: signing blocks start at different offsets ({start_a} and {start_b})")
+            lines.append(
+                f"reason: signing blocks start at different offsets ({start_a} and {start_b})"
+            )
             reasons.append("signing blocks start at different offsets")
         prefix_length = min(start_a, start_b)
         prefix_diff = first_difference(apk1, 0, apk2, 0, prefix_length)
         if prefix_diff is not None:
             outside_same = False
-            lines.append(f"reason: bytes before the signing block differ at offset {prefix_diff}")
-            reasons.append(f"bytes before the signing block differ at offset {prefix_diff}")
+            lines.append(
+                f"reason: bytes before the signing block differ at offset {prefix_diff}"
+            )
+            reasons.append(
+                f"bytes before the signing block differ at offset {prefix_diff}"
+            )
         suffix_length_a = facts["apk1"]["size"] - cd_a
         suffix_length_b = facts["apk2"]["size"] - cd_b
         if suffix_length_a != suffix_length_b:
@@ -319,9 +346,16 @@ def compare_apks(apk1: pathlib.Path, apk2: pathlib.Path) -> tuple[bool, list[str
             suffix_diff = first_difference(apk1, cd_a, apk2, cd_b, suffix_length_a)
             if suffix_diff is not None:
                 outside_same = False
-                lines.append(f"reason: bytes from the central directory to the end differ at offset {suffix_diff}")
-                reasons.append(f"bytes after the signing block differ at offset {suffix_diff}")
-        lines.append("bytes outside the signing block: " + ("identical" if outside_same else "differ"))
+                lines.append(
+                    f"reason: bytes from the central directory to the end differ at offset {suffix_diff}"
+                )
+                reasons.append(
+                    f"bytes after the signing block differ at offset {suffix_diff}"
+                )
+        lines.append(
+            "bytes outside the signing block: "
+            + ("identical" if outside_same else "differ")
+        )
         payload["bytes_outside_signing_block_same"] = outside_same
         if outside_same and entries_match:
             result = "identical outside the signing block"
@@ -333,7 +367,9 @@ def compare_apks(apk1: pathlib.Path, apk2: pathlib.Path) -> tuple[bool, list[str
             result = "identical"
         else:
             result = "different"
-            offset = whole_file_difference(apk1, facts["apk1"]["size"], apk2, facts["apk2"]["size"])
+            offset = whole_file_difference(
+                apk1, facts["apk1"]["size"], apk2, facts["apk2"]["size"]
+            )
             lines.append(
                 f"reason: whole-file bytes differ at offset {offset} "
                 f"(sizes {facts['apk1']['size']} and {facts['apk2']['size']})"
@@ -407,8 +443,11 @@ def cmake_version_from(build: pathlib.Path) -> str:
         if 'path = file("src/main/cpp/CMakeLists.txt")' not in line:
             continue
         indent = len(line) - len(line.lstrip())
-        for following in lines[index + 1:]:
-            if following.strip().startswith("}") and len(following) - len(following.lstrip()) <= indent:
+        for following in lines[index + 1 :]:
+            if (
+                following.strip().startswith("}")
+                and len(following) - len(following.lstrip()) <= indent
+            ):
                 break
             if "version" in following and '"' in following:
                 return following.split('"')[1]
@@ -423,7 +462,7 @@ def wrapper_version(path: pathlib.Path) -> str:
             url = line.split("=", 1)[1].strip().replace("\\:", ":")
             name = url.rsplit("/", 1)[-1]
             if name.startswith("gradle-"):
-                rest = name[len("gradle-"):]
+                rest = name[len("gradle-") :]
                 for suffix in ("-bin.zip", "-all.zip"):
                     if rest.endswith(suffix):
                         return rest[: -len(suffix)]
@@ -431,7 +470,9 @@ def wrapper_version(path: pathlib.Path) -> str:
     return "unknown"
 
 
-def run_capture(command: list[str], cwd: pathlib.Path | None = None) -> tuple[int, str, str]:
+def run_capture(
+    command: list[str], cwd: pathlib.Path | None = None
+) -> tuple[int, str, str]:
     process = subprocess.run(
         command,
         cwd=None if cwd is None else str(cwd),
@@ -469,7 +510,9 @@ def extract_head(destination: pathlib.Path) -> None:
     process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
         # filter="data" rejects absolute paths, "..", escaping links and device files.
-        with tarfile.open(fileobj=process.stdout, mode="r|") as archive:  # nosemgrep: trailofbits.python.tarfile-extractall-traversal.tarfile-extractall-traversal
+        with (
+            tarfile.open(fileobj=process.stdout, mode="r|") as archive
+        ):  # nosemgrep: trailofbits.python.tarfile-extractall-traversal.tarfile-extractall-traversal
             archive.extractall(destination, filter="data")
     except tarfile.TarError as exc:
         process.kill()
@@ -477,7 +520,9 @@ def extract_head(destination: pathlib.Path) -> None:
         raise RuntimeError(f"git archive HEAD | tar failed: {exc}") from exc
     code = process.wait()
     if code != 0:
-        raise RuntimeError(f"git archive HEAD exited {code}: {process.stderr.read().decode('utf-8', 'replace').strip()}")
+        raise RuntimeError(
+            f"git archive HEAD exited {code}: {process.stderr.read().decode('utf-8', 'replace').strip()}"
+        )
 
 
 def run_build_command(tree: pathlib.Path, label: str) -> float:
@@ -567,7 +612,9 @@ def stop_daemons(tree: pathlib.Path) -> None:
         say("  " + message[-1])
 
 
-def print_manifest(tree: pathlib.Path, local: dict[str, str], head: str, dirty: list[str]) -> None:
+def print_manifest(
+    tree: pathlib.Path, local: dict[str, str], head: str, dirty: list[str]
+) -> None:
     say("inputs:")
     say(f"  source repository: {ROOT.as_posix()}")
     say(f"  source commit: {head}")
@@ -598,7 +645,9 @@ def print_manifest(tree: pathlib.Path, local: dict[str, str], head: str, dirty: 
     else:
         say("  local.properties: absent")
     say(f"  timezone: {time.tzname}")
-    say(f"  locale: {locale.getlocale()} preferred encoding {locale.getpreferredencoding(False)}")
+    say(
+        f"  locale: {locale.getlocale()} preferred encoding {locale.getpreferredencoding(False)}"
+    )
     epoch_day = today_epoch_day()
     say(
         f"  BUILD_EPOCH_DAY at configuration time: {epoch_day} ({epoch_day_date(epoch_day)}), "
@@ -629,7 +678,9 @@ def build_main(keep: bool) -> int:
     exit_code: int | None = None
     try:
         head = git_output("rev-parse", "HEAD").strip()
-        dirty = [line for line in git_output("status", "--porcelain").splitlines() if line]
+        dirty = [
+            line for line in git_output("status", "--porcelain").splitlines() if line
+        ]
         say(f"temp dir: {tree.as_posix()}")
         extract_head(tree)
 
@@ -642,7 +693,9 @@ def build_main(keep: bool) -> int:
                 "assistUserAgent values supply the SDK path and the BuildConfig fields"
             )
         else:
-            say("local.properties: absent in the source checkout; the build has default values")
+            say(
+                "local.properties: absent in the source checkout; the build has default values"
+            )
 
         print_manifest(tree, local, head, dirty)
         payload["commit"] = head
@@ -705,10 +758,18 @@ def build_main(keep: bool) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--build", action="store_true", help="build HEAD twice under C:/tmp and compare")
-    parser.add_argument("--keep", action="store_true", help="keep the temporary build tree")
-    parser.add_argument("apk1", nargs="?", type=pathlib.Path, help="first APK to compare")
-    parser.add_argument("apk2", nargs="?", type=pathlib.Path, help="second APK to compare")
+    parser.add_argument(
+        "--build", action="store_true", help="build HEAD twice under C:/tmp and compare"
+    )
+    parser.add_argument(
+        "--keep", action="store_true", help="keep the temporary build tree"
+    )
+    parser.add_argument(
+        "apk1", nargs="?", type=pathlib.Path, help="first APK to compare"
+    )
+    parser.add_argument(
+        "apk2", nargs="?", type=pathlib.Path, help="second APK to compare"
+    )
     args = parser.parse_args()
     if args.build:
         if args.apk1 is not None or args.apk2 is not None:

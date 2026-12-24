@@ -9,6 +9,7 @@ guess.
 `python tools/security/vrm_credit.py --write` regenerates the Kotlin. `test_vrm_credit.py` proves
 the file matches the model and that the model's bytes are the ones the credit was written for.
 """
+
 import argparse
 import hashlib
 import json
@@ -17,7 +18,18 @@ import struct
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MODEL = ROOT / "app" / "src" / "main" / "assets" / "avatar" / "model.vrm"
-OUT = ROOT / "app" / "src" / "main" / "java" / "app" / "signsetu" / "ui" / "settings" / "AvatarCredit.kt"
+OUT = (
+    ROOT
+    / "app"
+    / "src"
+    / "main"
+    / "java"
+    / "app"
+    / "signsetu"
+    / "ui"
+    / "settings"
+    / "AvatarCredit.kt"
+)
 GLB_MAGIC = b"glTF"
 JSON_CHUNK = 0x4E4F534A
 
@@ -36,7 +48,7 @@ def meta_of(path=MODEL) -> dict:
     chunk_length, chunk_type = struct.unpack_from("<II", data, 12)
     if chunk_type != JSON_CHUNK:
         raise ValueError(f"{path}: first chunk is not JSON")
-    document = json.loads(data[20:20 + chunk_length].decode("utf-8"))
+    document = json.loads(data[20 : 20 + chunk_length].decode("utf-8"))
     try:
         return document["extensions"]["VRMC_vrm"]["meta"]
     except KeyError as error:
@@ -45,16 +57,26 @@ def meta_of(path=MODEL) -> dict:
 
 def credit_fields(meta) -> dict:
     """The fields the credit is built from, or an error naming the one that is missing."""
-    missing = [field for field in ("name", "authors", "licenseUrl", "creditNotation")
-               if not meta.get(field)]
+    missing = [
+        field
+        for field in ("name", "authors", "licenseUrl", "creditNotation")
+        if not meta.get(field)
+    ]
     if missing:
-        raise ValueError(f"VRM meta has no {', '.join(missing)}; credit cannot be generated")
-    if not isinstance(meta["authors"], list) or not all(isinstance(a, str) and a.strip()
-                                                        for a in meta["authors"]):
-        raise ValueError(f"VRM meta authors is not a list of names: {meta['authors']!r}")
+        raise ValueError(
+            f"VRM meta has no {', '.join(missing)}; credit cannot be generated"
+        )
+    if not isinstance(meta["authors"], list) or not all(
+        isinstance(a, str) and a.strip() for a in meta["authors"]
+    ):
+        raise ValueError(
+            f"VRM meta authors is not a list of names: {meta['authors']!r}"
+        )
     url = str(meta["licenseUrl"])
     if url not in LICENCE_NAMES:
-        raise ValueError(f"VRM meta licence {url} has no known name; add it to LICENCE_NAMES")
+        raise ValueError(
+            f"VRM meta licence {url} has no known name; add it to LICENCE_NAMES"
+        )
     authors = [author.strip() for author in meta["authors"]]
     return {
         "title": str(meta["name"]),
@@ -77,8 +99,10 @@ def entry_name(fields) -> str:
 
 
 def text(fields) -> str:
-    return (f"{fields['licence_name']}, {fields['licence_url']}. The model ships unmodified; "
-            f"its metadata requires this credit.")
+    return (
+        f"{fields['licence_name']}, {fields['licence_url']}. The model ships unmodified; "
+        f"its metadata requires this credit."
+    )
 
 
 def render(meta, digest=None) -> str:

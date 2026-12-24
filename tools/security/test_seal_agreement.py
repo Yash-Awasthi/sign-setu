@@ -8,7 +8,13 @@ class FieldsTest(unittest.TestCase):
 
     def test_names_the_fields_both_readers_share(self):
         self.assertEqual(
-            {"session": "abc", "count": "3", "head": "head", "root": "root", "digest": "9474-ca87-91d8-0b9d"},
+            {
+                "session": "abc",
+                "count": "3",
+                "head": "head",
+                "root": "root",
+                "digest": "9474-ca87-91d8-0b9d",
+            },
             seal_agreement.fields_of(self.SEAL),
         )
 
@@ -26,13 +32,21 @@ class CompareTest(unittest.TestCase):
         "root": "root",
         "digest": "9474-ca87-91d8-0b9d",
     }
-    TOOL = {"session": "abc", "count": "3", "head": "head", "root": "root", "digest": "9474-ca87-91d8-0b9d"}
+    TOOL = {
+        "session": "abc",
+        "count": "3",
+        "head": "head",
+        "root": "root",
+        "digest": "9474-ca87-91d8-0b9d",
+    }
 
     def test_agreement_is_silent(self):
         self.assertEqual([], seal_agreement.compare(self.APP, self.TOOL, "valid"))
 
     def test_a_different_chain_head_is_reported(self):
-        problems = seal_agreement.compare(self.APP, dict(self.TOOL, head="other"), "valid")
+        problems = seal_agreement.compare(
+            self.APP, dict(self.TOOL, head="other"), "valid"
+        )
         self.assertEqual(1, len(problems))
         self.assertIn("head", problems[0])
 
@@ -41,22 +55,35 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(1, len(problems))
         self.assertIn("count", problems[0])
 
-    def test_the_off_phone_check_saying_invalid_against_a_matching_app_is_a_disagreement(self):
+    def test_the_off_phone_check_saying_invalid_against_a_matching_app_is_a_disagreement(
+        self,
+    ):
         problems = seal_agreement.compare(self.APP, self.TOOL, "invalid")
         self.assertEqual(1, len(problems))
         self.assertIn("invalid", problems[0])
 
-    def test_an_unsigned_seal_the_off_phone_check_accepts_still_disagrees_with_a_matching_app(self):
-        problems = seal_agreement.compare(dict(self.APP, verdict="UNSIGNED"), self.TOOL, "valid")
+    def test_an_unsigned_seal_the_off_phone_check_accepts_still_disagrees_with_a_matching_app(
+        self,
+    ):
+        problems = seal_agreement.compare(
+            dict(self.APP, verdict="UNSIGNED"), self.TOOL, "valid"
+        )
         self.assertEqual(1, len(problems))
         self.assertIn("UNSIGNED", problems[0])
 
     def test_the_app_finding_differences_where_the_seal_holds_is_a_disagreement(self):
-        problems = seal_agreement.compare(dict(self.APP, verdict="DIFFERS_FROM_DEVICE"), self.TOOL, "valid")
+        problems = seal_agreement.compare(
+            dict(self.APP, verdict="DIFFERS_FROM_DEVICE"), self.TOOL, "valid"
+        )
         self.assertEqual(1, len(problems))
 
     def test_a_signature_valid_verdict_holds_without_the_record(self):
-        self.assertEqual([], seal_agreement.compare(dict(self.APP, verdict="SIGNATURE_VALID"), self.TOOL, "valid"))
+        self.assertEqual(
+            [],
+            seal_agreement.compare(
+                dict(self.APP, verdict="SIGNATURE_VALID"), self.TOOL, "valid"
+            ),
+        )
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ page's per-sign JSON), scored on the words both hold and the reader knows, with 
 
     torch venv: python -s tools/isl/read_back.py BEFORE_DIR AFTER_DIR [OUT.json]
 """
+
 import json
 import pathlib
 import re
@@ -17,7 +18,9 @@ import features  # noqa: E402
 import models  # noqa: E402
 
 FINGERS = (("Thumb", ("Metacarpal", "Proximal", "Distal")),) + tuple(
-    (f, ("Proximal", "Intermediate", "Distal")) for f in ("Index", "Middle", "Ring", "Little"))
+    (f, ("Proximal", "Intermediate", "Distal"))
+    for f in ("Index", "Middle", "Ring", "Little")
+)
 
 
 def hand(frame, bones, side):
@@ -32,12 +35,28 @@ def hand(frame, bones, side):
 def frames(path):
     r = json.loads(path.read_text())
     b = {n: i for i, n in enumerate(r["bones"])}
-    world = np.array(r["world"]).reshape(len(r["world"]), -1, 3)[:, :, :2] * [1, -1]  # image axes, y down
+    world = np.array(r["world"]).reshape(len(r["world"]), -1, 3)[:, :, :2] * [
+        1,
+        -1,
+    ]  # image axes, y down
     n = len(world)
     if n < 2:
         return None
     pose = np.zeros((n, 33, 2))
-    pose[:, 11:17] = world[:, [b[k] for k in ("leftUpperArm", "rightUpperArm", "leftLowerArm", "rightLowerArm", "leftHand", "rightHand")]]
+    pose[:, 11:17] = world[
+        :,
+        [
+            b[k]
+            for k in (
+                "leftUpperArm",
+                "rightUpperArm",
+                "leftLowerArm",
+                "rightLowerArm",
+                "leftHand",
+                "rightHand",
+            )
+        ],
+    ]
     raw = np.zeros((n, models.RAW), np.float32)
     raw[:, models.L] = np.stack([hand(f, b, "left") for f in world]).reshape(n, -1)
     raw[:, models.R] = np.stack([hand(f, b, "right") for f in world]).reshape(n, -1)
@@ -50,31 +69,59 @@ def ranks(folder, model, labels, app):
     cols = [labels.index(w) for w in app]
     rows = []
     for p in sorted(pathlib.Path(folder).glob("isl.*.json")):
-        word = re.sub(r"\s*\[.*?\]|\(.*?\)", "", p.stem[4:].replace("_", " ")).strip().lower()
+        word = (
+            re.sub(r"\s*\[.*?\]|\(.*?\)", "", p.stem[4:].replace("_", " "))
+            .strip()
+            .lower()
+        )
         y = next((i for i, w in enumerate(app) if word == w or word in w.split()), None)
         x = frames(p)
         if y is not None and x is not None:
             rows.append((app[y], y, x))
     with torch.no_grad():
-        lg = model(torch.from_numpy(np.stack([x for *_, x in rows])), torch.ones(len(rows), 1)).double()[:, cols].numpy()
+        lg = (
+            model(
+                torch.from_numpy(np.stack([x for *_, x in rows])),
+                torch.ones(len(rows), 1),
+            )
+            .double()[:, cols]
+            .numpy()
+        )
     return {w: int((l > l[y]).sum()) for (w, y, _), l in zip(rows, lg)}
 
 
 def main(before, after, out=None):
     model, labels, _ = exp.app_model()
     model.eval()
-    app = json.loads((exp.APP_MODELS / "sign_reader.json").read_text(encoding="utf-8"))["labels"]
+    app = json.loads((exp.APP_MODELS / "sign_reader.json").read_text(encoding="utf-8"))[
+        "labels"
+    ]
     a, b = ranks(before, model, labels, app), ranks(after, model, labels, app)
     shared = sorted(set(a) & set(b))
     ra, rb = np.array([a[w] for w in shared]), np.array([b[w] for w in shared])
-    only_a, only_b = int(((ra == 0) & (rb != 0)).sum()), int(((rb == 0) & (ra != 0)).sum())
-    summary = {"words": len(shared),
-               "before": {"top1": round(float((ra == 0).mean()), 3), "top5": round(float((ra < 5).mean()), 3)},
-               "after": {"top1": round(float((rb == 0).mean()), 3), "top5": round(float((rb < 5).mean()), 3)},
-               "before_only": only_a, "after_only": only_b, "p": round(exp.mcnemar(ra == 0, rb == 0), 4)}
+    only_a, only_b = (
+        int(((ra == 0) & (rb != 0)).sum()),
+        int(((rb == 0) & (ra != 0)).sum()),
+    )
+    summary = {
+        "words": len(shared),
+        "before": {
+            "top1": round(float((ra == 0).mean()), 3),
+            "top5": round(float((ra < 5).mean()), 3),
+        },
+        "after": {
+            "top1": round(float((rb == 0).mean()), 3),
+            "top5": round(float((rb < 5).mean()), 3),
+        },
+        "before_only": only_a,
+        "after_only": only_b,
+        "p": round(exp.mcnemar(ra == 0, rb == 0), 4),
+    }
     print(json.dumps(summary, indent=1))
     if out:
-        pathlib.Path(out).write_text(json.dumps({"summary": summary, "before": a, "after": b}, indent=1))
+        pathlib.Path(out).write_text(
+            json.dumps({"summary": summary, "before": a, "after": b}, indent=1)
+        )
 
 
 if __name__ == "__main__":

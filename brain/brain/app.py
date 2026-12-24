@@ -1,4 +1,5 @@
 """The brain's HTTP API. Every route but /healthz needs the pairing token; only private and loopback clients are served."""
+
 import time
 from typing import Annotated
 
@@ -45,8 +46,15 @@ def _messages(raw: list[dict]) -> list[dict]:
     out = []
     for m in raw:
         role, content = m.get("role"), m.get("content")
-        if role not in ROLES or not isinstance(content, str) or len(content) > MAX_PROMPT:
-            raise HTTPException(422, "each message needs a role (system, user or assistant) and text content")
+        if (
+            role not in ROLES
+            or not isinstance(content, str)
+            or len(content) > MAX_PROMPT
+        ):
+            raise HTTPException(
+                422,
+                "each message needs a role (system, user or assistant) and text content",
+            )
         out.append({"role": role, "content": content})
     return out
 
@@ -94,11 +102,25 @@ class GlossIn(BaseModel):
     vocabulary: list[str] | None = Field(None, max_length=6000)
 
 
-def create(secrets: Secrets, asr: Asr, translator: Translator, llm: Llm, limit: RateLimit | None = None,
-           isl: Readers | None = None, inbox: Inbox | None = None, plan_mode: str | None = None) -> FastAPI:
+def create(
+    secrets: Secrets,
+    asr: Asr,
+    translator: Translator,
+    llm: Llm,
+    limit: RateLimit | None = None,
+    isl: Readers | None = None,
+    inbox: Inbox | None = None,
+    plan_mode: str | None = None,
+) -> FastAPI:
     # A model behind an API is large enough to write; a local one names words unless the operator says otherwise.
     plan_mode = plan_mode or ("write" if getattr(llm, "remote", False) else "words")
-    app = FastAPI(title="Sign Setu brain", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(
+        title="Sign Setu brain",
+        version=VERSION,
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+    )
     limit = limit or RateLimit(240, 60.0)
     # Wrong tokens are counted apart: ten a minute is plenty for a typo, far too few to guess 256 bits.
     guesses = RateLimit(10, 60.0)
@@ -135,7 +157,9 @@ def create(secrets: Secrets, asr: Asr, translator: Translator, llm: Llm, limit: 
     async def guard(request: Request, call_next):
         host = request.client.host if request.client else None
         if not client_allowed(host):
-            return JSONResponse({"error": "not on the station network"}, status_code=403)
+            return JSONResponse(
+                {"error": "not on the station network"}, status_code=403
+            )
         # Over iroh every phone arrives from loopback; the bridge names each, so one phone cannot use up another's limit.
         key = host
         if host in ("127.0.0.1", "::1") and request.headers.get(PEER_HEADER):
@@ -143,13 +167,17 @@ def create(secrets: Secrets, asr: Asr, translator: Translator, llm: Llm, limit: 
         if request.url.path != "/healthz":
             # Pieces of a live take come twice a second and are bounded by the take itself, not by this limit;
             # over iroh every phone shares the loopback address, so they would use it up.
-            if not request.url.path.startswith(("/v1/live/", "/v1/archive/")) and not limit.allow(key):
+            if not request.url.path.startswith(
+                ("/v1/live/", "/v1/archive/")
+            ) and not limit.allow(key):
                 return JSONResponse({"error": "too many requests"}, status_code=429)
             if not bearer_ok(request.headers.get("authorization"), secrets.token):
                 # Guesses count per address: a guesser over iroh cannot dodge the limit with fresh endpoint ids.
                 if not guesses.allow(host):
                     return JSONResponse({"error": "too many requests"}, status_code=429)
-                return JSONResponse({"error": "pairing token missing or wrong"}, status_code=401)
+                return JSONResponse(
+                    {"error": "pairing token missing or wrong"}, status_code=401
+                )
         size = request.headers.get("content-length")
         if size:
             if not size.strip().isdigit():
@@ -158,7 +186,9 @@ def create(secrets: Secrets, asr: Asr, translator: Translator, llm: Llm, limit: 
                 return JSONResponse({"error": "request too large"}, status_code=413)
         t0 = time.perf_counter()
         response = await call_next(request)
-        response.headers["Server-Timing"] = f"total;dur={(time.perf_counter() - t0) * 1000:.0f}"
+        response.headers["Server-Timing"] = (
+            f"total;dur={(time.perf_counter() - t0) * 1000:.0f}"
+        )
         response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -169,25 +199,49 @@ def create(secrets: Secrets, asr: Asr, translator: Translator, llm: Llm, limit: 
     @app.get("/v1/status")
     def status():
         # [caps] is what phones may ask for: they send nothing a station has not said it does (docs/18-station.md).
-        caps = {"asr": asr.loaded and up("asr"), "live": asr.loaded and up("asr") and up("live"), "isl": bool(isl) and up("isl"),
-                "llm": llm.available() and up("llm"), "gloss": up("gloss"), "plan": llm.available() and up("llm"), "archive": inbox is not None and up("archive")}
-        return {"asr": asr.loaded, "translation": translator.loaded, "llm": caps["llm"], "llm_model": llm.model, "llm_remote": getattr(llm, "remote", False), "plan_mode": plan_mode, "refused": {"asr": asr.error, "llm": None if caps["llm"] else llm.error},
-                "isl_model": isl.names[0] if isl else None,
-                "isl": isl.status() if isl is not None else {"models": [], "refused": []}, "caps": caps,
-                "face": isl.face_points if isl is not None else [],  # a phone sends these face points and no others
-                "gzip": True}  # the iroh link unpacks gzip bodies; a phone packs only for a station that says so
+        caps = {
+            "asr": asr.loaded and up("asr"),
+            "live": asr.loaded and up("asr") and up("live"),
+            "isl": bool(isl) and up("isl"),
+            "llm": llm.available() and up("llm"),
+            "gloss": up("gloss"),
+            "plan": llm.available() and up("llm"),
+            "archive": inbox is not None and up("archive"),
+        }
+        return {
+            "asr": asr.loaded,
+            "translation": translator.loaded,
+            "llm": caps["llm"],
+            "llm_model": llm.model,
+            "llm_remote": getattr(llm, "remote", False),
+            "plan_mode": plan_mode,
+            "refused": {"asr": asr.error, "llm": None if caps["llm"] else llm.error},
+            "isl_model": isl.names[0] if isl else None,
+            "isl": isl.status() if isl is not None else {"models": [], "refused": []},
+            "caps": caps,
+            "face": isl.face_points if isl is not None else [],  # a phone sends these face points and no others
+            "gzip": True,  # the iroh link unpacks gzip bodies; a phone packs only for a station that says so
+        }
 
     @app.post("/v1/sign")
     def read_sign(body: SignIn):
         """One sign's landmarks to the station reader's likeliest words."""
         if not isl:
-            raise HTTPException(503, detail={"error": "no sign reader on this station", "unavailable": "isl"})
+            raise HTTPException(
+                503,
+                detail={
+                    "error": "no sign reader on this station",
+                    "unavailable": "isl",
+                },
+            )
         try:
             return isl.read(spread_face(body.frames, body.face_points), body.aspect, body.top)
         except ValueError as e:
             raise HTTPException(422, f"bad frames: {e}")
         except LookupError:
-            raise HTTPException(503, detail={"error": "no working sign reader", "unavailable": "isl"})
+            raise HTTPException(
+                503, detail={"error": "no working sign reader", "unavailable": "isl"}
+            )
 
     @app.post("/v1/archive")
     def archive_start(body: ArchiveIn):
@@ -232,7 +286,11 @@ def create(secrets: Secrets, asr: Asr, translator: Translator, llm: Llm, limit: 
         return {"saved": name, "path": str(inbox.folder / name)}
 
     @app.post("/v1/asr")
-    async def recognise(audio: UploadFile = File(...), lang: str | None = Form(None), to: str | None = Form(None)):
+    async def recognise(
+        audio: UploadFile = File(...),
+        lang: str | None = Form(None),
+        to: str | None = Form(None),
+    ):
         data = await audio.read(MAX_BODY + 1)
         if len(data) > MAX_BODY:
             raise HTTPException(413, "audio too long")
@@ -257,7 +315,9 @@ def create(secrets: Secrets, asr: Asr, translator: Translator, llm: Llm, limit: 
     @app.post("/v1/live")
     def live_start(body: LiveIn):
         if not (asr.loaded and up("asr") and up("live")):
-            raise HTTPException(503, detail={"error": "live speech is down", "unavailable": "live"})
+            raise HTTPException(
+                503, detail={"error": "live speech is down", "unavailable": "live"}
+            )
         try:
             return {"id": live.start(body.lang)}
         except OverflowError:
@@ -271,7 +331,9 @@ def create(secrets: Secrets, asr: Asr, translator: Translator, llm: Llm, limit: 
             raise HTTPException(413, "piece too long")
         if not up("live"):
             live.stop(tid)
-            raise HTTPException(503, detail={"error": "live speech is down", "unavailable": "live"})
+            raise HTTPException(
+                503, detail={"error": "live speech is down", "unavailable": "live"}
+            )
         out = live.feed(tid, data)
         if out is None:
             raise HTTPException(404, "no such take")
@@ -293,16 +355,29 @@ def create(secrets: Secrets, asr: Asr, translator: Translator, llm: Llm, limit: 
         except ValueError as e:
             raise HTTPException(422, str(e))
         except Exception as e:  # a model that is missing or will not load: the reason goes back, not a bare 500
-            raise HTTPException(503, detail={"error": f"translation unavailable: {type(e).__name__}: {str(e)[:200]}", "unavailable": "translate"})
+            raise HTTPException(
+                503,
+                detail={
+                    "error": f"translation unavailable: {type(e).__name__}: {str(e)[:200]}",
+                    "unavailable": "translate",
+                },
+            )
         return {"texts": out, "engine": engine}
 
     @app.post("/v1/chat")
     def chat(body: ChatIn):
         if not (llm.available() and up("llm")):
-            raise HTTPException(503, detail={"error": "no local language model", "unavailable": "llm"})
+            raise HTTPException(
+                503, detail={"error": "no local language model", "unavailable": "llm"}
+            )
         messages = _messages(body.messages)
         try:
-            return {"text": masked(llm, body.names, body.details).chat(messages, body.temperature, body.max_tokens), "model": llm.model}
+            return {
+                "text": masked(llm, body.names, body.details).chat(
+                    messages, body.temperature, body.max_tokens
+                ),
+                "model": llm.model,
+            }
         except Exception as e:
             fail("llm", f"{type(e).__name__}: {e}")
 
@@ -311,10 +386,18 @@ def create(secrets: Secrets, asr: Asr, translator: Translator, llm: Llm, limit: 
         """The item among [items] that meets the person's last answer, or (write mode) a short sentence of the model's own
         for the phone to check; both null when nothing fits."""
         if not (llm.available() and up("llm")):
-            raise HTTPException(503, detail={"error": "no local language model", "unavailable": "plan"})
+            raise HTTPException(
+                503, detail={"error": "no local language model", "unavailable": "plan"}
+            )
         try:
-            out = planning.plan(masked(llm, body.names, body.details), [t.model_dump() for t in body.turns], [i.model_dump() for i in body.items],
-                                plan_mode, body.lang, translated)
+            out = planning.plan(
+                masked(llm, body.names, body.details),
+                [t.model_dump() for t in body.turns],
+                [i.model_dump() for i in body.items],
+                plan_mode,
+                body.lang,
+                translated,
+            )
         except Exception as e:
             fail("llm", f"{type(e).__name__}: {e}")
         return {**out, "model": llm.model}
@@ -328,7 +411,11 @@ def create(secrets: Secrets, asr: Asr, translator: Translator, llm: Llm, limit: 
             except ValueError as e:
                 raise HTTPException(422, str(e))
         try:
-            out = glossing.expand(text, body.vocabulary, masked(llm) if llm.available() and up("llm") else None)
+            out = glossing.expand(
+                text,
+                body.vocabulary,
+                masked(llm) if llm.available() and up("llm") else None,
+            )
         except Exception as e:
             # The model's refinement failed: the rules alone still give an order.
             mark("llm", f"{type(e).__name__}: {e}")

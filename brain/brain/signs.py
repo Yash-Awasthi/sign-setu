@@ -18,6 +18,7 @@ Files are watched: a new or changed one loads with no restart; a file that fails
 replaced running. Several readers are merged as on the phone: the first by priority gives the words, and its top is
 marked disputed when another reader is fairly sure of a different word.
 """
+
 import json
 import threading
 import time
@@ -33,6 +34,7 @@ TRAINING_SUFFIXES = (".pt", ".pth", ".ckpt", ".safetensors")
 
 
 # ---- input builders -------------------------------------------------------------------------------------------
+
 
 def _points(flat, n: int, at_least: bool = False) -> np.ndarray | None:
     if flat is None or len(flat) == 0:
@@ -63,7 +65,11 @@ def shoulder98(spec: dict, frames: list[dict], aspect: float) -> np.ndarray | No
             return None
         pts = np.concatenate(hands) * [1.0, ky]
         cx, cy = pts.mean(axis=0)
-        scale = float(np.mean([np.hypot(h[0, 0] - h[9, 0], (h[0, 1] - h[9, 1]) * ky) for h in hands]))
+        scale = float(
+            np.mean(
+                [np.hypot(h[0, 0] - h[9, 0], (h[0, 1] - h[9, 1]) * ky) for h in hands]
+            )
+        )
         with_pose = False
     else:
         shoulders = [p for p in pose if p is not None]
@@ -71,7 +77,14 @@ def shoulder98(spec: dict, frames: list[dict], aspect: float) -> np.ndarray | No
             return None
         cx = float(np.mean([(p[11, 0] + p[12, 0]) / 2 for p in shoulders]))
         cy = float(np.mean([(p[11, 1] + p[12, 1]) / 2 * ky for p in shoulders]))
-        scale = float(np.mean([np.hypot(p[11, 0] - p[12, 0], (p[11, 1] - p[12, 1]) * ky) for p in shoulders]))
+        scale = float(
+            np.mean(
+                [
+                    np.hypot(p[11, 0] - p[12, 0], (p[11, 1] - p[12, 1]) * ky)
+                    for p in shoulders
+                ]
+            )
+        )
         with_pose = True
     if scale < 1e-6:
         return None
@@ -134,18 +147,22 @@ def raw218(spec: dict, frames: list[dict], aspect: float) -> np.ndarray | None:
             out[j, 84:150] = pose[:33].reshape(-1)
             out[j, width - 2] = 1
         if face is not None and np.isfinite(face[face_points]).all():
-            out[j, 150:width - 4] = face[face_points].reshape(-1)
+            out[j, 150 : width - 4] = face[face_points].reshape(-1)
             out[j, width - 1] = 1
     return out
 
 
 BUILDERS = {
     "shoulder98": (lambda spec: 98, shoulder98),
-    "raw218": (lambda spec: 42 + 42 + 66 + 2 * len(spec.get("face_points") or []) + 4, raw218),
+    "raw218": (
+        lambda spec: 42 + 42 + 66 + 2 * len(spec.get("face_points") or []) + 4,
+        raw218,
+    ),
 }
 
 
 # ---- spec -----------------------------------------------------------------------------------------------------
+
 
 class Refused(Exception):
     """A model that is not used, with the reason shown in the status."""
@@ -162,11 +179,19 @@ class Spec:
         self.raw = s
         self.format = s.get("format", 1)
         labels = s.get("labels")
-        if not isinstance(labels, list) or not labels or not all(isinstance(x, str) for x in labels):
+        if (
+            not isinstance(labels, list)
+            or not labels
+            or not all(isinstance(x, str) for x in labels)
+        ):
             raise Refused("spec has no labels list")
         self.labels: list[str] = labels
         self.frames = s.get("frames")
-        if not isinstance(self.frames, int) or self.frames < 2 or self.frames > MAX_FRAMES:
+        if (
+            not isinstance(self.frames, int)
+            or self.frames < 2
+            or self.frames > MAX_FRAMES
+        ):
             raise Refused("spec frames must be a whole number from 2 to 600")
         try:
             self.temperature = float(s.get("temperature", 1.0))
@@ -176,24 +201,37 @@ class Spec:
             raise Refused("spec temperature must be above 0")
         self.input = s.get("input") or {1: "shoulder98", 3: "raw218"}.get(self.format)
         if self.input is None:
-            raise Refused(f"spec format {self.format} names no input builder (set \"input\")")
+            raise Refused(
+                f'spec format {self.format} names no input builder (set "input")'
+            )
         if self.input not in BUILDERS:
-            raise Refused(f"unknown input builder {self.input!r} (known: {', '.join(BUILDERS)})")
+            raise Refused(
+                f"unknown input builder {self.input!r} (known: {', '.join(BUILDERS)})"
+            )
         if self.input == "raw218":
             fp = s.get("face_points")
-            if not isinstance(fp, list) or not fp or not all(isinstance(i, int) and 0 <= i < 468 for i in fp):
-                raise Refused("input raw218 needs face_points, a list of face landmark numbers")
+            if (
+                not isinstance(fp, list)
+                or not fp
+                or not all(isinstance(i, int) and 0 <= i < 468 for i in fp)
+            ):
+                raise Refused(
+                    "input raw218 needs face_points, a list of face landmark numbers"
+                )
         width, self.build = BUILDERS[self.input]
         self.features = width(s)
         declared = s.get("features", s.get("raw"))
         if declared is not None and declared != self.features:
-            raise Refused(f"spec says {declared} features per frame, builder {self.input} gives {self.features}")
+            raise Refused(
+                f"spec says {declared} features per frame, builder {self.input} gives {self.features}"
+            )
         self.priority = s.get("priority", 0)
         if not isinstance(self.priority, (int, float)):
             raise Refused("spec priority is not a number")
 
 
 # ---- backends -------------------------------------------------------------------------------------------------
+
 
 class Reader:
     """One model: its spec and a way to turn the built input into class scores."""
@@ -204,7 +242,9 @@ class Reader:
         self.format = spec.format
         self.lock = threading.Lock()
 
-    def logits(self, x: np.ndarray, aspect: float) -> np.ndarray:  # pragma: no cover - set by each backend
+    def logits(
+        self, x: np.ndarray, aspect: float
+    ) -> np.ndarray:  # pragma: no cover - set by each backend
         raise NotImplementedError
 
     def close(self) -> None:
@@ -224,9 +264,13 @@ class Reader:
 
     def check(self) -> None:
         """Runs the model once on zeros so a broken one is refused now, not on a child's first sign."""
-        z = self.logits(np.zeros((self.spec.frames, self.spec.features), np.float32), 1.0)
+        z = self.logits(
+            np.zeros((self.spec.frames, self.spec.features), np.float32), 1.0
+        )
         if np.asarray(z).size != len(self.labels):
-            raise Refused(f"model gives {np.asarray(z).size} scores, spec lists {len(self.labels)} labels")
+            raise Refused(
+                f"model gives {np.asarray(z).size} scores, spec lists {len(self.labels)} labels"
+            )
 
 
 def _build(spec: Spec, frames: list[dict], aspect: float):
@@ -258,13 +302,15 @@ class Format1(Reader):
             raise Refused("format 1 hidden must be 1 to 4096 and kernel 1 to 31")
         n, f = len(spec.labels), spec.features
         raw = weights.read_bytes()
-        flat = np.frombuffer(raw, "<f2" if s.get("dtype", "float32") == "float16" else "<f4").astype(np.float32)
+        flat = np.frombuffer(
+            raw, "<f2" if s.get("dtype", "float32") == "float16" else "<f4"
+        ).astype(np.float32)
         sizes = [h * f, h, h * h * k, h, h * h * k, h, n * 2 * h, n]
         if sum(sizes) != flat.size:
             raise Refused("weights do not match the spec")
         parts, at = [], 0
         for size in sizes:
-            parts.append(flat[at:at + size])
+            parts.append(flat[at : at + size])
             at += size
         self.embed_w, self.embed_b = parts[0].reshape(h, f), parts[1]
         self.conv1_w, self.conv1_b = parts[2].reshape(h, h, k), parts[3]
@@ -284,7 +330,7 @@ def _conv_relu(x: np.ndarray, w: np.ndarray, b: np.ndarray) -> np.ndarray:
     h, t = x.shape
     k = w.shape[2]
     pad = np.pad(x, ((0, 0), (k // 2, k // 2)))
-    cols = np.stack([pad[:, q:q + t] for q in range(k)], axis=2)  # (in, t, k)
+    cols = np.stack([pad[:, q : q + t] for q in range(k)], axis=2)  # (in, t, k)
     return np.maximum(np.einsum("oik,itk->ot", w, cols) + b[:, None], 0)
 
 
@@ -294,20 +340,30 @@ class _Graph(Reader):
     def _fit(self, shapes: list[list], out_shape: list) -> None:
         spec = self.spec
         main = [i for i, s in enumerate(shapes) if len(s) == 3]
-        if len(main) != 1 or len(shapes) - 1 != len([s for s in shapes if len(s) != 3]) or len(shapes) > 2:
-            raise Refused(f"model inputs {shapes} are not one (1, frames, features) and at most one aspect")
+        if (
+            len(main) != 1
+            or len(shapes) - 1 != len([s for s in shapes if len(s) != 3])
+            or len(shapes) > 2
+        ):
+            raise Refused(
+                f"model inputs {shapes} are not one (1, frames, features) and at most one aspect"
+            )
         self.main = main[0]
         self.has_aspect = len(shapes) == 2
         _, t, f = shapes[self.main]
         if isinstance(f, int) and f != spec.features:
-            raise Refused(f"model takes {f} features per frame, builder {spec.input} gives {spec.features}")
+            raise Refused(
+                f"model takes {f} features per frame, builder {spec.input} gives {spec.features}"
+            )
         if isinstance(t, int) and t != spec.frames:
             raise Refused(f"model takes {t} frames, spec says {spec.frames}")
         if self.has_aspect is False and spec.input == "raw218":
             raise Refused("builder raw218 needs the model's aspect input")
         n = out_shape[-1]
         if isinstance(n, int) and n != len(spec.labels):
-            raise Refused(f"model gives {n} scores, spec lists {len(spec.labels)} labels")
+            raise Refused(
+                f"model gives {n} scores, spec lists {len(spec.labels)} labels"
+            )
 
 
 class LiteRt(_Graph):
@@ -317,9 +373,13 @@ class LiteRt(_Graph):
             try:
                 from ai_edge_litert.interpreter import Interpreter
             except ImportError:
-                from tflite_runtime.interpreter import Interpreter  # the older package name
+                from tflite_runtime.interpreter import (
+                    Interpreter,
+                )  # the older package name
         except ImportError:
-            raise Refused("the LiteRT package (ai-edge-litert) is not installed on this station")
+            raise Refused(
+                "the LiteRT package (ai-edge-litert) is not installed on this station"
+            )
         try:
             self.interp = Interpreter(model_path=str(path))
             self.interp.allocate_tensors()
@@ -327,7 +387,10 @@ class LiteRt(_Graph):
             raise Refused(f"LiteRT cannot load the file ({type(e).__name__}: {e})")
         self.ins = self.interp.get_input_details()
         self.out = self.interp.get_output_details()
-        self._fit([[int(d) for d in i["shape"]] for i in self.ins], [int(d) for d in self.out[0]["shape"]])
+        self._fit(
+            [[int(d) for d in i["shape"]] for i in self.ins],
+            [int(d) for d in self.out[0]["shape"]],
+        )
 
     def logits(self, x, aspect):
         for i, d in enumerate(self.ins):
@@ -350,7 +413,9 @@ class Onnx(_Graph):
         except ImportError:
             raise Refused("onnxruntime is not installed on this station")
         try:
-            self.session = ort.InferenceSession(str(path), providers=_providers(ort.get_available_providers()))
+            self.session = ort.InferenceSession(
+                str(path), providers=_providers(ort.get_available_providers())
+            )
         except Exception as e:
             raise Refused(f"onnxruntime cannot load the file ({type(e).__name__}: {e})")
         ins, outs = self.session.get_inputs(), self.session.get_outputs()
@@ -360,7 +425,11 @@ class Onnx(_Graph):
     def logits(self, x, aspect):
         feed = {}
         for i, name in enumerate(self.names):
-            feed[name] = x[None].astype(np.float32) if i == self.main else np.array([[aspect]], np.float32)
+            feed[name] = (
+                x[None].astype(np.float32)
+                if i == self.main
+                else np.array([[aspect]], np.float32)
+            )
         return self.session.run(None, feed)[0]
 
 
@@ -368,7 +437,9 @@ def load_reader(model: Path) -> Reader:
     """Opens one model file with its spec, or raises Refused with the reason."""
     suffix = model.suffix.lower()
     if suffix in TRAINING_SUFFIXES:
-        raise Refused(f"{suffix} is a training checkpoint: export it to ONNX (.onnx) with its spec file")
+        raise Refused(
+            f"{suffix} is a training checkpoint: export it to ONNX (.onnx) with its spec file"
+        )
     spec_path = model.with_suffix(".json")
     if not spec_path.exists():
         raise Refused(f"no spec file {spec_path.name} beside it")
@@ -394,6 +465,7 @@ def load_reader(model: Path) -> Reader:
 
 
 # ---- the set of readers ---------------------------------------------------------------------------------------
+
 
 def load_word_map(path: Path) -> set[str] | None:
     """The labels the app links to its own words or picture cards (sign_words.json); None when there is no map."""
@@ -447,8 +519,11 @@ class Readers:
     def scan(self) -> None:
         # A folder that was removed holds no models: its readers end with it, and the folder is made again.
         self.folder.mkdir(parents=True, exist_ok=True)
-        files = {p.name: p for p in self.folder.iterdir()
-                 if p.is_file() and p.suffix.lower() in MODEL_SUFFIXES + TRAINING_SUFFIXES}
+        files = {
+            p.name: p
+            for p in self.folder.iterdir()
+            if p.is_file() and p.suffix.lower() in MODEL_SUFFIXES + TRAINING_SUFFIXES
+        }
         now = time.time()
         changed = False
         for name in list(self._loaded):
@@ -467,16 +542,25 @@ class Readers:
                 st, ss = path.stat(), (spec.stat() if spec.exists() else None)
             except OSError:
                 continue
-            sig = (st.st_mtime_ns, st.st_size, ss.st_mtime_ns if ss else 0, ss.st_size if ss else 0)
+            sig = (
+                st.st_mtime_ns,
+                st.st_size,
+                ss.st_mtime_ns if ss else 0,
+                ss.st_size if ss else 0,
+            )
             if now - max(st.st_mtime, ss.st_mtime if ss else 0) < self.SETTLE:
                 continue
-            if (name in self._loaded and self._loaded[name][0] == sig) or (name in self._refused and self._refused[name][0] == sig):
+            if (name in self._loaded and self._loaded[name][0] == sig) or (
+                name in self._refused and self._refused[name][0] == sig
+            ):
                 continue
             try:
                 reader = load_reader(path)
             except Refused as e:
                 self._refused[name] = (sig, str(e))
-                kept = " (the earlier file keeps running)" if name in self._loaded else ""
+                kept = (
+                    " (the earlier file keeps running)" if name in self._loaded else ""
+                )
                 self.log(f"Sign reader {name} refused: {e}{kept}")
                 continue
             except Exception as e:
@@ -491,8 +575,18 @@ class Readers:
             self._refused.pop(name, None)
             missing = self._missing(reader)
             reader.missing = None if missing is None else len(missing)
-            note = "" if missing is None else (f"; {len(missing)} words not in the app's word map" if missing else "; all words in the app's word map")
-            self.log(f"Sign reader {reader.name} loaded: {len(reader.labels)} words{note}")
+            note = (
+                ""
+                if missing is None
+                else (
+                    f"; {len(missing)} words not in the app's word map"
+                    if missing
+                    else "; all words in the app's word map"
+                )
+            )
+            self.log(
+                f"Sign reader {reader.name} loaded: {len(reader.labels)} words{note}"
+            )
             changed = True
         if changed:
             self._rebuild()
@@ -505,12 +599,17 @@ class Readers:
                     del self._loaded[name]
                     self._refused[name] = (sig, f"failed while reading: {why}")
         reader.close()
-        self.log(f"Sign reader {reader.name} failed while reading ({why}); not used until its file changes")
+        self.log(
+            f"Sign reader {reader.name} failed while reading ({why}); not used until its file changes"
+        )
         self._rebuild()
 
     def _rebuild(self) -> None:
         with self._lock:
-            order = sorted((r for _, r in self._loaded.values()), key=lambda r: (-r.spec.priority, r.name))
+            order = sorted(
+                (r for _, r in self._loaded.values()),
+                key=lambda r: (-r.spec.priority, r.name),
+            )
             self._order = order
 
     def _missing(self, reader: Reader) -> list[str] | None:
@@ -541,9 +640,17 @@ class Readers:
                 seconds.append((r.name, got[0]))
         if first is None:
             raise LookupError("every sign reader failed")
-        out = {"guesses": guesses, "model": first.name, "models": [r.name for r in order]}
+        out = {
+            "guesses": guesses,
+            "model": first.name,
+            "models": [r.name for r in order],
+        }
         if guesses:
-            disputing = [(n, g) for n, g in seconds if g["word"] != guesses[0]["word"] and g["score"] >= OTHER_SURE]
+            disputing = [
+                (n, g)
+                for n, g in seconds
+                if g["word"] != guesses[0]["word"] and g["score"] >= OTHER_SURE
+            ]
             if disputing:
                 guesses[0]["disputed"] = True
                 out["disputed_by"] = [{"model": n, **g} for n, g in disputing]
@@ -552,7 +659,18 @@ class Readers:
     def status(self) -> dict:
         models = []
         for r in self._order:
-            models.append({"name": r.name, "file": r.file, "format": r.format, "input": r.spec.input, "words": len(r.labels),
-                           "missing_from_app": getattr(r, "missing", None), "priority": r.spec.priority})
-        refused = [{"file": f, "reason": why} for f, (_, why) in sorted(self._refused.items())]
+            models.append(
+                {
+                    "name": r.name,
+                    "file": r.file,
+                    "format": r.format,
+                    "input": r.spec.input,
+                    "words": len(r.labels),
+                    "missing_from_app": getattr(r, "missing", None),
+                    "priority": r.spec.priority,
+                }
+            )
+        refused = [
+            {"file": f, "reason": why} for f, (_, why) in sorted(self._refused.items())
+        ]
         return {"models": models, "refused": refused}

@@ -5,6 +5,7 @@
 `docs/README.md` state both for a person setting up a checkout. This script holds the expected
 pair and fails when any of those places, or the SDK this machine has installed, disagrees.
 """
+
 import argparse
 import os
 import pathlib
@@ -48,9 +49,13 @@ def sdk_root(sdk: pathlib.Path | None | object = ENV_SDK) -> pathlib.Path | None
 def ndk_version(build: pathlib.Path | None = None) -> str:
     """The single `ndkVersion = "..."` of a build script."""
     build = BUILD if build is None else build
-    found = re.findall(r'(?m)^\s*ndkVersion\s*=\s*"([^"]+)"', build.read_text(encoding="utf-8"))
+    found = re.findall(
+        r'(?m)^\s*ndkVersion\s*=\s*"([^"]+)"', build.read_text(encoding="utf-8")
+    )
     if len(found) != 1:
-        raise ValueError(f"{label(build)}: {len(found)} ndkVersion assignments, expected one")
+        raise ValueError(
+            f"{label(build)}: {len(found)} ndkVersion assignments, expected one"
+        )
     return found[0]
 
 
@@ -63,8 +68,11 @@ def cmake_version(build: pathlib.Path | None = None) -> str:
             continue
         indent = len(line) - len(line.lstrip())
         block = [line]
-        for following in lines[i + 1:]:
-            if following.strip().startswith("}") and len(following) - len(following.lstrip()) <= indent:
+        for following in lines[i + 1 :]:
+            if (
+                following.strip().startswith("}")
+                and len(following) - len(following.lstrip()) <= indent
+            ):
                 break
             block.append(following)
         found = re.findall(r'\bversion\s*=\s*"([^"]+)"', "\n".join(block))
@@ -82,9 +90,13 @@ def cmake_minimum(cmake_lists: pathlib.Path | None = None) -> str:
     """The version `cmake_minimum_required(VERSION ...)` asks for."""
     cmake_lists = CMAKE_LISTS if cmake_lists is None else cmake_lists
     text = cmake_lists.read_text(encoding="utf-8")
-    found = re.findall(r"cmake_minimum_required\(\s*VERSION\s+([0-9]+(?:\.[0-9]+)*)\s*\)", text)
+    found = re.findall(
+        r"cmake_minimum_required\(\s*VERSION\s+([0-9]+(?:\.[0-9]+)*)\s*\)", text
+    )
     if len(found) != 1:
-        raise ValueError(f"{label(cmake_lists)}: {len(found)} cmake_minimum_required calls, expected one")
+        raise ValueError(
+            f"{label(cmake_lists)}: {len(found)} cmake_minimum_required calls, expected one"
+        )
     return found[0]
 
 
@@ -107,7 +119,9 @@ def check(
         errors.append(str(exc))
     else:
         if ndk != EXPECTED_NDK:
-            errors.append(f'{label(build)}: ndkVersion is "{ndk}" but expected "{EXPECTED_NDK}"')
+            errors.append(
+                f'{label(build)}: ndkVersion is "{ndk}" but expected "{EXPECTED_NDK}"'
+            )
 
     try:
         cmake = cmake_version(build)
@@ -115,7 +129,9 @@ def check(
         errors.append(str(exc))
     else:
         if cmake != EXPECTED_CMAKE:
-            errors.append(f'{label(build)}: cmake version is "{cmake}" but expected "{EXPECTED_CMAKE}"')
+            errors.append(
+                f'{label(build)}: cmake version is "{cmake}" but expected "{EXPECTED_CMAKE}"'
+            )
 
     try:
         minimum = cmake_minimum(cmake_lists)
@@ -124,7 +140,7 @@ def check(
     else:
         if version_tuple(minimum) > version_tuple(EXPECTED_CMAKE):
             errors.append(
-                f'{label(cmake_lists)}: cmake_minimum_required is {minimum} '
+                f"{label(cmake_lists)}: cmake_minimum_required is {minimum} "
                 f'but expected at most "{EXPECTED_CMAKE}"'
             )
 
@@ -141,19 +157,30 @@ def check(
     if root is not None:
         for kind, version in (("ndk", EXPECTED_NDK), ("cmake", EXPECTED_CMAKE)):
             if not (root / kind / version).is_dir():
-                errors.append(f'{root.as_posix()}: missing {kind} directory for expected version "{version}"')
+                errors.append(
+                    f'{root.as_posix()}: missing {kind} directory for expected version "{version}"'
+                )
 
     return errors
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--build", type=pathlib.Path, help="build script to read (default: app/build.gradle.kts)")
-    parser.add_argument("--cmake-lists", type=pathlib.Path, help="CMakeLists.txt to read")
+    parser.add_argument(
+        "--build",
+        type=pathlib.Path,
+        help="build script to read (default: app/build.gradle.kts)",
+    )
+    parser.add_argument(
+        "--cmake-lists", type=pathlib.Path, help="CMakeLists.txt to read"
+    )
     parser.add_argument("--readme", type=pathlib.Path, help="top-level README to read")
     parser.add_argument("--docs", type=pathlib.Path, help="docs/README.md to read")
     parser.add_argument(
-        "--sdk", type=pathlib.Path, default=ENV_SDK, help="SDK root (default: $ANDROID_HOME or $ANDROID_SDK_ROOT)"
+        "--sdk",
+        type=pathlib.Path,
+        default=ENV_SDK,
+        help="SDK root (default: $ANDROID_HOME or $ANDROID_SDK_ROOT)",
     )
     args = parser.parse_args()
     errors = check(args.build, args.cmake_lists, args.readme, args.docs, args.sdk)

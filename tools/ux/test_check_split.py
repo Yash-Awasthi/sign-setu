@@ -33,10 +33,19 @@ class SplitTest(unittest.TestCase):
 
     def test_a_missing_surface_is_reported(self):
         bad = check_split.problems(THEME, DOC, Path(self.tmp()))
-        self.assertIn("app/src/main/java/app/signsetu/ui/session/Stage.kt: named in the split table but missing", bad)
+        self.assertIn(
+            "app/src/main/java/app/signsetu/ui/session/Stage.kt: named in the split table but missing",
+            bad,
+        )
 
     def test_the_real_theme_and_doc_agree(self):
-        self.assertEqual([], check_split.problems(check_split.THEME.read_text(encoding="utf-8"), check_split.DOC.read_text(encoding="utf-8")))
+        self.assertEqual(
+            [],
+            check_split.problems(
+                check_split.THEME.read_text(encoding="utf-8"),
+                check_split.DOC.read_text(encoding="utf-8"),
+            ),
+        )
 
     def tmp(self) -> str:
         import tempfile

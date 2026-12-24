@@ -1,4 +1,5 @@
 """Top-1 and top-3 of word-reader checkpoints on a held-out signer split."""
+
 import pickle
 import sys
 
@@ -10,10 +11,14 @@ from train import SignNet, batch, evaluate
 def main(cache_path: str, split: str, models: list) -> None:
     cache = pickle.load(open(cache_path, "rb"))
     for path in models:
-        ckpt = torch.load(path, weights_only=True)  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
+        ckpt = torch.load(
+            path, weights_only=True
+        )  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
         labels = ckpt["labels"]
         index = {l: i for i, l in enumerate(labels)}
-        test = [s for s in cache["samples"] if s["split"] == split and s["label"] in index]
+        test = [
+            s for s in cache["samples"] if s["split"] == split and s["label"] in index
+        ]
         model = SignNet(len(labels))
         model.load_state_dict(ckpt["state"])
         x = batch(test, cache["aspect"])

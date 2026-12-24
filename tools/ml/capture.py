@@ -7,6 +7,7 @@ Same rules as the app: a hand moves when its points travel faster than still_spe
 average; a sign closes after pause_ms without movement, needs min_ms and 3 moving frames, and a short drop of both
 wrists to below the shoulders is the arms returning to rest, not a sign.
 """
+
 import itertools
 import json
 import pathlib
@@ -33,14 +34,20 @@ def segments(x, aspect, still_speed, pause_ms, min_ms):
     moved = np.zeros(len(x), bool)
     for sl, k in ((L, 0), (R, 1)):
         pts, seen = hand(x, sl, k)
-        step = np.r_[0, np.linalg.norm(np.diff(pts, axis=0), axis=2).mean(1)] / (FRAME_MS / 1000)
+        step = np.r_[0, np.linalg.norm(np.diff(pts, axis=0), axis=2).mean(1)] / (
+            FRAME_MS / 1000
+        )
         appear = seen & ~np.r_[False, seen[:-1]]
         moved |= seen & ((step > still_speed) | appear)
     pose = x[:, P].reshape(len(x), 33, 2)
     out, start, last, active = [], -1, -1, 0
 
     def dropping(a, b):
-        if t[b] - t[a] > RETRACT_MAX_MS or x[b, PRES.start + 2] <= 0 or x[a, PRES.start + 2] <= 0:
+        if (
+            t[b] - t[a] > RETRACT_MAX_MS
+            or x[b, PRES.start + 2] <= 0
+            or x[a, PRES.start + 2] <= 0
+        ):
             return False
         e = pose[b]
         width = np.hypot(e[11, 0] - e[12, 0], (e[11, 1] - e[12, 1]) / aspect)
@@ -78,7 +85,14 @@ def match(segs, spans):
     """One-to-one by overlap: unmatched segments are insertions, unmatched signs deletions."""
     used, hit = set(), 0
     for a, b in spans:
-        best = max(((min(b, e) - max(a, s), j) for j, (s, e) in enumerate(segs) if j not in used), default=(0, -1))
+        best = max(
+            (
+                (min(b, e) - max(a, s), j)
+                for j, (s, e) in enumerate(segs)
+                if j not in used
+            ),
+            default=(0, -1),
+        )
         if best[0] > 0:
             used.add(best[1])
             hit += 1
@@ -86,7 +100,9 @@ def match(segs, spans):
 
 
 def load(split):
-    return np.load(STITCH / f"{split}.npy", mmap_mode="r"), json.loads((STITCH / f"{split}.json").read_text(encoding="utf-8"))
+    return np.load(STITCH / f"{split}.npy", mmap_mode="r"), json.loads(
+        (STITCH / f"{split}.json").read_text(encoding="utf-8")
+    )
 
 
 def rates(split, knobs):
@@ -94,7 +110,7 @@ def rates(split, knobs):
     ins = dele = signs = 0
     per = []
     for m in meta:
-        x = np.asarray(raw[m["start"]:m["start"] + m["length"]])
+        x = np.asarray(raw[m["start"] : m["start"] + m["length"]])
         i, d = match(segments(x, m["aspect"], **knobs), m["spans"])
         ins, dele, signs = ins + i, dele + d, signs + len(m["spans"])
         per.append((m["intent"], i, d, len(m["spans"])))
@@ -103,17 +119,46 @@ def rates(split, knobs):
 
 def main(a):
     if a[0] == "tune":
-        grid = [dict(zip(APP, v)) for v in itertools.product([0.2, 0.3, 0.4, 0.5], [250, 300, 400, 500, 700], [100, 200, 300])]
+        grid = [
+            dict(zip(APP, v))
+            for v in itertools.product(
+                [0.2, 0.3, 0.4, 0.5], [250, 300, 400, 500, 700], [100, 200, 300]
+            )
+        ]
         res = sorted(((sum(rates("val", g)[:2]), g) for g in grid), key=lambda r: r[0])
         best = res[0][1]
         (STITCH / "capture_knobs.json").write_text(json.dumps(best), encoding="utf-8")
         app = rates("val", APP)
-        print(json.dumps({"tuned": best, "val_ins_del": rates("val", best)[:2], "app_val_ins_del": app[:2]}), flush=True)
+        print(
+            json.dumps(
+                {
+                    "tuned": best,
+                    "val_ins_del": rates("val", best)[:2],
+                    "app_val_ins_del": app[:2],
+                }
+            ),
+            flush=True,
+        )
     else:
         split = a[a.index("--split") + 1] if "--split" in a else "test"
-        knobs = json.loads((STITCH / "capture_knobs.json").read_text()) if (STITCH / "capture_knobs.json").exists() else APP
+        knobs = (
+            json.loads((STITCH / "capture_knobs.json").read_text())
+            if (STITCH / "capture_knobs.json").exists()
+            else APP
+        )
         ins, dele, per = rates(split, knobs)
-        print(json.dumps({"split": split, "knobs": knobs, "insertion": ins, "deletion": dele, "sentences": len(per)}), flush=True)
+        print(
+            json.dumps(
+                {
+                    "split": split,
+                    "knobs": knobs,
+                    "insertion": ins,
+                    "deletion": dele,
+                    "sentences": len(per),
+                }
+            ),
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

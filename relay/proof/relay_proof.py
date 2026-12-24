@@ -11,6 +11,7 @@ the relay. Both sides then exchange a known sentence; the capture must contain t
 
   python relay_proof.py <relay_port> <proxy_port> <capture.txt>
 """
+
 import asyncio
 import datetime
 import itertools
@@ -23,7 +24,7 @@ ALPN = b"signsetu/brain/1"
 SK_SERVER = bytes(range(1, 33))
 SK_CLIENT = bytes(range(101, 133))
 CANARY = b"SIGN-SETU-CANARY-4b9f2d"
-SENTENCE = (CANARY + b": the station said this sentence, the relay must not read it. ")
+SENTENCE = CANARY + b": the station said this sentence, the relay must not read it. "
 PAYLOAD = (SENTENCE * 40)[:4096]
 REPLY = b"REPLY-d7a1: the brain heard it."
 
@@ -37,7 +38,9 @@ async def tee(listen_host, listen_port, target_host, target_port, out):
                 chunk = await reader.read(65536)
                 if not chunk:
                     break
-                out.write(f"{datetime.datetime.now().isoformat(timespec='microseconds')} {tag} {len(chunk)}\n")
+                out.write(
+                    f"{datetime.datetime.now().isoformat(timespec='microseconds')} {tag} {len(chunk)}\n"
+                )
                 out.write(chunk.hex() + "\n")
                 out.flush()
                 writer.write(chunk)
@@ -62,13 +65,18 @@ async def tee(listen_host, listen_port, target_host, target_port, out):
         await asyncio.gather(pipe(cr, sw, f"c{n}:C->R"), pipe(sr, cw, f"c{n}:R->C"))
 
     server = await asyncio.start_server(handle, listen_host, listen_port)
-    print(f"proxy: {listen_host}:{listen_port} -> {target_host}:{target_port}", flush=True)
+    print(
+        f"proxy: {listen_host}:{listen_port} -> {target_host}:{target_port}", flush=True
+    )
     return server
 
 
 async def main():
     if len(sys.argv) != 4:
-        print("usage: relay_proof.py <relay_port> <proxy_port> <capture.txt>", file=sys.stderr)
+        print(
+            "usage: relay_proof.py <relay_port> <proxy_port> <capture.txt>",
+            file=sys.stderr,
+        )
         return 2
     relay_port, proxy_port, capture = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
     iroh.set_log_level(iroh.LogLevel.OFF)
@@ -77,10 +85,19 @@ async def main():
     url = f"http://127.0.0.1:{proxy_port}"
     mode = iroh.RelayMode.custom_from_urls([url])
 
-    server = await iroh.Endpoint.bind(iroh.EndpointOptions(
-        preset=iroh.preset_minimal(), secret_key=SK_SERVER, alpns=[ALPN], relay_mode=mode))
-    client = await iroh.Endpoint.bind(iroh.EndpointOptions(
-        preset=iroh.preset_minimal(), secret_key=SK_CLIENT, relay_mode=mode))
+    server = await iroh.Endpoint.bind(
+        iroh.EndpointOptions(
+            preset=iroh.preset_minimal(),
+            secret_key=SK_SERVER,
+            alpns=[ALPN],
+            relay_mode=mode,
+        )
+    )
+    client = await iroh.Endpoint.bind(
+        iroh.EndpointOptions(
+            preset=iroh.preset_minimal(), secret_key=SK_CLIENT, relay_mode=mode
+        )
+    )
     print("brain endpoint id", server.id(), flush=True)
     print("phone endpoint id", client.id(), flush=True)
     # The relay is only a fallback path here; wait for it, but a missed online check is not fatal.
@@ -96,18 +113,32 @@ async def main():
         conn = await (await incoming.accept()).connect()
         bi = await conn.accept_bi()
         data = await bi.recv().read_exact(len(PAYLOAD))
-        print("brain received", len(data), "bytes; marker present:", CANARY in data, flush=True)
+        print(
+            "brain received",
+            len(data),
+            "bytes; marker present:",
+            CANARY in data,
+            flush=True,
+        )
         await bi.send().write_all(REPLY)
         await bi.send().finish()
         got.set_result(True)
 
     task = asyncio.create_task(serve())
     # No direct address in the address: the dial has to go through the relay.
-    conn = await asyncio.wait_for(client.connect(iroh.EndpointAddr(server.id(), url, []), ALPN), 20)
+    conn = await asyncio.wait_for(
+        client.connect(iroh.EndpointAddr(server.id(), url, []), ALPN), 20
+    )
     bi = await conn.open_bi()
     await bi.send().write_all(PAYLOAD)
     reply = await bi.recv().read_exact(len(REPLY))
-    print("phone received", len(reply), "bytes; marker present:", CANARY in reply, flush=True)
+    print(
+        "phone received",
+        len(reply),
+        "bytes; marker present:",
+        CANARY in reply,
+        flush=True,
+    )
     await asyncio.wait_for(got, 10)
     paths = [p for p in conn.paths()]
     for p in paths:

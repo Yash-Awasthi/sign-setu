@@ -7,6 +7,7 @@ Words after that are shown as tentative. Committed audio is cut from the buffer 
 short however long the person talks. The end of speech is a run of silence after speech, found by the VAD that
 faster-whisper ships. Audio lives only in memory and is dropped when the take stops or goes idle.
 """
+
 import secrets
 import threading
 import time
@@ -34,23 +35,31 @@ _VAD = VadOptions(min_silence_duration_ms=300, speech_pad_ms=100)
 
 def _norm(w: str) -> str:
     # Punctuation and case only: stripping marks would merge different Indic words.
-    return "".join(c for c in w.casefold() if not unicodedata.category(c).startswith(("P", "S")))
+    return "".join(
+        c for c in w.casefold() if not unicodedata.category(c).startswith(("P", "S"))
+    )
 
 
-def _after(committed: list[str], end: float, words: list[tuple[float, float, str]]) -> list[tuple[float, float, str]]:
+def _after(
+    committed: list[str], end: float, words: list[tuple[float, float, str]]
+) -> list[tuple[float, float, str]]:
     """The words of a pass that follow the committed ones. Whisper's word times shift between passes, and stretch at
     the edges of the audio, so a cut by time alone drops or repeats words at the seam. The committed tail is found in
     the pass by its text instead, nearest the committed end; time is the fallback when the text is not there."""
     said = [_norm(w) for _, _, w in words]
     tail = [_norm(w) for w in committed[-4:]]
     for n in range(len(tail), 0, -1):
-        hits = [i for i in range(len(words) - n + 1) if said[i:i + n] == tail[-n:]]
+        hits = [i for i in range(len(words) - n + 1) if said[i : i + n] == tail[-n:]]
         # Only near where the committed words ended: a like phrase later on ("is your mother nearby? is your father
         # nearby?") would skip the words between. One word alone matches too easily, so it must be closer still.
-        hits = [i for i in hits if abs(words[i + n - 1][1] - end) < (2 * SEAM if n > 1 else SEAM)]
+        hits = [
+            i
+            for i in hits
+            if abs(words[i + n - 1][1] - end) < (2 * SEAM if n > 1 else SEAM)
+        ]
         if hits:
             i = min(hits, key=lambda i: abs(words[i + n - 1][1] - end))
-            return words[i + n:]
+            return words[i + n :]
     return [x for x in words if (x[0] + x[1]) / 2 > end]
 
 
@@ -79,8 +88,12 @@ class _Take:
         self.end = True
 
     def view(self) -> dict:
-        return {"text": " ".join(self.committed), "tentative": " ".join(w for _, _, w in self.tentative), "end": self.end,
-                "lang": self.lang}
+        return {
+            "text": " ".join(self.committed),
+            "tentative": " ".join(w for _, _, w in self.tentative),
+            "end": self.end,
+            "lang": self.lang,
+        }
 
 
 class Live:
@@ -103,7 +116,9 @@ class Live:
             # A language Whisper lacks is detected on the first pass and then held, so passes agree with each other.
             self._takes[tid] = _Take(lang if lang in WHISPER else None)
             if self._worker is None:
-                self._worker = threading.Thread(target=self._run, name="live-asr", daemon=True)
+                self._worker = threading.Thread(
+                    target=self._run, name="live-asr", daemon=True
+                )
                 self._worker.start()
         return tid
 
@@ -112,7 +127,10 @@ class Live:
         t = self._takes.get(tid)
         if t is None:
             return None
-        x = np.frombuffer(pcm[: len(pcm) // 2 * 2], dtype="<i2").astype(np.float32) / 32768.0
+        x = (
+            np.frombuffer(pcm[: len(pcm) // 2 * 2], dtype="<i2").astype(np.float32)
+            / 32768.0
+        )
         with t.lock:
             t.touched = time.monotonic()
             room = MAX_SECONDS * RATE - t.received
@@ -147,7 +165,11 @@ class Live:
             self._wake.clear()
             with self._lock:
                 self._expire()
-                due = [t for t in self._takes.values() if not t.end and t.received - t.passed >= PASS_EVERY * RATE]
+                due = [
+                    t
+                    for t in self._takes.values()
+                    if not t.end and t.received - t.passed >= PASS_EVERY * RATE
+                ]
             for t in due:
                 try:
                     self._pass(t)
@@ -174,7 +196,11 @@ class Live:
                     t.finish()
             return
         words, lang = self.asr.words(audio, t.lang, prompt)
-        hyp = _after(t.committed, t.committed_end, [(a + offset, b + offset, w) for a, b, w in words])
+        hyp = _after(
+            t.committed,
+            t.committed_end,
+            [(a + offset, b + offset, w) for a, b, w in words],
+        )
         with t.lock:
             if t.end:
                 return  # stopped while this pass ran
@@ -182,7 +208,9 @@ class Live:
             t.heard_to = offset + now
             t.lang = t.lang or lang
             n = 0
-            while n < min(len(hyp), len(t.tentative)) and _norm(hyp[n][2]) == _norm(t.tentative[n][2]):
+            while n < min(len(hyp), len(t.tentative)) and _norm(hyp[n][2]) == _norm(
+                t.tentative[n][2]
+            ):
                 n += 1
             # A word Whisper keeps changing would hold back everything after it: past STALE it is taken as heard.
             while n < len(hyp) and hyp[n][1] < offset + now - STALE:
@@ -192,7 +220,9 @@ class Live:
                 t.ends += [b for _, b, _ in hyp[:n]]
                 t.committed_end = hyp[n - 1][1]
                 # A word's end stretches into the silence after it, sometimes into the next word: capped by its start.
-                t.sentence_ends += [min(b, a + 1.2) for a, b, w in hyp[:n] if w.endswith(_STOPS)]
+                t.sentence_ends += [
+                    min(b, a + 1.2) for a, b, w in hyp[:n] if w.endswith(_STOPS)
+                ]
             t.tentative = hyp[n:]
             if now - last >= END_SILENCE:
                 t.finish()
@@ -203,10 +233,16 @@ class Live:
                 if at is None and len(t.audio) / RATE > 2 * KEEP:
                     at = t.committed_end
                 if at is not None and t.tentative:
-                    at = min(at, t.tentative[0][0] - 0.1)  # never into words not yet committed
+                    at = min(
+                        at, t.tentative[0][0] - 0.1
+                    )  # never into words not yet committed
                 if at is not None and at > t.offset:
-                    t.cut_words = len(t.committed) if at >= t.committed_end else t.cut_words + sum(
-                        1 for e in t.ends[t.cut_words:] if e <= at)
+                    t.cut_words = (
+                        len(t.committed)
+                        if at >= t.committed_end
+                        else t.cut_words
+                        + sum(1 for e in t.ends[t.cut_words :] if e <= at)
+                    )
                     cut = int((at - t.offset) * RATE)
                     t.audio = t.audio[cut:]
                     t.offset += cut / RATE

@@ -7,6 +7,7 @@ inventory entry fails here.
 
 Run: python tools/ux/check_inventory.py
 """
+
 from __future__ import annotations
 
 import argparse
@@ -61,7 +62,11 @@ def main() -> int:
     ap.add_argument("--doc", type=Path, default=DOC)
     args = ap.parse_args()
     bad = problems(args.doc.read_text(encoding="utf-8", errors="replace"), routes())
-    print("\n".join(bad) if bad else f"{len(rows(args.doc.read_text(encoding='utf-8')))} screens: purpose, three actions and exit present.")
+    print(
+        "\n".join(bad)
+        if bad
+        else f"{len(rows(args.doc.read_text(encoding='utf-8')))} screens: purpose, three actions and exit present."
+    )
     return 1 if bad else 0
 
 

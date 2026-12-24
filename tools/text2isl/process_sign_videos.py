@@ -7,10 +7,13 @@ import mediapipe as mp
 
 from mediapipe.tasks.python import BaseOptions
 from mediapipe.tasks.python.vision import (
-    FaceLandmarker, FaceLandmarkerOptions,
-    PoseLandmarker, PoseLandmarkerOptions,
-    HandLandmarker, HandLandmarkerOptions,
-    RunningMode
+    FaceLandmarker,
+    FaceLandmarkerOptions,
+    PoseLandmarker,
+    PoseLandmarkerOptions,
+    HandLandmarker,
+    HandLandmarkerOptions,
+    RunningMode,
 )
 
 FEATURE_DIM = 196  # 52 Face Blendshapes + 144 Normalized 3D Coordinates (48 points x 3)
@@ -25,14 +28,20 @@ def get_landmark_xyz(landmarks, index, aspect=1.0):
     return [float(lm.x), -float(lm.y) / aspect, float(lm.z)]
 
 
-def extract_normalized_keypoints(pose_landmarks, left_hand_landmarks, right_hand_landmarks, aspect=1.0):
+def extract_normalized_keypoints(
+    pose_landmarks, left_hand_landmarks, right_hand_landmarks, aspect=1.0
+):
     l_sh = get_landmark_xyz(pose_landmarks, 11, aspect)
     r_sh = get_landmark_xyz(pose_landmarks, 12, aspect)
 
     if l_sh is not None and r_sh is not None:
         root_center = np.array(
-            [(l_sh[0] + r_sh[0]) / 2.0, (l_sh[1] + r_sh[1]) / 2.0, (l_sh[2] + r_sh[2]) / 2.0],
-            dtype=np.float32
+            [
+                (l_sh[0] + r_sh[0]) / 2.0,
+                (l_sh[1] + r_sh[1]) / 2.0,
+                (l_sh[2] + r_sh[2]) / 2.0,
+            ],
+            dtype=np.float32,
         )
         shoulder_dist = float(np.linalg.norm(np.array(l_sh) - np.array(r_sh)))
         scale = (shoulder_dist * 2.5) if shoulder_dist > 0.05 else 0.75
@@ -111,9 +120,7 @@ def interpolate_missing_points(feature_matrix: np.ndarray) -> np.ndarray:
         valid_indices = np.where(valid_mask)[0]
         for c in range(3):
             coords[:, pt_idx, c] = np.interp(
-                np.arange(T),
-                valid_indices,
-                pts[valid_indices, c]
+                np.arange(T), valid_indices, pts[valid_indices, c]
             )
 
     l_wrist = coords[:, 4:5, :]
@@ -130,7 +137,13 @@ def interpolate_missing_points(feature_matrix: np.ndarray) -> np.ndarray:
     return feature_matrix
 
 
-def process_video(video_path: Path, output_dir: Path, face_landmarker, pose_landmarker, hand_landmarker):
+def process_video(
+    video_path: Path,
+    output_dir: Path,
+    face_landmarker,
+    pose_landmarker,
+    hand_landmarker,
+):
     out_file = output_dir / f"{video_path.stem}.npy"
     if out_file.exists():
         return out_file
@@ -160,7 +173,9 @@ def process_video(video_path: Path, output_dir: Path, face_landmarker, pose_land
         if hand_landmarker:
             hand_res = hand_landmarker.detect(mp_image)
             if hand_res and hand_res.hand_landmarks:
-                for landmarks, handedness in zip(hand_res.hand_landmarks, hand_res.handedness):
+                for landmarks, handedness in zip(
+                    hand_res.hand_landmarks, hand_res.handedness
+                ):
                     label = handedness[0].category_name if handedness else None
                     if label == "Left":
                         left_hand_landmarks = landmarks
@@ -172,7 +187,9 @@ def process_video(video_path: Path, output_dir: Path, face_landmarker, pose_land
             face_res = face_landmarker.detect(mp_image)
             face_bs = extract_face_blendshapes(face_res)
 
-        kpts = extract_normalized_keypoints(pose_landmarks, left_hand_landmarks, right_hand_landmarks, aspect)
+        kpts = extract_normalized_keypoints(
+            pose_landmarks, left_hand_landmarks, right_hand_landmarks, aspect
+        )
         all_frames.append(face_bs + kpts)
 
     cap.release()
@@ -207,17 +224,42 @@ def process_directory(input_dir: Path, output_dir: Path, models_dir: Path):
     pose_task = models_dir / "pose_landmarker.task"
     hand_task = models_dir / "hand_landmarker.task"
 
-    face_landmarker = FaceLandmarker.create_from_options(
-        FaceLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(face_task)), running_mode=RunningMode.IMAGE, num_faces=1, output_face_blendshapes=True)
-    ) if face_task.exists() else None
+    face_landmarker = (
+        FaceLandmarker.create_from_options(
+            FaceLandmarkerOptions(
+                base_options=BaseOptions(model_asset_path=str(face_task)),
+                running_mode=RunningMode.IMAGE,
+                num_faces=1,
+                output_face_blendshapes=True,
+            )
+        )
+        if face_task.exists()
+        else None
+    )
 
-    pose_landmarker = PoseLandmarker.create_from_options(
-        PoseLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(pose_task)), running_mode=RunningMode.IMAGE, num_poses=1)
-    ) if pose_task.exists() else None
+    pose_landmarker = (
+        PoseLandmarker.create_from_options(
+            PoseLandmarkerOptions(
+                base_options=BaseOptions(model_asset_path=str(pose_task)),
+                running_mode=RunningMode.IMAGE,
+                num_poses=1,
+            )
+        )
+        if pose_task.exists()
+        else None
+    )
 
-    hand_landmarker = HandLandmarker.create_from_options(
-        HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=str(hand_task)), running_mode=RunningMode.IMAGE, num_hands=2)
-    ) if hand_task.exists() else None
+    hand_landmarker = (
+        HandLandmarker.create_from_options(
+            HandLandmarkerOptions(
+                base_options=BaseOptions(model_asset_path=str(hand_task)),
+                running_mode=RunningMode.IMAGE,
+                num_hands=2,
+            )
+        )
+        if hand_task.exists()
+        else None
+    )
 
     for v in video_files:
         process_video(v, output_dir, face_landmarker, pose_landmarker, hand_landmarker)
@@ -230,4 +272,6 @@ if __name__ == "__main__":
     parser.add_argument("--models_dir", type=str, default="./models")
     args = parser.parse_args()
 
-    process_directory(Path(args.input_dir), Path(args.output_dir), Path(args.models_dir))
+    process_directory(
+        Path(args.input_dir), Path(args.output_dir), Path(args.models_dir)
+    )

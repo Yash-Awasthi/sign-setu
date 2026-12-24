@@ -8,6 +8,7 @@ and the verdict itself — the app says MATCHES_DEVICE exactly when the off-phon
 Exit status: 0 agree, 1 disagree, 2 the files cannot be read.
 Run: python tools/security/seal_agreement.py --pdf report.pdf --app app.json
 """
+
 from __future__ import annotations
 
 import argparse
@@ -48,14 +49,20 @@ def compare(app: dict, tool: dict[str, str], tool_verdict: str) -> list[str]:
     if tool_verdict == "valid" and app.get("verdict") not in HOLDING:
         out.append(f"the off-phone check says valid, the app says {app.get('verdict')}")
     if tool_verdict == "invalid" and app.get("verdict") in HOLDING:
-        out.append(f"the off-phone check says invalid, the app says {app.get('verdict')}")
+        out.append(
+            f"the off-phone check says invalid, the app says {app.get('verdict')}"
+        )
     return out
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Diff the app's seal verdict against verify_seal.py's.")
+    ap = argparse.ArgumentParser(
+        description="Diff the app's seal verdict against verify_seal.py's."
+    )
     ap.add_argument("--pdf", required=True)
-    ap.add_argument("--app", required=True, help="app.json written by SealAgreementDeviceTest")
+    ap.add_argument(
+        "--app", required=True, help="app.json written by SealAgreementDeviceTest"
+    )
     a = ap.parse_args()
 
     payload = verify_seal.seal_from_pdf(a.pdf)
@@ -65,7 +72,12 @@ def main() -> int:
     if payload == "":
         print("this file cannot be read as a PDF", file=sys.stderr)
         return 2
-    code, message = verify_seal.check(payload, json.loads(Path(a.app).read_text())["fingerprint"] if Path(a.app).exists() else None)
+    code, message = verify_seal.check(
+        payload,
+        json.loads(Path(a.app).read_text())["fingerprint"]
+        if Path(a.app).exists()
+        else None,
+    )
     if code == 2:
         print(f"the off-phone check cannot read the seal: {message}", file=sys.stderr)
         return 2

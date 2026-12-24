@@ -1,4 +1,5 @@
 """Trains a format 1 reader on a landmark cache and reports test-split accuracy. See tools/README.md."""
+
 import functools
 import os
 import pathlib
@@ -12,7 +13,15 @@ import numpy as np
 import torch
 from torch import nn
 
-from features import ARMS, ARMS_FLIPPED, FEATURES, FRAMES, featurize, featurize_hands, isotropic
+from features import (
+    ARMS,
+    ARMS_FLIPPED,
+    FEATURES,
+    FRAMES,
+    featurize,
+    featurize_hands,
+    isotropic,
+)
 
 # Training and evaluation data stay outside the repository.
 DATA_ROOT = pathlib.Path(os.environ.get("SIGNSETU_DATA", "ml-data"))
@@ -56,15 +65,25 @@ def features(s, aspect, rng=None):
         # Time jitter: crop up to 15% at each end, then drop or repeat frames at random.
         a, b = rng.integers(0, max(1, n * 15 // 100) + 1, 2)
         keep = np.arange(a, n - b)
-        keep = np.sort(rng.choice(keep, size=max(2, int(len(keep) * rng.uniform(0.8, 1.2))), replace=True))
-        left, right, pose, hl, hr, hp = (v[keep] for v in (left, right, pose, hl, hr, hp))
-        if rng.random() < 0.5:  # a left-handed signer: mirror, which swaps the hands and the arms
+        keep = np.sort(
+            rng.choice(
+                keep, size=max(2, int(len(keep) * rng.uniform(0.8, 1.2))), replace=True
+            )
+        )
+        left, right, pose, hl, hr, hp = (
+            v[keep] for v in (left, right, pose, hl, hr, hp)
+        )
+        if (
+            rng.random() < 0.5
+        ):  # a left-handed signer: mirror, which swaps the hands and the arms
             flip = np.array([-1.0, 1.0])
             left, right, hl, hr = right * flip, left * flip, hr, hl
             pose = pose * flip
             pose[:, ARMS] = pose[:, ARMS_FLIPPED]
         th = rng.uniform(-0.2, 0.2)
-        m = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]]) * rng.uniform(0.9, 1.1, 2)
+        m = np.array(
+            [[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]]
+        ) * rng.uniform(0.9, 1.1, 2)
         left, right, pose = left @ m.T, right @ m.T, pose @ m.T
         left = left + rng.normal(0, 0.003, left.shape)
         right = right + rng.normal(0, 0.003, right.shape)
@@ -74,16 +93,31 @@ def features(s, aspect, rng=None):
             hr = hr & (rng.random(len(hr)) >= rng.uniform(0, HAND_DROP))
         if STRONG:
             # Other signers: hands held higher, lower or wider than INCLUDE's, and larger or smaller against the body.
-            sw = np.linalg.norm(pose[hp][:, 11] - pose[hp][:, 12], axis=1).mean() if hp.any() else 0.0
+            sw = (
+                np.linalg.norm(pose[hp][:, 11] - pose[hp][:, 12], axis=1).mean()
+                if hp.any()
+                else 0.0
+            )
             for h in (left, right):
                 c = h.mean(1, keepdims=True)
-                h[:] = c + (h - c) * rng.uniform(0.85, 1.2) + rng.normal(0, 0.12 * sw, 2)
-    return (featurize_hands if s.get("norm") == "hands" else featurize)(left, right, pose, hl, hr, hp)
+                h[:] = (
+                    c + (h - c) * rng.uniform(0.85, 1.2) + rng.normal(0, 0.12 * sw, 2)
+                )
+    return (featurize_hands if s.get("norm") == "hands" else featurize)(
+        left, right, pose, hl, hr, hp
+    )
 
 
 def batch(samples, aspect, rng=None):
     xs = [features(s, aspect, rng) for s in samples]
-    return torch.tensor(np.stack([x if x is not None else np.zeros((FRAMES, FEATURES), np.float32) for x in xs]))
+    return torch.tensor(
+        np.stack(
+            [
+                x if x is not None else np.zeros((FRAMES, FEATURES), np.float32)
+                for x in xs
+            ]
+        )
+    )
 
 
 class Batches(torch.utils.data.IterableDataset):
@@ -100,7 +134,9 @@ class Batches(torch.utils.data.IterableDataset):
 
 
 def loader(make):
-    return iter(torch.utils.data.DataLoader(Batches(make), batch_size=None, num_workers=WORKERS))
+    return iter(
+        torch.utils.data.DataLoader(Batches(make), batch_size=None, num_workers=WORKERS)
+    )
 
 
 def labelled_batch(train, y, aspect, rng):
@@ -116,15 +152,25 @@ def _pool_part(train, aspect, part):
 def pool(train, aspect, dev):
     """(POOL, N, FRAMES, FEATURES) augmented views on [dev], featurised across WORKERS processes."""
     import concurrent.futures as cf
+
     with cf.ProcessPoolExecutor(WORKERS) as ex:
-        return torch.stack([v.to(dev) for v in ex.map(functools.partial(_pool_part, train, aspect), range(POOL))])
+        return torch.stack(
+            [
+                v.to(dev)
+                for v in ex.map(
+                    functools.partial(_pool_part, train, aspect), range(POOL)
+                )
+            ]
+        )
 
 
 def evaluate(model, x, y):
     model.eval()
     with torch.no_grad():
         top = model(x).topk(3, 1).indices
-    return (top[:, 0] == y).float().mean().item(), (top == y[:, None]).any(1).float().mean().item()
+    return (top[:, 0] == y).float().mean().item(), (top == y[:, None]).any(
+        1
+    ).float().mean().item()
 
 
 def main(cache: pathlib.Path, out: pathlib.Path, epochs: int = 400) -> None:
@@ -153,7 +199,11 @@ def main(cache: pathlib.Path, out: pathlib.Path, epochs: int = 400) -> None:
         def gpu_batches():
             while True:
                 ids = torch.randint(len(train), (64,), device=dev)
-                yield views[torch.randint(POOL, (64,), device=dev), ids].float(), ytr_dev[ids]
+                yield (
+                    views[torch.randint(POOL, (64,), device=dev), ids].float(),
+                    ytr_dev[ids],
+                )
+
         batches = gpu_batches()
     else:
         batches = loader(functools.partial(labelled_batch, train, ytr, aspect))
@@ -168,12 +218,27 @@ def main(cache: pathlib.Path, out: pathlib.Path, epochs: int = 400) -> None:
             sched.step()
         if epoch % 25 == 24 or epoch == epochs - 1:
             top1, top3 = evaluate(model, xt, yt)
-            print(f"epoch {epoch + 1}: loss {loss.item():.3f} test top-1 {top1:.4f} top-3 {top3:.4f}", flush=True)
-    torch.save({"state": model.cpu().state_dict(), "labels": labels, "top1": top1, "top3": top3, "epochs": epochs}, out)  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
+            print(
+                f"epoch {epoch + 1}: loss {loss.item():.3f} test top-1 {top1:.4f} top-3 {top3:.4f}",
+                flush=True,
+            )
+    torch.save(
+        {
+            "state": model.cpu().state_dict(),
+            "labels": labels,
+            "top1": top1,
+            "top3": top3,
+            "epochs": epochs,
+        },
+        out,
+    )  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
 
 
 if __name__ == "__main__":
     data = DATA_ROOT / "include_pose"
     a = sys.argv[1:]
-    main(pathlib.Path(a[0]) if a else data / "include.pkl", pathlib.Path(a[1]) if len(a) > 1 else data / "sign_reader.pt",
-         int(a[2]) if len(a) > 2 else 400)
+    main(
+        pathlib.Path(a[0]) if a else data / "include.pkl",
+        pathlib.Path(a[1]) if len(a) > 1 else data / "sign_reader.pt",
+        int(a[2]) if len(a) > 2 else 400,
+    )

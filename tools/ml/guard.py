@@ -1,5 +1,6 @@
 """Shared job plumbing for long data and training jobs: per-item manifest, atomic writes, retries and the RAM and disk
 guard checked between items. Every job ends with one line: JOB <name> ok= failed= quarantined= status=<...>."""
+
 import ctypes
 import json
 import os
@@ -9,7 +10,11 @@ import sys
 import time
 
 # The working set beside the repository (sign-setu/../ml-data) unless SIGNSETU_DATA points elsewhere.
-DATA = pathlib.Path(os.environ.get("SIGNSETU_DATA", pathlib.Path(__file__).resolve().parents[3] / "ml-data"))
+DATA = pathlib.Path(
+    os.environ.get(
+        "SIGNSETU_DATA", pathlib.Path(__file__).resolve().parents[3] / "ml-data"
+    )
+)
 
 # Jobs run side by side on a 24 GB laptop; all of them together stop at 19 GB used.
 MIN_RAM_GB = 5.0
@@ -18,9 +23,17 @@ MIN_DISK_GB = 40.0
 
 
 class _Mem(ctypes.Structure):
-    _fields_ = [("len", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong),
-                ("avail", ctypes.c_ulonglong), ("pt", ctypes.c_ulonglong), ("pa", ctypes.c_ulonglong),
-                ("vt", ctypes.c_ulonglong), ("va", ctypes.c_ulonglong), ("ve", ctypes.c_ulonglong)]
+    _fields_ = [
+        ("len", ctypes.c_ulong),
+        ("load", ctypes.c_ulong),
+        ("total", ctypes.c_ulonglong),
+        ("avail", ctypes.c_ulonglong),
+        ("pt", ctypes.c_ulonglong),
+        ("pa", ctypes.c_ulonglong),
+        ("vt", ctypes.c_ulonglong),
+        ("va", ctypes.c_ulonglong),
+        ("ve", ctypes.c_ulonglong),
+    ]
 
 
 def free_ram_gb() -> float:
@@ -93,8 +106,13 @@ class Manifest:
         return self.items.get(item_id, {}).get("attempts", 0)
 
     def mark(self, item_id, state, reason="", **extra):
-        r = {"id": item_id, "state": state, "reason": reason[:300], "attempts": self.attempts(item_id) + (state != "ok"),
-             **extra}
+        r = {
+            "id": item_id,
+            "state": state,
+            "reason": reason[:300],
+            "attempts": self.attempts(item_id) + (state != "ok"),
+            **extra,
+        }
         self.items[item_id] = r
         self.f.write(json.dumps(r, ensure_ascii=False) + "\n")
         self.f.flush()
@@ -116,4 +134,6 @@ def job_line(name, manifest: Manifest, status: str) -> str:
 
 
 if __name__ == "__main__":
-    print(f"RAM free {free_ram_gb():.1f} GB; disk free {free_disk_gb(sys.argv[1] if len(sys.argv) > 1 else '.'):.0f} GB")
+    print(
+        f"RAM free {free_ram_gb():.1f} GB; disk free {free_disk_gb(sys.argv[1] if len(sys.argv) > 1 else '.'):.0f} GB"
+    )

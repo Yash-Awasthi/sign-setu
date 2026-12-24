@@ -10,6 +10,7 @@ keep both zips side by side.
 A piece names its offset, so a piece resent after a dropped reply is taken once; a transfer left unfinished for an
 hour is deleted.
 """
+
 import hashlib
 import json
 import re
@@ -24,9 +25,18 @@ from pathlib import Path
 MAX_PIECE = 4 * 1024 * 1024
 MAX_FILE = 1024 * 1024 * 1024
 STALE = 3600.0
-MAX_RECORD = 256 * 1024 * 1024  # largest session.json or events.json read back, against a zip that inflates without end
+MAX_RECORD = (
+    256 * 1024 * 1024
+)  # largest session.json or events.json read back, against a zip that inflates without end
 # Names Windows keeps for devices: "CON.zip" can be neither written nor deleted there.
-_RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(10)), *(f"lpt{i}" for i in range(10))}
+_RESERVED = {
+    "con",
+    "prn",
+    "aux",
+    "nul",
+    *(f"com{i}" for i in range(10)),
+    *(f"lpt{i}" for i in range(10)),
+}
 
 
 class _Transfer:
@@ -43,7 +53,9 @@ class Inbox:
         self.folder = Path(folder)
         self.folder.mkdir(parents=True, exist_ok=True)
         for old in self.folder.glob("*.signsetu-part"):
-            old.unlink(missing_ok=True)  # a transfer cut by a restart starts again; own suffix spares others' .part files
+            old.unlink(
+                missing_ok=True
+            )  # a transfer cut by a restart starts again; own suffix spares others' .part files
         self._open: dict[str, _Transfer] = {}
         self._lock = threading.Lock()
         # One save at a time: the dedupe scan and the free-name search must not race another transfer's.
@@ -104,7 +116,11 @@ class Inbox:
                     if rows == held:
                         t.part.unlink(missing_ok=True)
                         return old.name  # the same record again: kept once
-                    if held and rows[: len(held)] == held and _continues(t.part, session, held[-1], len(held)):
+                    if (
+                        held
+                        and rows[: len(held)] == held
+                        and _continues(t.part, session, held[-1], len(held))
+                    ):
                         try:
                             old.unlink()  # the new zip holds every row of this one, and more
                         except OSError:
@@ -135,15 +151,30 @@ def _record(path: Path) -> tuple[str | None, list]:
     """
     try:
         with zipfile.ZipFile(path) as z:
-            if any(z.getinfo(n).file_size > MAX_RECORD for n in ("session.json", "events.json")):
+            if any(
+                z.getinfo(n).file_size > MAX_RECORD
+                for n in ("session.json", "events.json")
+            ):
                 return None, []
             session = json.loads(z.read("session.json")).get("id")
             if not isinstance(session, str) or not session:
                 return None, []
-            rows = [e.get("hash") if isinstance(e, dict) else None for e in json.loads(z.read("events.json"))]
+            rows = [
+                e.get("hash") if isinstance(e, dict) else None
+                for e in json.loads(z.read("events.json"))
+            ]
         return session, rows
-    except (OSError, KeyError, ValueError, AttributeError, TypeError, zipfile.BadZipFile, RuntimeError,
-            NotImplementedError, zlib.error):
+    except (
+        OSError,
+        KeyError,
+        ValueError,
+        AttributeError,
+        TypeError,
+        zipfile.BadZipFile,
+        RuntimeError,
+        NotImplementedError,
+        zlib.error,
+    ):
         return None, []
 
 
@@ -173,9 +204,24 @@ def _member_hash(z: zipfile.ZipFile, name) -> str | None:
 
 def _row_hash(z: zipfile.ZipFile, previous: str, session: str, row: dict) -> str:
     """A row's link, recomputed as EventSeal.seal does (StationExport's README.txt, Checking the chain)."""
-    text = previous + _field(session) + _field(row.get("ts")) + _field(row.get("type")) + _field(row.get("source"))
-    text += _field(row.get("lang")) + _field(row.get("text")) + _field(row.get("cardId")) + _field(row.get("lexiconId"))
-    text += _field(_member_hash(z, row.get("drawing"))) + _field(row.get("itemId")) + _field(row.get("reason"))
+    text = (
+        previous
+        + _field(session)
+        + _field(row.get("ts"))
+        + _field(row.get("type"))
+        + _field(row.get("source"))
+    )
+    text += (
+        _field(row.get("lang"))
+        + _field(row.get("text"))
+        + _field(row.get("cardId"))
+        + _field(row.get("lexiconId"))
+    )
+    text += (
+        _field(_member_hash(z, row.get("drawing")))
+        + _field(row.get("itemId"))
+        + _field(row.get("reason"))
+    )
     text += _field(row.get("shownId")) + _field(row.get("via"))
     if row.get("audio") is not None:
         text += "|audio" + _field(_member_hash(z, row.get("audio")))
@@ -201,8 +247,17 @@ def _continues(path: Path, session: str, previous, skip: int) -> bool:
                     return False
                 previous = row["hash"]
         return True
-    except (OSError, KeyError, ValueError, AttributeError, TypeError, zipfile.BadZipFile, RuntimeError,
-            NotImplementedError, zlib.error):
+    except (
+        OSError,
+        KeyError,
+        ValueError,
+        AttributeError,
+        TypeError,
+        zipfile.BadZipFile,
+        RuntimeError,
+        NotImplementedError,
+        zlib.error,
+    ):
         return False
 
 
@@ -210,7 +265,9 @@ def _safe(name: str) -> str:
     # The phone's name for the conversation, slashes and all, never a path.
     base = name[:-4] if name.lower().endswith(".zip") else name
     # Letters, vowel signs and digits of any script stay, so a Hindi title reads as typed.
-    kept = "".join(c if unicodedata.category(c)[0] in "LMN" or c in ".-" else "_" for c in base)
+    kept = "".join(
+        c if unicodedata.category(c)[0] in "LMN" or c in ".-" else "_" for c in base
+    )
     stem = re.sub(r"_+", "_", kept).strip("._")[:120].rstrip("._") or "conversation"
     if stem.split(".")[0].lower() in _RESERVED:
         stem = f"_{stem}"

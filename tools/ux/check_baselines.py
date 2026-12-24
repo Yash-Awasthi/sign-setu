@@ -7,6 +7,7 @@ here.
 
 Run: py -3 tools/ux/check_baselines.py
 """
+
 from __future__ import annotations
 
 import argparse
@@ -47,7 +48,9 @@ def problems(text: str, before: Path, screens: Path) -> list[str]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Baseline screenshots against the catalogue.")
+    ap = argparse.ArgumentParser(
+        description="Baseline screenshots against the catalogue."
+    )
     ap.add_argument("--doc", type=Path, default=DOC)
     ap.add_argument("--before", type=Path, default=BEFORE)
     ap.add_argument("--screens", type=Path, default=SCREENS)

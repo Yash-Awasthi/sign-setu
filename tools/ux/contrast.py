@@ -29,41 +29,71 @@ DECORATION = 1.0
 # Material 3 baseline schemes: the values lightColorScheme()/darkColorScheme() use for
 # every token a palette does not name. Compose 1.13 / Material 3 keeps the M3 baseline.
 LIGHT_DEFAULTS = {
-    "primary": "FF6650A4", "onPrimary": "FFFFFFFF",
-    "primaryContainer": "FFEADDFF", "onPrimaryContainer": "FF21005D",
+    "primary": "FF6650A4",
+    "onPrimary": "FFFFFFFF",
+    "primaryContainer": "FFEADDFF",
+    "onPrimaryContainer": "FF21005D",
     "inversePrimary": "FFD0BCFF",
-    "secondary": "FF625B71", "onSecondary": "FFFFFFFF",
-    "secondaryContainer": "FFE8DEF8", "onSecondaryContainer": "FF1D192B",
-    "tertiary": "FF7D5260", "onTertiary": "FFFFFFFF",
-    "tertiaryContainer": "FFFFD8E4", "onTertiaryContainer": "FF31111D",
-    "error": "FFB3261E", "onError": "FFFFFFFF",
-    "errorContainer": "FFF9DEDC", "onErrorContainer": "FF410E0B",
-    "background": "FFFFFFFF", "onBackground": "FF1D1B20",
-    "surface": "FFFFFFFF", "onSurface": "FF1D1B20",
-    "surfaceVariant": "FFE7E0EC", "onSurfaceVariant": "FF49454F",
-    "outline": "FF79747E", "outlineVariant": "FFCAC4D0",
-    "inverseSurface": "FF322F35", "inverseOnSurface": "FFF5EFF7",
-    "surfaceContainerLowest": "FFFFFFFF", "surfaceContainerLow": "FFF7F2FA",
-    "surfaceContainer": "FFF3EDF7", "surfaceContainerHigh": "FFECE6F0",
+    "secondary": "FF625B71",
+    "onSecondary": "FFFFFFFF",
+    "secondaryContainer": "FFE8DEF8",
+    "onSecondaryContainer": "FF1D192B",
+    "tertiary": "FF7D5260",
+    "onTertiary": "FFFFFFFF",
+    "tertiaryContainer": "FFFFD8E4",
+    "onTertiaryContainer": "FF31111D",
+    "error": "FFB3261E",
+    "onError": "FFFFFFFF",
+    "errorContainer": "FFF9DEDC",
+    "onErrorContainer": "FF410E0B",
+    "background": "FFFFFFFF",
+    "onBackground": "FF1D1B20",
+    "surface": "FFFFFFFF",
+    "onSurface": "FF1D1B20",
+    "surfaceVariant": "FFE7E0EC",
+    "onSurfaceVariant": "FF49454F",
+    "outline": "FF79747E",
+    "outlineVariant": "FFCAC4D0",
+    "inverseSurface": "FF322F35",
+    "inverseOnSurface": "FFF5EFF7",
+    "surfaceContainerLowest": "FFFFFFFF",
+    "surfaceContainerLow": "FFF7F2FA",
+    "surfaceContainer": "FFF3EDF7",
+    "surfaceContainerHigh": "FFECE6F0",
     "surfaceContainerHighest": "FFE6E0E9",
 }
 DARK_DEFAULTS = {
-    "primary": "FFD0BCFF", "onPrimary": "FF381E72",
-    "primaryContainer": "FF4F378B", "onPrimaryContainer": "FFEADDFF",
+    "primary": "FFD0BCFF",
+    "onPrimary": "FF381E72",
+    "primaryContainer": "FF4F378B",
+    "onPrimaryContainer": "FFEADDFF",
     "inversePrimary": "FF6750A4",
-    "secondary": "FFCCC2DC", "onSecondary": "FF332D41",
-    "secondaryContainer": "FF4A4458", "onSecondaryContainer": "FFE8DEF8",
-    "tertiary": "FFEFB8C8", "onTertiary": "FF492532",
-    "tertiaryContainer": "FF633B48", "onTertiaryContainer": "FFFFD8E4",
-    "error": "FFF2B8B5", "onError": "FF601410",
-    "errorContainer": "FF8C1D18", "onErrorContainer": "FFF9DEDC",
-    "background": "FF141218", "onBackground": "FFE6E0E9",
-    "surface": "FF141218", "onSurface": "FFE6E0E9",
-    "surfaceVariant": "FF49454F", "onSurfaceVariant": "FFCAC4D0",
-    "outline": "FF938F99", "outlineVariant": "FF49454F",
-    "inverseSurface": "FFE6E0E9", "inverseOnSurface": "FF322F35",
-    "surfaceContainerLowest": "FF0F0D13", "surfaceContainerLow": "FF1D1B20",
-    "surfaceContainer": "FF211F26", "surfaceContainerHigh": "FF2B2930",
+    "secondary": "FFCCC2DC",
+    "onSecondary": "FF332D41",
+    "secondaryContainer": "FF4A4458",
+    "onSecondaryContainer": "FFE8DEF8",
+    "tertiary": "FFEFB8C8",
+    "onTertiary": "FF492532",
+    "tertiaryContainer": "FF633B48",
+    "onTertiaryContainer": "FFFFD8E4",
+    "error": "FFF2B8B5",
+    "onError": "FF601410",
+    "errorContainer": "FF8C1D18",
+    "onErrorContainer": "FFF9DEDC",
+    "background": "FF141218",
+    "onBackground": "FFE6E0E9",
+    "surface": "FF141218",
+    "onSurface": "FFE6E0E9",
+    "surfaceVariant": "FF49454F",
+    "onSurfaceVariant": "FFCAC4D0",
+    "outline": "FF938F99",
+    "outlineVariant": "FF49454F",
+    "inverseSurface": "FFE6E0E9",
+    "inverseOnSurface": "FF322F35",
+    "surfaceContainerLowest": "FF0F0D13",
+    "surfaceContainerLow": "FF1D1B20",
+    "surfaceContainer": "FF211F26",
+    "surfaceContainerHigh": "FF2B2930",
     "surfaceContainerHighest": "FF36343B",
 }
 
@@ -97,20 +127,33 @@ def parse_schemes() -> dict[str, dict[str, dict[str, str]]]:
 
     def colors(block: str) -> dict[str, str]:
         found = dict(re.findall(r"(\w+)\s*=\s*Color\(0x([0-9A-Fa-f]{8})\)", block))
-        found.update((m.group(1), "FF000000") for m in re.finditer(r"(\w+)\s*=\s*Color\.Black", block))
-        found.update((m.group(1), "FFFFFFFF") for m in re.finditer(r"(\w+)\s*=\s*Color\.White", block))
+        found.update(
+            (m.group(1), "FF000000")
+            for m in re.finditer(r"(\w+)\s*=\s*Color\.Black", block)
+        )
+        found.update(
+            (m.group(1), "FFFFFFFF")
+            for m in re.finditer(r"(\w+)\s*=\s*Color\.White", block)
+        )
         return found
 
     text = (THEME / "Palettes.kt").read_text(encoding="utf-8")
     # private val EmeraldPalette = Palette(light = lightColorScheme(...), dark = darkColorScheme(...), ...)
-    for name, body in named_blocks(text, r"private val (\w+)Palette = Palette\((.*?)\n\)"):
+    for name, body in named_blocks(
+        text, r"private val (\w+)Palette = Palette\((.*?)\n\)"
+    ):
         light = re.search(r"light = lightColorScheme\((.*?)\n    \),", body, re.S)
         dark = re.search(r"dark = darkColorScheme\((.*?)\n    \),", body, re.S)
         if light and dark:
-            themes[name] = {"light": colors(light.group(1)), "dark": colors(dark.group(1))}
+            themes[name] = {
+                "light": colors(light.group(1)),
+                "dark": colors(dark.group(1)),
+            }
 
     # The Contrast palette names one scheme twice and is built in one line.
-    contrast = re.search(r"private val ContrastScheme = darkColorScheme\((.*?)\n\)", text, re.S)
+    contrast = re.search(
+        r"private val ContrastScheme = darkColorScheme\((.*?)\n\)", text, re.S
+    )
     if contrast:
         scheme = colors(contrast.group(1))
         themes["Contrast"] = {"light": dict(scheme), "dark": dict(scheme)}
@@ -139,23 +182,29 @@ def scheme(theme: dict[str, dict[str, str]], mode: str) -> dict[str, str]:
     out = dict(base)
     out.update(theme["light" if mode == "light" else "dark"])
     if mode == "oled":
-        out.update({
-            "background": "FF000000", "surface": "FF000000",
-            "surfaceVariant": "FF0C0C0C",
-            "surfaceContainerLowest": "FF000000", "surfaceContainerLow": "FF070707",
-            "surfaceContainer": "FF0C0C0C", "surfaceContainerHigh": "FF131313",
-            "surfaceContainerHighest": "FF1B1B1B",
-        })
+        out.update(
+            {
+                "background": "FF000000",
+                "surface": "FF000000",
+                "surfaceVariant": "FF0C0C0C",
+                "surfaceContainerLowest": "FF000000",
+                "surfaceContainerLow": "FF070707",
+                "surfaceContainer": "FF0C0C0C",
+                "surfaceContainerHigh": "FF131313",
+                "surfaceContainerHighest": "FF1B1B1B",
+            }
+        )
     return out
 
 
 def argb(hex8: str) -> tuple[float, float, float, float]:
-    return tuple(int(hex8[i:i + 2], 16) / 255.0 for i in (2, 4, 6, 0))  # r, g, b, a
+    return tuple(int(hex8[i : i + 2], 16) / 255.0 for i in (2, 4, 6, 0))  # r, g, b, a
 
 
 def luminance(rgb: tuple[float, float, float]) -> float:
     def channel(v: float) -> float:
         return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+
     r, g, b = (channel(v) for v in rgb)
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
@@ -191,7 +240,11 @@ def linear(channel: float) -> float:
 
 def encoded(channel: float) -> float:
     channel = max(0.0, min(1.0, channel))
-    return 12.92 * channel if channel <= 0.0031308 else 1.055 * channel ** (1 / 2.4) - 0.055
+    return (
+        12.92 * channel
+        if channel <= 0.0031308
+        else 1.055 * channel ** (1 / 2.4) - 0.055
+    )
 
 
 def to_oklab(rgb: tuple[float, float, float]) -> tuple[float, float, float]:
@@ -199,7 +252,7 @@ def to_oklab(rgb: tuple[float, float, float]) -> tuple[float, float, float]:
     l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
     m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
     s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
-    l_, m_, s_ = (v ** (1 / 3) if v >= 0 else -(-v) ** (1 / 3) for v in (l, m, s))
+    l_, m_, s_ = (v ** (1 / 3) if v >= 0 else -((-v) ** (1 / 3)) for v in (l, m, s))
     return (
         0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_,
         1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_,
@@ -212,7 +265,7 @@ def from_oklab(lab: tuple[float, float, float]) -> tuple[float, float, float]:
     l_ = L + 0.3963377774 * a + 0.2158037573 * b
     m_ = L - 0.1055613458 * a - 0.0638541728 * b
     s_ = L - 0.0894841775 * a - 1.2914855480 * b
-    l, m, s = l_ ** 3, m_ ** 3, s_ ** 3
+    l, m, s = l_**3, m_**3, s_**3
     return (
         encoded(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
         encoded(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
@@ -232,21 +285,37 @@ def parse_bands() -> dict[str, dict[str, object]]:
     text = (THEME / "Palettes.kt").read_text(encoding="utf-8")
     out: dict[str, dict[str, object]] = {}
     for name in ("Emerald", "Mocha", "Cerulean", "Amethyst"):
-        block = re.search(rf"private val {name}Palette = Palette\((.*?)\n\)", text, re.S).group(1)
-        light = re.search(r"inkLight = ink\(Color\(0x([0-9A-Fa-f]{8})\)\)", block).group(1)
-        dark = re.search(r"inkDark = ink\(Color\(0x([0-9A-Fa-f]{8})\)\)", block).group(1)
+        block = re.search(
+            rf"private val {name}Palette = Palette\((.*?)\n\)", text, re.S
+        ).group(1)
+        light = re.search(
+            r"inkLight = ink\(Color\(0x([0-9A-Fa-f]{8})\)\)", block
+        ).group(1)
+        dark = re.search(r"inkDark = ink\(Color\(0x([0-9A-Fa-f]{8})\)\)", block).group(
+            1
+        )
         out[name] = {"light": light, "dark": dark, "muted": 0xE6 / 255}
     # The contrast scheme names white ink on a black band twice, and the hint is not dimmed.
     out["Contrast"] = {"light": "FF000000", "dark": "FF000000", "muted": 1.0}
 
     mihon = (THEME / "MihonPalettes.kt").read_text(encoding="utf-8")
     for name, title in MIHON.items():
-        block = re.search(rf"internal val {name} = mihon\((.*?)\n\)\n", mihon, re.S).group(1)
-        light = re.search(r"light = lightColorScheme\((.*?)\n    \),", block, re.S).group(1)
-        dark = re.search(r"dark = darkColorScheme\((.*?)\n    \),", block, re.S).group(1)
+        block = re.search(
+            rf"internal val {name} = mihon\((.*?)\n\)\n", mihon, re.S
+        ).group(1)
+        light = re.search(
+            r"light = lightColorScheme\((.*?)\n    \),", block, re.S
+        ).group(1)
+        dark = re.search(r"dark = darkColorScheme\((.*?)\n    \),", block, re.S).group(
+            1
+        )
         lp = re.search(r"primary = Color\(0x([0-9A-Fa-f]{8})\)", light).group(1)
         dp = re.search(r"primary = Color\(0x([0-9A-Fa-f]{8})\)", dark).group(1)
-        out[title] = {"light": toward_black(lp, 0.35), "dark": toward_black(dp, 0.6), "muted": 0xE6 / 255}
+        out[title] = {
+            "light": toward_black(lp, 0.35),
+            "dark": toward_black(dp, 0.6),
+            "muted": 0xE6 / 255,
+        }
     return out
 
 
@@ -257,8 +326,10 @@ def band_table(themes: dict[str, dict[str, dict[str, str]]]):
         ink = inks[title]
         muted = WHITE if ink["muted"] == 1.0 else "E6FFFFFF"
         rows[title] = (
-            ratio(WHITE, ink["light"]), ratio(muted, ink["light"]),
-            ratio(WHITE, ink["dark"]), ratio(muted, ink["dark"]),
+            ratio(WHITE, ink["light"]),
+            ratio(muted, ink["light"]),
+            ratio(WHITE, ink["dark"]),
+            ratio(muted, ink["dark"]),
         )
     return rows
 
@@ -323,15 +394,25 @@ def compare_doc(path: pathlib.Path, themes, band, call) -> list[str]:
             out.append(f"{title}: named by the document, not found in the palettes")
             continue
         for mode, documented in zip(("light", "dark", "oled"), values):
-            check(f"{title} {mode} {fg}/{bg}", documented, ratio(scheme(theme, mode)[fg], scheme(theme, mode)[bg]))
+            check(
+                f"{title} {mode} {fg}/{bg}",
+                documented,
+                ratio(scheme(theme, mode)[fg], scheme(theme, mode)[bg]),
+            )
 
     for title, values in doc_band.items():
         computed = band.get(title)
         if computed is None:
             out.append(f"{title}: band row for a theme the palettes do not have")
             continue
-        for i, (mode, part) in enumerate((("light", "onBand"), ("light", "muted"),
-                                          ("dark", "onBand"), ("dark", "muted"))):
+        for i, (mode, part) in enumerate(
+            (
+                ("light", "onBand"),
+                ("light", "muted"),
+                ("dark", "onBand"),
+                ("dark", "muted"),
+            )
+        ):
             check(f"{title} band {mode} {part}", values[i], computed[i])
 
     for title, values in doc_call.items():
@@ -346,9 +427,16 @@ def compare_doc(path: pathlib.Path, themes, band, call) -> list[str]:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--failing", action="store_true", help="only pairs under their floor")
-    parser.add_argument("--doc", nargs="?", const=str(DOC), metavar="PATH",
-                        help="compare docs/26-theme-contrast.md with these numbers")
+    parser.add_argument(
+        "--failing", action="store_true", help="only pairs under their floor"
+    )
+    parser.add_argument(
+        "--doc",
+        nargs="?",
+        const=str(DOC),
+        metavar="PATH",
+        help="compare docs/26-theme-contrast.md with these numbers",
+    )
     args = parser.parse_args()
 
     themes = parse_schemes()
@@ -362,7 +450,9 @@ def main() -> int:
                 if r < floor:
                     failures.append(f"{title} {mode} {fg}/{bg} {r:.2f} < {floor}")
                 if not args.failing or r < floor:
-                    print(f"{title:<15} {mode:<6} {fg + '/' + bg:<38} {r:6.2f}  {floor}")
+                    print(
+                        f"{title:<15} {mode:<6} {fg + '/' + bg:<38} {r:6.2f}  {floor}"
+                    )
 
     band = band_table(themes)
     call = call_table(themes)
@@ -372,9 +462,13 @@ def main() -> int:
         for line in mismatches:
             print(line)
         if mismatches:
-            print(f"\n{len(mismatches)} rows disagree with the document", file=sys.stderr)
+            print(
+                f"\n{len(mismatches)} rows disagree with the document", file=sys.stderr
+            )
             return 1
-        print(f"\n{args.doc}: every row matches a recomputation from the palette hex values")
+        print(
+            f"\n{args.doc}: every row matches a recomputation from the palette hex values"
+        )
         return 0
 
     print()
@@ -393,7 +487,9 @@ def main() -> int:
         for line in failures:
             print("  " + line, file=sys.stderr)
         return 1
-    print(f"\n{len(themes)} themes x 3 modes x {len(PAIRS)} pairs: all at or above their floor")
+    print(
+        f"\n{len(themes)} themes x 3 modes x {len(PAIRS)} pairs: all at or above their floor"
+    )
     return 0
 
 

@@ -1,11 +1,14 @@
 """Feature extraction shared by training and export; LandmarkSignReader.kt must match it exactly. Input is Holistic
 normalised image points: two hands of 21 points and a pose of 33, each possibly missing."""
+
 import numpy as np
 
 FRAMES = 32
 ARMS = [11, 12, 13, 14, 15, 16]  # shoulders, elbows, wrists
 ARMS_FLIPPED = [12, 11, 14, 13, 16, 15]
-FEATURES = 21 * 2 * 2 + len(ARMS) * 2 + 2  # left hand, right hand, arms, two presence flags
+FEATURES = (
+    21 * 2 * 2 + len(ARMS) * 2 + 2
+)  # left hand, right hand, arms, two presence flags
 
 
 def resample_index(n: int, frames: int = FRAMES) -> np.ndarray:

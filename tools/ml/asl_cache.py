@@ -3,6 +3,7 @@ signer "asl:P<n>", source "asl", split "train". Rebuild as Q4 grows.
 
     python asl_cache.py OUT [--min N]   (stops without writing when fewer than N clips are ready)
 """
+
 import csv
 import json
 import pathlib
@@ -29,9 +30,27 @@ def main(out, at_least=0):
         for rel in ready:
             c = np.load(LM / (rel + ".npz"))
             r = meta[rel]
-            yield {k: c[k] for k in ("left", "right", "pose", "face", "has_left", "has_right", "has_pose", "has_face")} | {
-                "aspect": float(c["aspect"]), "label": "asl:" + r["Gloss"], "split": "train",
-                "signer": "asl:" + r["Participant ID"], "source": "asl", "clip": rel}
+            yield {
+                k: c[k]
+                for k in (
+                    "left",
+                    "right",
+                    "pose",
+                    "face",
+                    "has_left",
+                    "has_right",
+                    "has_pose",
+                    "has_face",
+                )
+            } | {
+                "aspect": float(c["aspect"]),
+                "label": "asl:" + r["Gloss"],
+                "split": "train",
+                "signer": "asl:" + r["Participant ID"],
+                "source": "asl",
+                "clip": rel,
+            }
+
     cache.build(pathlib.Path(out), samples())
 
 

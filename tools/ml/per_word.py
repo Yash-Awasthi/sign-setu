@@ -7,6 +7,7 @@ and ASL Citizen (ASL, not in the ASL reader's PopSign/Kaggle training sets). Wri
     SIGNSETU_DATA=<dir> python tools/ml/per_word.py            # print the tables and the flagged counts
     SIGNSETU_DATA=<dir> python tools/ml/per_word.py --write    # write docs/models/per_word.md
 """
+
 import argparse
 import collections
 import csv
@@ -34,8 +35,17 @@ MIN_N = 2
 
 def features_of(cache, samples):
     k = np.array([1.0, 1.0 / cache["aspect"]])
-    return [featurize(s["left"] * k, s["right"] * k, s["pose"] * k, s["has_left"], s["has_right"], s["has_pose"])
-            for s in samples]
+    return [
+        featurize(
+            s["left"] * k,
+            s["right"] * k,
+            s["pose"] * k,
+            s["has_left"],
+            s["has_right"],
+            s["has_pose"],
+        )
+        for s in samples
+    ]
 
 
 def score(model, pairs):
@@ -47,7 +57,9 @@ def score(model, pairs):
     p = logits(x)
     y = np.array([index[label] for _, label in keep])
     top = np.argsort(-p, 1)[:, :3]
-    per = collections.defaultdict(lambda: {"n": 0, "right": 0, "top3": 0, "wrong": collections.Counter()})
+    per = collections.defaultdict(
+        lambda: {"n": 0, "right": 0, "top3": 0, "wrong": collections.Counter()}
+    )
     for i, (_, label) in enumerate(keep):
         row = per[label]
         row["n"] += 1
@@ -62,17 +74,26 @@ def asl_citizen():
     """The app's 250 ASL words as they appear in ASL Citizen: one held-out clip set, landmarked by the app's model."""
     root = DATA / "cache_asl_full"
     spec = json.loads((MODELS / "asl_reader.json").read_text(encoding="utf-8"))
-    app = {label.replace(" ", "").replace("_", "").lower(): label for label in spec["labels"]}
+    app = {
+        label.replace(" ", "").replace("_", "").lower(): label
+        for label in spec["labels"]
+    }
     raw = np.load(root / "raw.npy", mmap_mode="r")
     pairs = []
     with open(root / "index.csv", encoding="utf-8") as f:
         for r in csv.DictReader(f):
-            key = r["label"].replace("asl:", "").replace(" ", "").replace("_", "").lower()
+            key = (
+                r["label"].replace("asl:", "").replace(" ", "").replace("_", "").lower()
+            )
             if key not in app:
                 continue
             a, n = int(r["start"]), int(r["length"])
-            v = np.array(raw[a:a + n])
-            left, right, pose = v[:, 0:42].reshape(n, 21, 2), v[:, 42:84].reshape(n, 21, 2), v[:, 84:150].reshape(n, 33, 2)
+            v = np.array(raw[a : a + n])
+            left, right, pose = (
+                v[:, 0:42].reshape(n, 21, 2),
+                v[:, 42:84].reshape(n, 21, 2),
+                v[:, 84:150].reshape(n, 33, 2),
+            )
             k = np.array([1.0, 1.0 / float(r["aspect"])])
             has = (v[:, -4] > 0.5, v[:, -3] > 0.5, v[:, -2] > 0.5)
             pairs.append((featurize(left * k, right * k, pose * k, *has), app[key]))
@@ -81,20 +102,26 @@ def asl_citizen():
 
 def load(name):
     with open(DATA / name, "rb") as f:
-        return pickle.load(f)  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
+        return pickle.load(
+            f
+        )  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
 
 
 def rows_markdown(per):
     """Worst first, so every held word is at the top of its table."""
     out = []
-    for word, r in sorted(per.items(), key=lambda kv: (kv[1]["right"] / kv[1]["n"], kv[0])):
+    for word, r in sorted(
+        per.items(), key=lambda kv: (kv[1]["right"] / kv[1]["n"], kv[0])
+    ):
         score = r["right"] / r["n"]
         verdict = "hold to confirm" if r["n"] >= MIN_N and score < THRESHOLD else "ok"
         if r["n"] < MIN_N:
             verdict = "not judged"
         wrong = r["wrong"].most_common(1)
         read_as = wrong[0][0] if wrong else ""
-        out.append(f"| `{word}` | {r['n']} | {score:.2f} | {r['top3'] / r['n']:.2f} | {read_as} | {verdict} |")
+        out.append(
+            f"| `{word}` | {r['n']} | {score:.2f} | {r['top3'] / r['n']:.2f} | {read_as} | {verdict} |"
+        )
     return out
 
 
@@ -103,10 +130,21 @@ def table(title, source, per):
     held = [r for r in judged if r["right"] / r["n"] < THRESHOLD]
     clips = sum(r["n"] for r in per.values())
     top1 = sum(r["right"] for r in per.values()) / clips if clips else 0.0
-    head = [f"### {title}", "",
-            f"{source} Clips {clips}, words {len(per)}, top-1 {top1:.3f}. "
-            f"Judged words (n >= {MIN_N}) {len(judged)}, held {len(held)}.", ""]
-    return head + ["| Word | n | Top-1 | Top-3 | Read as | Verdict |", "|---|---|---|---|---|---|"] + rows_markdown(per)
+    head = [
+        f"### {title}",
+        "",
+        f"{source} Clips {clips}, words {len(per)}, top-1 {top1:.3f}. "
+        f"Judged words (n >= {MIN_N}) {len(judged)}, held {len(held)}.",
+        "",
+    ]
+    return (
+        head
+        + [
+            "| Word | n | Top-1 | Top-3 | Read as | Verdict |",
+            "|---|---|---|---|---|---|",
+        ]
+        + rows_markdown(per)
+    )
 
 
 def markdown(tables, single, absent_isl, absent_asl):
@@ -151,25 +189,51 @@ def markdown(tables, single, absent_isl, absent_asl):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--write", action="store_true", help="write docs/models/per_word.md")
+    ap.add_argument(
+        "--write", action="store_true", help="write docs/models/per_word.md"
+    )
     args = ap.parse_args()
 
     inc = load("include_pose/include.pkl")
     inc_samples = [s for s in inc["samples"] if s["split"] == "test"]
-    isl = score("sign_reader", list(zip(features_of(inc, inc_samples), [s["label"] for s in inc_samples])))
+    isl = score(
+        "sign_reader",
+        list(zip(features_of(inc, inc_samples), [s["label"] for s in inc_samples])),
+    )
 
     rtc = load("islrtc/islrtc_words.pkl")
-    new = score("sign_reader", list(zip(features_of(rtc, rtc["samples"]), [s["label"] for s in rtc["samples"]])))
+    new = score(
+        "sign_reader",
+        list(
+            zip(features_of(rtc, rtc["samples"]), [s["label"] for s in rtc["samples"]])
+        ),
+    )
 
     asl = score("asl_reader", asl_citizen())
 
     tables = [
-        table("ISL, INCLUDE test split", "The reader's own signers, held out by INCLUDE.", isl),
-        table("ISL, ISLRTC dictionary signer", "One signer never in training, the hardest real set on disk.", new),
-        table("ASL, ASL Citizen", "Signers of a different ASL corpus; 171 of the app's 250 words appear.", asl),
+        table(
+            "ISL, INCLUDE test split",
+            "The reader's own signers, held out by INCLUDE.",
+            isl,
+        ),
+        table(
+            "ISL, ISLRTC dictionary signer",
+            "One signer never in training, the hardest real set on disk.",
+            new,
+        ),
+        table(
+            "ASL, ASL Citizen",
+            "Signers of a different ASL corpus; 171 of the app's 250 words appear.",
+            asl,
+        ),
     ]
-    spec_isl = json.loads((MODELS / "sign_reader.json").read_text(encoding="utf-8"))["labels"]
-    spec_asl = json.loads((MODELS / "asl_reader.json").read_text(encoding="utf-8"))["labels"]
+    spec_isl = json.loads((MODELS / "sign_reader.json").read_text(encoding="utf-8"))[
+        "labels"
+    ]
+    spec_asl = json.loads((MODELS / "asl_reader.json").read_text(encoding="utf-8"))[
+        "labels"
+    ]
     text = markdown(
         tables,
         single=sum(1 for r in new.values() if r["n"] < MIN_N),

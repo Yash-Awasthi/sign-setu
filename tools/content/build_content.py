@@ -1,4 +1,5 @@
 """Renders picture cards and writes the content hash manifest. See tools/README.md for the flags."""
+
 import hashlib
 import io
 import json
@@ -26,8 +27,12 @@ def render_cards(only: set[str] | None = None) -> None:
     out.mkdir(parents=True, exist_ok=True)
     for card in cards:
         svg = SYMBOLS / mapping[card["id"]]
-        png = bytes(resvg_py.svg_to_bytes(svg_path=str(svg), width=CARD_PX, height=CARD_PX))
-        Image.open(io.BytesIO(png)).save(out / f"{card['id']}.webp", "WEBP", quality=88, method=6)
+        png = bytes(
+            resvg_py.svg_to_bytes(svg_path=str(svg), width=CARD_PX, height=CARD_PX)
+        )
+        Image.open(io.BytesIO(png)).save(
+            out / f"{card['id']}.webp", "WEBP", quality=88, method=6
+        )
     print(f"rendered {len(cards)} cards")
 
 
@@ -43,14 +48,18 @@ def current_manifest() -> dict:
     files = {}
     for path in sorted(ASSETS.rglob("*")):
         if path.is_file() and path.name != "manifest.json":
-            files[path.relative_to(ASSETS).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+            files[path.relative_to(ASSETS).as_posix()] = hashlib.sha256(
+                path.read_bytes()
+            ).hexdigest()
     return {"version": 1, "files": files}
 
 
 def write_manifest() -> None:
     normalise_text()
     manifest = current_manifest()
-    (ASSETS / "manifest.json").write_bytes(json.dumps(manifest, indent=1, sort_keys=True).encode("utf-8"))
+    (ASSETS / "manifest.json").write_bytes(
+        json.dumps(manifest, indent=1, sort_keys=True).encode("utf-8")
+    )
     print(f"manifest: {len(manifest['files'])} files")
 
 
@@ -60,7 +69,9 @@ def check_manifest() -> bool:
     try:
         existing = json.loads((ASSETS / "manifest.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        print("manifest.json is missing or unreadable; run build_content.py --manifest-only")
+        print(
+            "manifest.json is missing or unreadable; run build_content.py --manifest-only"
+        )
         return False
     if existing == manifest:
         print(f"manifest is current: {len(manifest['files'])} files")

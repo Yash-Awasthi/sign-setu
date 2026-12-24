@@ -1,4 +1,5 @@
 """Synthetic Holistic landmarks for the ISL alphabet and digits, posed from signs.json on a Python copy of the rig."""
+
 import json
 import math
 import os
@@ -16,29 +17,100 @@ SIGNS = ROOT / "app" / "src" / "main" / "assets" / "content" / "signs.json"
 
 # SHAPES in avatar/src/rig.ts: thumb, index, middle, ring, pinky, thumbAcross, spread.
 SHAPES = {
-    "RELAX": (0.25, 0.2, 0.28, 0.34, 0.4, 0.2, 0), "FLAT": (0, 0, 0, 0, 0, 0.15, 0), "OPEN": (0, 0, 0, 0, 0, 0, 1),
-    "FIST": (0.55, 1, 1, 1, 1, 1, 0), "POINT": (0.55, 0, 1, 1, 1, 1, 0), "TWO": (0.55, 0, 0, 1, 1, 1, 0.6),
-    "THREE": (0.55, 0, 0, 0, 1, 1, 0.4), "FOUR": (0.9, 0, 0, 0, 0, 1, 0.35), "PINKY": (0.55, 1, 1, 1, 0, 1, 0),
-    "THUMB": (0, 1, 1, 1, 1, 0, 0), "Y": (0, 1, 1, 1, 0, 0, 0.4), "BUNCH": (0.45, 0.5, 0.5, 0.5, 0.52, 0.7, -1),
-    "CUP": (0.3, 0.35, 0.35, 0.38, 0.4, 0.35, -0.3), "PINCH": (0.45, 0.55, 1, 1, 1, 0.6, 0),
-    "CLAW": (0.35, 0.6, 0.6, 0.62, 0.65, 0.3, 0.3), "SALUTE": (0.1, 0, 0, 0, 0, 0.6, -0.2),
-    "WALK_A": (0.55, 0, 0.45, 1, 1, 1, 0.4), "WALK_B": (0.55, 0.45, 0, 1, 1, 1, 0.4),
-    "RUB": (0.7, 0.55, 0.55, 0.6, 0.65, 0.9, -0.6), "HOOK": (0.55, 0.5, 1, 1, 1, 1, 0),
+    "RELAX": (0.25, 0.2, 0.28, 0.34, 0.4, 0.2, 0),
+    "FLAT": (0, 0, 0, 0, 0, 0.15, 0),
+    "OPEN": (0, 0, 0, 0, 0, 0, 1),
+    "FIST": (0.55, 1, 1, 1, 1, 1, 0),
+    "POINT": (0.55, 0, 1, 1, 1, 1, 0),
+    "TWO": (0.55, 0, 0, 1, 1, 1, 0.6),
+    "THREE": (0.55, 0, 0, 0, 1, 1, 0.4),
+    "FOUR": (0.9, 0, 0, 0, 0, 1, 0.35),
+    "PINKY": (0.55, 1, 1, 1, 0, 1, 0),
+    "THUMB": (0, 1, 1, 1, 1, 0, 0),
+    "Y": (0, 1, 1, 1, 0, 0, 0.4),
+    "BUNCH": (0.45, 0.5, 0.5, 0.5, 0.52, 0.7, -1),
+    "CUP": (0.3, 0.35, 0.35, 0.38, 0.4, 0.35, -0.3),
+    "PINCH": (0.45, 0.55, 1, 1, 1, 0.6, 0),
+    "CLAW": (0.35, 0.6, 0.6, 0.62, 0.65, 0.3, 0.3),
+    "SALUTE": (0.1, 0, 0, 0, 0, 0.6, -0.2),
+    "WALK_A": (0.55, 0, 0.45, 1, 1, 1, 0.4),
+    "WALK_B": (0.55, 0.45, 0, 1, 1, 1, 0.4),
+    "RUB": (0.7, 0.55, 0.55, 0.6, 0.65, 0.9, -0.6),
+    "HOOK": (0.55, 0.5, 1, 1, 1, 1, 0),
 }
 SIGN = {"R": -1.0, "L": 1.0}
 CENTER = 100.0
-SIDED = {"cheek", "ear", "shoulder", "temple", "side", "eye", "hip", "arm", "nose_side", "hair_side"}
+SIDED = {
+    "cheek",
+    "ear",
+    "shoulder",
+    "temple",
+    "side",
+    "eye",
+    "hip",
+    "arm",
+    "nose_side",
+    "hair_side",
+}
 BUILDS = {  # BUILD in avatar/src/rig.ts, and a smaller child build for variety
-    "adult": dict(shoulder_y=136, half=44, upper=41, fore=38, hand=2.0, anchors={
-        "hairline": (100, 38), "forehead": (100, 52), "eye": (88, 67), "nose": (100, 78), "nose_side": (96, 80),
-        "mouth": (100, 91), "chin": (100, 104), "cheek": (84, 84), "ear": (68, 72), "temple": (73, 58),
-        "hair_side": (72, 46), "head_top": (100, 33), "chest": (100, 154), "belly": (100, 188), "shoulder": (56, 136),
-        "side": (52, 178), "front": (100, 166), "arm": (53, 168), "hip": (66, 196), "low": (100, 196)}),
-    "child": dict(shoulder_y=140, half=39, upper=38, fore=35, hand=1.85, anchors={
-        "hairline": (100, 40), "forehead": (100, 56), "eye": (84, 74), "nose": (100, 85), "nose_side": (95, 86),
-        "mouth": (100, 99), "chin": (100, 114), "cheek": (78, 92), "ear": (58, 80), "temple": (66, 62),
-        "hair_side": (64, 48), "head_top": (100, 30), "chest": (100, 156), "belly": (100, 188), "shoulder": (61, 140),
-        "side": (56, 176), "front": (100, 168), "arm": (58, 166), "hip": (70, 196), "low": (100, 196)}),
+    "adult": dict(
+        shoulder_y=136,
+        half=44,
+        upper=41,
+        fore=38,
+        hand=2.0,
+        anchors={
+            "hairline": (100, 38),
+            "forehead": (100, 52),
+            "eye": (88, 67),
+            "nose": (100, 78),
+            "nose_side": (96, 80),
+            "mouth": (100, 91),
+            "chin": (100, 104),
+            "cheek": (84, 84),
+            "ear": (68, 72),
+            "temple": (73, 58),
+            "hair_side": (72, 46),
+            "head_top": (100, 33),
+            "chest": (100, 154),
+            "belly": (100, 188),
+            "shoulder": (56, 136),
+            "side": (52, 178),
+            "front": (100, 166),
+            "arm": (53, 168),
+            "hip": (66, 196),
+            "low": (100, 196),
+        },
+    ),
+    "child": dict(
+        shoulder_y=140,
+        half=39,
+        upper=38,
+        fore=35,
+        hand=1.85,
+        anchors={
+            "hairline": (100, 40),
+            "forehead": (100, 56),
+            "eye": (84, 74),
+            "nose": (100, 85),
+            "nose_side": (95, 86),
+            "mouth": (100, 99),
+            "chin": (100, 114),
+            "cheek": (78, 92),
+            "ear": (58, 80),
+            "temple": (66, 62),
+            "hair_side": (64, 48),
+            "head_top": (100, 30),
+            "chest": (100, 156),
+            "belly": (100, 188),
+            "shoulder": (61, 140),
+            "side": (56, 176),
+            "front": (100, 168),
+            "arm": (58, 166),
+            "hip": (70, 196),
+            "low": (100, 196),
+        },
+    ),
 }
 FINGER_LEN = (9.2, 10.2, 9.6, 7.7)
 PALM_W = 13.0
@@ -77,7 +149,10 @@ def hand21(wrist, sh, roll, angle_deg, side, scale):
     p, bend = pts[2], 0.0
     for j in range(2):
         bend += math.radians(45 * sh[0])
-        p = p + (d * math.cos(bend) + np.array([0, 0, 1.0]) * math.sin(bend)) * length / 2
+        p = (
+            p
+            + (d * math.cos(bend) + np.array([0, 0, 1.0]) * math.sin(bend)) * length / 2
+        )
         pts[3 + j] = p
     phi = (1 - roll) * math.pi / 2
     u, z = pts[:, 0].copy(), pts[:, 2].copy()
@@ -105,7 +180,7 @@ class Rig:
         opp = name.endswith("_opp")
         base = name.removesuffix("_opp")
         x, y = self.b["anchors"].get(base, (CENTER, 206))
-        s = (-SIGN[side] if opp else SIGN[side])
+        s = -SIGN[side] if opp else SIGN[side]
         x = CENTER + (x - CENTER) * (s / SIGN["R"]) if base in SIDED else x
         return np.array([x, y]) + self.jit.get(base, 0)
 
@@ -118,12 +193,21 @@ class Rig:
         if at.endswith("_opp") and at != "rest" and other is not None:
             part = at.removesuffix("_opp")
             o = other["points"]
-            base = {"wrist": o[0], "palm": (o[0] + o[9]) / 2, "thumb": o[4], "index": o[8], "middle": o[12],
-                    "ring": o[16], "pinky": o[20]}[part]
+            base = {
+                "wrist": o[0],
+                "palm": (o[0] + o[9]) / 2,
+                "thumb": o[4],
+                "index": o[8],
+                "middle": o[12],
+                "ring": o[16],
+                "pinky": o[20],
+            }[part]
         else:
             base = self.anchor(at, side)
         p = base + np.array([k.get("dx", 0) * SIGN[side], k.get("dy", 0)])
-        reach = {"palm": 6.5, "thumb": 9.0, "tip": 12 + 9.5 * (1 - 0.75 * sh[1])}.get(k.get("touch", "wrist"))
+        reach = {"palm": 6.5, "thumb": 9.0, "tip": 12 + 9.5 * (1 - 0.75 * sh[1])}.get(
+            k.get("touch", "wrist")
+        )
         a = math.radians((ang or 0) * SIGN[side])
         if reach:
             p = p - np.array([math.sin(a), -math.cos(a)]) * reach * self.hand
@@ -133,7 +217,11 @@ class Rig:
             screen = math.degrees(math.atan2(v[0], -v[1]))
         else:
             screen = ang * SIGN[side]
-        return {"wrist": p, "elbow": elbow, "points": hand21(p, sh, roll, screen, side, self.hand)}
+        return {
+            "wrist": p,
+            "elbow": elbow,
+            "points": hand21(p, sh, roll, screen, side, self.hand),
+        }
 
     def elbow(self, s, t, side, mode):
         """Two-bone elbow in the rig plane."""
@@ -141,7 +229,9 @@ class Rig:
         d = t - s
         n = float(np.clip(np.hypot(*d), abs(upper - fore) + 0.01, upper + fore - 0.01))
         base = math.atan2(d[1], d[0])
-        off = math.acos(float(np.clip((upper ** 2 + n ** 2 - fore ** 2) / (2 * upper * n), -1, 1)))
+        off = math.acos(
+            float(np.clip((upper**2 + n**2 - fore**2) / (2 * upper * n), -1, 1))
+        )
         e1 = s + upper * np.array([math.cos(base + off), math.sin(base + off)])
         e2 = s + upper * np.array([math.cos(base - off), math.sin(base - off)])
         out = {"in": -1.0, "down": 0.0}.get(mode, 1.0)
@@ -149,6 +239,7 @@ class Rig:
         def score(e):
             outward = (e[0] - CENTER) * SIGN[side]
             return outward * out + e[1] * (1 - out) if out >= 0 else -outward
+
         return e1 if score(e1) >= score(e2) - 1e-3 else e2
 
 
@@ -161,7 +252,9 @@ def jitter_key(k: dict | None, rng) -> dict:
     k["roll"] = float(np.clip(k.get("roll", -1) + rng.normal(0, 0.15), -1, 1))
     if k.get("angle") is not None:
         k["angle"] = k["angle"] + rng.normal(0, 8)
-    sh = np.clip(shape(k.get("shape", "RELAX")) + rng.normal(0, 0.06, 7), [0] * 6 + [-1], 1)
+    sh = np.clip(
+        shape(k.get("shape", "RELAX")) + rng.normal(0, 0.06, 7), [0] * 6 + [-1], 1
+    )
     k["shape"] = "c:" + ",".join(str(int(round(v * 100))) for v in sh)
     return k
 
@@ -185,10 +278,16 @@ def sample(gesture: dict, build: str, rng: np.random.Generator) -> dict:
     """One clip: lead in from rest, through the keys, a hold, part of the way back; 10 to 30 frames a second."""
     rig = Rig(BUILDS[build], rng)
     keys = sorted(gesture["keys"], key=lambda k: k["t"])
-    ks = [(k["t"], jitter_key(k.get("R"), rng), jitter_key(k.get("L"), rng)) for k in keys]
+    ks = [
+        (k["t"], jitter_key(k.get("R"), rng), jitter_key(k.get("L"), rng)) for k in keys
+    ]
     rest = {"at": "rest"}
     lead = rng.uniform(0.1, 0.35)
-    ks = [(-lead, rest, rest)] + ks + [(keys[-1]["t"] + rng.uniform(0.2, 0.6), ks[-1][1], ks[-1][2])]
+    ks = (
+        [(-lead, rest, rest)]
+        + ks
+        + [(keys[-1]["t"] + rng.uniform(0.2, 0.6), ks[-1][1], ks[-1][2])]
+    )
     poses = [frame(rig, r, l) for _, r, l in ks]
     fps = rng.uniform(10, 30)
     times = np.arange(ks[0][0], ks[-1][0], 1 / fps)
@@ -210,9 +309,14 @@ def sample(gesture: dict, build: str, rng: np.random.Generator) -> dict:
     has_left = (left[:, 0, 1] < 196) & (rng.random(n) > 0.05)
     has_right = (right[:, 0, 1] < 196) & (rng.random(n) > 0.05)
     s = 1 / 200.0
-    return {"left": (left * s).astype(np.float32), "right": (right * s).astype(np.float32),
-            "pose": (pose * s).astype(np.float32), "has_left": has_left, "has_right": has_right,
-            "has_pose": np.ones(n, bool)}
+    return {
+        "left": (left * s).astype(np.float32),
+        "right": (right * s).astype(np.float32),
+        "pose": (pose * s).astype(np.float32),
+        "has_left": has_left,
+        "has_right": has_right,
+        "has_pose": np.ones(n, bool),
+    }
 
 
 def labels_and_gestures():
@@ -228,7 +332,10 @@ def labels_and_gestures():
 def main(path: pathlib.Path, per_class: int = 400) -> None:
     gestures = labels_and_gestures()
     samples = []
-    for split, n, seed in (("train", per_class, 1), ("test", max(2, per_class // 4), 2)):
+    for split, n, seed in (
+        ("train", per_class, 1),
+        ("test", max(2, per_class // 4), 2),
+    ):
         rng = np.random.default_rng(seed)
         for label, g in gestures.items():
             for i in range(n):
@@ -241,5 +348,11 @@ def main(path: pathlib.Path, per_class: int = 400) -> None:
 
 
 if __name__ == "__main__":
-    main(pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else str(DATA_ROOT / "isl_spell/isl_spell.pkl")),
-         int(sys.argv[2]) if len(sys.argv) > 2 else 400)
+    main(
+        pathlib.Path(
+            sys.argv[1]
+            if len(sys.argv) > 1
+            else str(DATA_ROOT / "isl_spell/isl_spell.pkl")
+        ),
+        int(sys.argv[2]) if len(sys.argv) > 2 else 400,
+    )

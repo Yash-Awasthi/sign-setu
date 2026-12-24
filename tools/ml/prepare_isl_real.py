@@ -1,5 +1,6 @@
 """Real-signer ISL letters and digits from photographs, through MediaPipe Hand Landmarker (never shipped).
 Sources and licences are in tools/README.md."""
+
 import pathlib
 import pickle
 import sys
@@ -11,6 +12,7 @@ STILL = 12
 
 def upright(path: pathlib.Path):
     from PIL import Image
+
     im = Image.open(path).convert("RGB")
     # ISLAN photographs are stored a quarter turn clockwise with no orientation tag.
     return im.rotate(90, expand=True) if "islan" in path.parts else im
@@ -18,6 +20,7 @@ def upright(path: pathlib.Path):
 
 def hands(detector, im):
     import mediapipe as mp
+
     r = detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.asarray(im)))
     pts = [np.array([[p.x, p.y] for p in h], np.float32) for h in r.hand_landmarks]
     if not pts:
@@ -32,20 +35,28 @@ def still(label: str, split: str, lr, aspect: float) -> dict:
     left, right = lr
     z = np.zeros((STILL, 21, 2), np.float32)
     return {
-        "split": split, "label": label, "aspect": aspect,
+        "split": split,
+        "label": label,
+        "aspect": aspect,
         "left": np.repeat(left[None], STILL, 0) if left is not None else z,
         "right": np.repeat(right[None], STILL, 0) if right is not None else z,
         "pose": np.zeros((STILL, 33, 2), np.float32),
-        "has_left": np.full(STILL, left is not None), "has_right": np.full(STILL, right is not None),
+        "has_left": np.full(STILL, left is not None),
+        "has_right": np.full(STILL, right is not None),
         "has_pose": np.zeros(STILL, bool),
     }
 
 
 def main(root: pathlib.Path, model: str, out: pathlib.Path) -> None:
     from mediapipe.tasks.python import BaseOptions, vision
+
     detector = vision.HandLandmarker.create_from_options(
-        vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_path=model), num_hands=2,
-                                     min_hand_detection_confidence=0.3))
+        vision.HandLandmarkerOptions(
+            base_options=BaseOptions(model_asset_path=model),
+            num_hands=2,
+            min_hand_detection_confidence=0.3,
+        )
+    )
     jobs = []
     mm = root / "mm" / "x" / "Dataset"
     for group in ("English", "Numbers"):
@@ -53,8 +64,14 @@ def main(root: pathlib.Path, model: str, out: pathlib.Path) -> None:
             jobs += [(d.name.lower(), "train", f) for f in sorted(d.glob("*.jpg"))]
     islan = root / "islan" / "x"
     for f in sorted(islan.rglob("*.jpg")):
-        label = f.parent.name if f.parent.parent.name in ("Double Handed", "Numbers") else f.stem.rstrip("0123456789")
-        if f.parent.name == "Single_Handed_Alphabets":  # one-handed variants, not the two-handed ISL alphabet
+        label = (
+            f.parent.name
+            if f.parent.parent.name in ("Double Handed", "Numbers")
+            else f.stem.rstrip("0123456789")
+        )
+        if (
+            f.parent.name == "Single_Handed_Alphabets"
+        ):  # one-handed variants, not the two-handed ISL alphabet
             continue
         if f.parent.name in ("Number", "Double_Handed_Alphabets"):
             label = f.stem.rstrip("0123456789") or f.stem[:-1]

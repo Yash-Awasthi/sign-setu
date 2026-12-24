@@ -32,7 +32,9 @@ jobs:
     runs-on: ubuntu-24.04
 """
 
-TEST_SOURCE = "import org.junit.Test\n\nclass {name} {{\n    @Test fun one() = Unit\n}}\n"
+TEST_SOURCE = (
+    "import org.junit.Test\n\nclass {name} {{\n    @Test fun one() = Unit\n}}\n"
+)
 
 
 class CheckWorkflowsTest(unittest.TestCase):
@@ -42,7 +44,9 @@ class CheckWorkflowsTest(unittest.TestCase):
         self.tests = root / "androidTest"
         self.tests.mkdir()
         for name in ("AlphaTest", "BetaTest"):
-            (self.tests / f"{name}.kt").write_text(TEST_SOURCE.format(name=name), encoding="utf-8")
+            (self.tests / f"{name}.kt").write_text(
+                TEST_SOURCE.format(name=name), encoding="utf-8"
+            )
         self.workflow = root / "ci.yml"
         self.workflow.write_text(WORKFLOW, encoding="utf-8")
 
@@ -50,34 +54,51 @@ class CheckWorkflowsTest(unittest.TestCase):
         return check_workflows.check(self.workflow, self.tests)
 
     def test_a_new_class_must_join_the_job(self):
-        (self.tests / "GammaTest.kt").write_text(TEST_SOURCE.format(name="GammaTest"), encoding="utf-8")
+        (self.tests / "GammaTest.kt").write_text(
+            TEST_SOURCE.format(name="GammaTest"), encoding="utf-8"
+        )
         errors = self.check()
         self.assertTrue(any("GammaTest" in e for e in errors), errors)
 
     def test_a_device_only_class_is_allowed_to_stay_out(self):
-        (self.tests / "SlowTest.kt").write_text(TEST_SOURCE.format(name="SlowTest"), encoding="utf-8")
-        self.workflow.write_text(WORKFLOW.replace("AlphaTest BetaTest", "AlphaTest BetaTest SlowTest"), encoding="utf-8")
+        (self.tests / "SlowTest.kt").write_text(
+            TEST_SOURCE.format(name="SlowTest"), encoding="utf-8"
+        )
+        self.workflow.write_text(
+            WORKFLOW.replace("AlphaTest BetaTest", "AlphaTest BetaTest SlowTest"),
+            encoding="utf-8",
+        )
         errors = check_workflows.check(self.workflow, self.tests)
         self.assertFalse(any("SlowTest" in e for e in errors), errors)
 
     def test_the_job_must_need_the_changed_filter(self):
-        self.workflow.write_text(WORKFLOW.replace("needs: [version, app-changed]", "needs: version"), encoding="utf-8")
+        self.workflow.write_text(
+            WORKFLOW.replace("needs: [version, app-changed]", "needs: version"),
+            encoding="utf-8",
+        )
         errors = self.check()
         self.assertTrue(any("app-changed" in e for e in errors), errors)
 
     def test_the_job_must_run_on_a_pull_request(self):
         self.workflow.write_text(
-            WORKFLOW.replace("needs.app-changed.outputs.any == 'true' || ", ""), encoding="utf-8"
+            WORKFLOW.replace("needs.app-changed.outputs.any == 'true' || ", ""),
+            encoding="utf-8",
         )
         errors = self.check()
         self.assertTrue(any("pull request" in e for e in errors), errors)
 
     def test_the_timeout_is_kept(self):
-        self.workflow.write_text(WORKFLOW.replace("timeout-minutes: 45", "timeout-minutes: 90"), encoding="utf-8")
+        self.workflow.write_text(
+            WORKFLOW.replace("timeout-minutes: 45", "timeout-minutes: 90"),
+            encoding="utf-8",
+        )
         self.assertTrue(any("45-minute" in e for e in self.check()))
 
     def test_a_named_class_that_is_not_a_test_fails(self):
-        self.workflow.write_text(WORKFLOW.replace("AlphaTest BetaTest", "AlphaTest BetaTest GhostTest"), encoding="utf-8")
+        self.workflow.write_text(
+            WORKFLOW.replace("AlphaTest BetaTest", "AlphaTest BetaTest GhostTest"),
+            encoding="utf-8",
+        )
         errors = self.check()
         self.assertTrue(any("GhostTest" in e for e in errors), errors)
 

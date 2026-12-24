@@ -6,6 +6,7 @@ plus include_/kaggle_ pose, left, right and flags .npy files. --check re-verifie
 without touching the corpus.
     py -3 tools/ml/freeze_eval.py [--data DIR] [--out DIR] [--force] [--check]
 """
+
 import argparse
 import hashlib
 import os
@@ -19,7 +20,18 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "tools" / "ml" / "data"
 SOURCE = "isl_more/include_kaggle.pkl"
 CORPORA = ("INCLUDE", "Kaggle ISL")
-HEADER = ("seq", "corpus", "source_file", "source_index", "session", "signer", "word", "frames", "aspect", "sha256")
+HEADER = (
+    "seq",
+    "corpus",
+    "source_file",
+    "source_index",
+    "session",
+    "signer",
+    "word",
+    "frames",
+    "aspect",
+    "sha256",
+)
 FILES = ("pose", "left", "right", "flags")
 
 
@@ -40,30 +52,54 @@ def digest(pose, left, right, flags):
 def arrays(samples):
     for s in samples:
         n = len(s["pose"])
-        if any(len(s[k]) != n for k in ("left", "right", "has_pose", "has_left", "has_right")):
+        if any(
+            len(s[k]) != n
+            for k in ("left", "right", "has_pose", "has_left", "has_right")
+        ):
             raise ValueError(f"{s['label']}: landmark parts differ in length")
     pose = np.concatenate([s["pose"] for s in samples]).astype(np.float16)
     left = np.concatenate([s["left"] for s in samples]).astype(np.float16)
     right = np.concatenate([s["right"] for s in samples]).astype(np.float16)
-    flags = np.concatenate([np.stack([s["has_pose"], s["has_left"], s["has_right"]], 1) for s in samples]).astype(np.uint8)
+    flags = np.concatenate(
+        [np.stack([s["has_pose"], s["has_left"], s["has_right"]], 1) for s in samples]
+    ).astype(np.uint8)
     return pose, left, right, flags
 
 
 def freeze(data, out):
     with open(data / SOURCE, "rb") as f:
         cache = pickle.load(f)  # nosemgrep
-    rows = [(0 if s["signer"] == "include" else 1, i, s) for i, s in enumerate(cache["samples"]) if held_out(s)]
+    rows = [
+        (0 if s["signer"] == "include" else 1, i, s)
+        for i, s in enumerate(cache["samples"])
+        if held_out(s)
+    ]
     rows.sort(key=lambda r: (r[0], r[1]))
     lines = ["\t".join(HEADER)]
     for corpus_rank, i, s in rows:
         corpus = CORPORA[corpus_rank]
         a = s.get("aspect", cache["aspect"])
         flags = np.stack([s["has_pose"], s["has_left"], s["has_right"]], 1)
-        lines.append("\t".join((f"{corpus.split()[0].lower()}-{i}", corpus, SOURCE, str(i), f"include_kaggle/{i}",
-                                s["signer"], s["label"], str(len(s["pose"])), repr(float(a)),
-                                digest(s["pose"], s["left"], s["right"], flags))))
+        lines.append(
+            "\t".join(
+                (
+                    f"{corpus.split()[0].lower()}-{i}",
+                    corpus,
+                    SOURCE,
+                    str(i),
+                    f"include_kaggle/{i}",
+                    s["signer"],
+                    s["label"],
+                    str(len(s["pose"])),
+                    repr(float(a)),
+                    digest(s["pose"], s["left"], s["right"], flags),
+                )
+            )
+        )
     out.mkdir(parents=True, exist_ok=True)
-    (out / "manifest.tsv").write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
+    (out / "manifest.tsv").write_text(
+        "\n".join(lines) + "\n", encoding="ascii", newline="\n"
+    )
     for corpus_rank, corpus in enumerate(CORPORA):
         name = corpus.split()[0].lower()
         group = [s for rank, _, s in rows if rank == corpus_rank]
@@ -127,14 +163,20 @@ def check(out):
         if len(a) == len(FILES):
             for key in FILES:
                 if a[key].shape[0] != total:
-                    errors.append(f"{corpus}: frame sum {total}, {key} rows {a[key].shape[0]}")
+                    errors.append(
+                        f"{corpus}: frame sum {total}, {key} rows {a[key].shape[0]}"
+                    )
         start = 0
         for r in group:
             try:
                 frames = int(r["frames"])
             except ValueError:
                 continue
-            got = digest(*(a[k][start:start + frames] for k in FILES)) if len(a) == len(FILES) else None
+            got = (
+                digest(*(a[k][start : start + frames] for k in FILES))
+                if len(a) == len(FILES)
+                else None
+            )
             if got is not None and got != r["sha256"]:
                 errors.append(f"line {r['line']}: sha256 {r['sha256']} != {got}")
             start += frames
@@ -142,7 +184,9 @@ def check(out):
         for e in errors:
             print(e)
         return 1
-    print(f"frozen set intact: {summary(len(rows), {r['word'] for r in rows}, corpora)}")
+    print(
+        f"frozen set intact: {summary(len(rows), {r['word'] for r in rows}, corpora)}"
+    )
     return 0
 
 
@@ -160,7 +204,9 @@ def main(argv=None):
         print(f"refusing to overwrite {out / 'manifest.tsv'} (use --force)")
         return 2
     rows = freeze(pathlib.Path(args.data), out)
-    print(f"frozen set written: {summary(len(rows), {s['label'] for _, _, s in rows}, {CORPORA[r] for r, _, _ in rows})} -> {out}")
+    print(
+        f"frozen set written: {summary(len(rows), {s['label'] for _, _, s in rows}, {CORPORA[r] for r, _, _ in rows})} -> {out}"
+    )
     return 0
 
 

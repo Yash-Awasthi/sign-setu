@@ -60,27 +60,42 @@ class CheckPortalTest(unittest.TestCase):
         self.assertEqual([], self.check())
 
     def test_a_fetch_call_fails(self):
-        self.app.write_text(APP + 'export const load = () => fetch("/session");\n', encoding="utf-8")
+        self.app.write_text(
+            APP + 'export const load = () => fetch("/session");\n', encoding="utf-8"
+        )
         self.assertTrue(any("fetch(" in e for e in self.check()))
 
     def test_a_write_method_fails(self):
-        self.app.write_text(APP + 'export const send = { method: "POST" };\n', encoding="utf-8")
+        self.app.write_text(
+            APP + 'export const send = { method: "POST" };\n', encoding="utf-8"
+        )
         self.assertTrue(any("method: POST/PUT/PATCH/DELETE" in e for e in self.check()))
 
     def test_the_test_step_cannot_be_dropped(self):
-        self.workflow.write_text(WORKFLOW.replace("      - run: npx vp test\n", ""), encoding="utf-8")
+        self.workflow.write_text(
+            WORKFLOW.replace("      - run: npx vp test\n", ""), encoding="utf-8"
+        )
         self.assertTrue(any("npx vp test" in e for e in self.check()))
 
     def test_an_import_of_app_session_code_fails(self):
-        self.app.write_text(APP + 'import record from "../../app/src/main/java/SessionRecord";\n', encoding="utf-8")
+        self.app.write_text(
+            APP + 'import record from "../../app/src/main/java/SessionRecord";\n',
+            encoding="utf-8",
+        )
         self.assertTrue(any("app/src/main/java" in e for e in self.check()))
 
     def test_a_storage_write_outside_reviews_fails(self):
-        self.app.write_text(APP + 'localStorage.setItem("copy", "x");\n', encoding="utf-8")
-        self.assertTrue(any("localStorage.setItem outside reviews.ts" in e for e in self.check()))
+        self.app.write_text(
+            APP + 'localStorage.setItem("copy", "x");\n', encoding="utf-8"
+        )
+        self.assertTrue(
+            any("localStorage.setItem outside reviews.ts" in e for e in self.check())
+        )
 
     def test_a_changed_review_key_fails(self):
-        (self.src / "reviews.ts").write_text(REVIEWS.replace("signsetu.reviews.v1", "other"), encoding="utf-8")
+        (self.src / "reviews.ts").write_text(
+            REVIEWS.replace("signsetu.reviews.v1", "other"), encoding="utf-8"
+        )
         self.assertTrue(any("signsetu.reviews.v1" in e for e in self.check()))
 
 

@@ -8,6 +8,7 @@ device-only because they fail on this machine's Android 14 x86_64 emulator: the 
 measure frame time against a phone's GPU, and `StageEndToEndTest`, which drives the
 emulator's camera feed.
 """
+
 import pathlib
 import re
 import sys
@@ -58,10 +59,14 @@ def instrumented_classes(text: str) -> list[str]:
 def test_classes(root: pathlib.Path | None = None) -> list[str]:
     """Every instrumented class on disk that holds a test."""
     root = ANDROID_TEST if root is None else root
-    return sorted(p.stem for p in root.rglob("*.kt") if "@Test" in p.read_text(encoding="utf-8"))
+    return sorted(
+        p.stem for p in root.rglob("*.kt") if "@Test" in p.read_text(encoding="utf-8")
+    )
 
 
-def check(workflow: pathlib.Path | None = None, root: pathlib.Path | None = None) -> list[str]:
+def check(
+    workflow: pathlib.Path | None = None, root: pathlib.Path | None = None
+) -> list[str]:
     text = (WORKFLOW if workflow is None else workflow).read_text(encoding="utf-8")
     job_text = job(text, "instrumented")
     errors = []
@@ -72,14 +77,20 @@ def check(workflow: pathlib.Path | None = None, root: pathlib.Path | None = None
     missing = sorted(set(expected) - set(classes))
     extra = sorted(set(classes) - set(expected))
     if missing:
-        errors.append(f"ci.yml: the emulator job skips classes the emulator can run: {missing}")
+        errors.append(
+            f"ci.yml: the emulator job skips classes the emulator can run: {missing}"
+        )
     if extra:
-        errors.append(f"ci.yml: the emulator job names classes that are not instrumented tests: {extra}")
+        errors.append(
+            f"ci.yml: the emulator job names classes that are not instrumented tests: {extra}"
+        )
     needs = re.search(r"^\s*needs: (.+)$", job_text, re.MULTILINE)
     if needs is None or "app-changed" not in needs.group(1):
         errors.append("ci.yml: the emulator job does not need the app-changed filter")
     if "needs.app-changed.outputs.any == 'true'" not in job_text:
-        errors.append("ci.yml: the emulator job does not run on a pull request that changed the app")
+        errors.append(
+            "ci.yml: the emulator job does not run on a pull request that changed the app"
+        )
     if "github.event_name == 'workflow_dispatch'" not in job_text:
         errors.append("ci.yml: a manual run does not force the emulator job")
     if "timeout-minutes: 45" not in job_text:

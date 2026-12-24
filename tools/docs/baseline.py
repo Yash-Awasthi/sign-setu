@@ -5,6 +5,7 @@ What a phone must be is decided by `app/build.gradle.kts` (min SDK, ABIs) and by
 only places the numbers live. `--write` regenerates the baseline line in `README.md`
 and the Devices row in `docs/README.md`; the default mode exits 1 when either drifts.
 """
+
 import argparse
 import pathlib
 import re
@@ -15,7 +16,17 @@ import check_version
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 GRADLE = ROOT / "app" / "build.gradle.kts"
 ASSETS = ROOT / "app" / "src" / "main" / "assets"
-LOCAL_MODEL = ROOT / "app" / "src" / "main" / "java" / "app" / "signsetu" / "assistant" / "LocalModel.kt"
+LOCAL_MODEL = (
+    ROOT
+    / "app"
+    / "src"
+    / "main"
+    / "java"
+    / "app"
+    / "signsetu"
+    / "assistant"
+    / "LocalModel.kt"
+)
 
 README_START = "- Runs on "
 DOCS_ROW_START = "| Devices |"
@@ -30,7 +41,11 @@ def _mib(source: pathlib.Path, name: str) -> int:
     return int(found[0].replace("_", ""))
 
 
-def facts(gradle: pathlib.Path | None = None, local_model: pathlib.Path | None = None, assets: pathlib.Path | None = None) -> dict:
+def facts(
+    gradle: pathlib.Path | None = None,
+    local_model: pathlib.Path | None = None,
+    assets: pathlib.Path | None = None,
+) -> dict:
     """The baseline, measured: SDK levels, ABIs, memory floors and the size of the shipped assets."""
     values = check_version.build_values(GRADLE if gradle is None else gradle)
     text = (GRADLE if gradle is None else gradle).read_text(encoding="utf-8")
@@ -70,7 +85,10 @@ def render_row(f: dict) -> str:
 
 
 def parts() -> list[tuple[pathlib.Path, str, object]]:
-    return [(ROOT / "README.md", README_START, render_line), (ROOT / "docs" / "README.md", DOCS_ROW_START, render_row)]
+    return [
+        (ROOT / "README.md", README_START, render_line),
+        (ROOT / "docs" / "README.md", DOCS_ROW_START, render_row),
+    ]
 
 
 def generated(text: str, values: dict, start: str, render) -> str:
@@ -86,7 +104,11 @@ def check() -> list[str]:
     values = facts()
     errors = []
     for path, start, render in parts():
-        have = [line for line in path.read_text(encoding="utf-8").splitlines() if line.startswith(start)]
+        have = [
+            line
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.startswith(start)
+        ]
         if not have:
             errors.append(f"{path}: no '{start}' line")
         elif have[0] != render(values):
@@ -96,13 +118,18 @@ def check() -> list[str]:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write", action="store_true", help="rewrite the baseline in both documents")
+    parser.add_argument(
+        "--write", action="store_true", help="rewrite the baseline in both documents"
+    )
     args = parser.parse_args(argv)
     try:
         values = facts()
         if args.write:
             for path, start, render in parts():
-                path.write_text(generated(path.read_text(encoding="utf-8"), values, start, render), encoding="utf-8")
+                path.write_text(
+                    generated(path.read_text(encoding="utf-8"), values, start, render),
+                    encoding="utf-8",
+                )
                 print(f"{path.name}: {render(values)}")
             return 0
         errors = check()

@@ -16,19 +16,19 @@ GRADLE = (
     "        targetSdk = 37\n"
     "        versionCode = 23\n"
     '        versionName = "0.8.51"\n'
-    "        externalNativeBuild { cmake { abiFilters += listOf(\"arm64-v8a\", \"x86_64\"); arguments += \"-DCMAKE_BUILD_TYPE=Release\" } }\n"
+    '        externalNativeBuild { cmake { abiFilters += listOf("arm64-v8a", "x86_64"); arguments += "-DCMAKE_BUILD_TYPE=Release" } }\n'
     "    }\n"
     "}\n"
 )
 
-LOCAL_MODEL = '''
+LOCAL_MODEL = """
 class LocalModel {
     companion object {
         private const val MIN_MEMORY_BYTES = 2_400L * 1024 * 1024
         private const val MIN_FREE_BYTES = 1_200L * 1024 * 1024
     }
 }
-'''
+"""
 
 
 class BaselineTest(unittest.TestCase):
@@ -67,7 +67,10 @@ class BaselineTest(unittest.TestCase):
         self.assertEqual("2.0", f["assetsMb"])
 
     def test_a_missing_abi_list_is_an_error(self):
-        self.gradle.write_text(GRADLE.replace('abiFilters += listOf("arm64-v8a", "x86_64")', ""), encoding="utf-8")
+        self.gradle.write_text(
+            GRADLE.replace('abiFilters += listOf("arm64-v8a", "x86_64")', ""),
+            encoding="utf-8",
+        )
         with self.assertRaises(ValueError):
             self.facts()
 
@@ -78,18 +81,54 @@ class BaselineTest(unittest.TestCase):
 
     def test_a_stale_baseline_fails_and_write_fixes_it(self):
         f = self.facts()
-        self.readme.write_text(baseline.generated(self.readme.read_text(encoding="utf-8"), f, baseline.README_START, baseline.render_line), encoding="utf-8")
-        self.docs.write_text(baseline.generated(self.docs.read_text(encoding="utf-8"), f, baseline.DOCS_ROW_START, baseline.render_row), encoding="utf-8")
+        self.readme.write_text(
+            baseline.generated(
+                self.readme.read_text(encoding="utf-8"),
+                f,
+                baseline.README_START,
+                baseline.render_line,
+            ),
+            encoding="utf-8",
+        )
+        self.docs.write_text(
+            baseline.generated(
+                self.docs.read_text(encoding="utf-8"),
+                f,
+                baseline.DOCS_ROW_START,
+                baseline.render_row,
+            ),
+            encoding="utf-8",
+        )
         self.assertEqual([], baseline.check())
-        self.readme.write_text(self.readme.read_text(encoding="utf-8").replace("2400 MiB", "3 GB RAM"), encoding="utf-8")
+        self.readme.write_text(
+            self.readme.read_text(encoding="utf-8").replace("2400 MiB", "3 GB RAM"),
+            encoding="utf-8",
+        )
         self.assertEqual(1, len(baseline.check()))
 
     def test_a_new_memory_floor_breaks_the_documents_until_they_are_written(self):
         f = self.facts()
-        self.readme.write_text(baseline.generated(self.readme.read_text(encoding="utf-8"), f, baseline.README_START, baseline.render_line), encoding="utf-8")
-        self.docs.write_text(baseline.generated(self.docs.read_text(encoding="utf-8"), f, baseline.DOCS_ROW_START, baseline.render_row), encoding="utf-8")
+        self.readme.write_text(
+            baseline.generated(
+                self.readme.read_text(encoding="utf-8"),
+                f,
+                baseline.README_START,
+                baseline.render_line,
+            ),
+            encoding="utf-8",
+        )
+        self.docs.write_text(
+            baseline.generated(
+                self.docs.read_text(encoding="utf-8"),
+                f,
+                baseline.DOCS_ROW_START,
+                baseline.render_row,
+            ),
+            encoding="utf-8",
+        )
         self.model.write_text(LOCAL_MODEL.replace("2_400L", "3_000L"), encoding="utf-8")
         self.assertEqual(2, len(baseline.check()))
+
 
 class RepositoryBaselineTest(unittest.TestCase):
     def test_the_repository_baseline_matches_the_repository_code(self):

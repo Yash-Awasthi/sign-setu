@@ -1,22 +1,34 @@
 """NumPy forward passes over the exported assets, as the app runs them, so evaluation scores what ships."""
+
 import json
 import os
 import pathlib
 
 import numpy as np
 
-MODELS = pathlib.Path(__file__).resolve().parents[2] / "app" / "src" / "main" / "assets" / "content" / "models"
+MODELS = (
+    pathlib.Path(__file__).resolve().parents[2]
+    / "app"
+    / "src"
+    / "main"
+    / "assets"
+    / "content"
+    / "models"
+)
 
 
 def _tensors(name: str):
     # READER_DIR_SIGN_READER (and so on) scores another copy, e.g. a staged or the previous reader.
     src = pathlib.Path(os.environ.get(f"READER_DIR_{name.upper()}", MODELS))
     spec = json.loads((src / f"{name}.json").read_text(encoding="utf-8"))
-    flat = np.frombuffer((src / f"{name}.bin").read_bytes(), "<f2" if spec.get("dtype") == "float16" else "<f4")
+    flat = np.frombuffer(
+        (src / f"{name}.bin").read_bytes(),
+        "<f2" if spec.get("dtype") == "float16" else "<f4",
+    )
     out, at = [], 0
     for t in spec["tensors"]:
         n = int(np.prod(t["shape"]))
-        out.append(flat[at:at + n].reshape(t["shape"]).astype(np.float64))
+        out.append(flat[at : at + n].reshape(t["shape"]).astype(np.float64))
         at += n
     assert at == len(flat), "weights size"
     return spec, out
@@ -28,7 +40,13 @@ def _conv(a, w, b, d=1):
     pad = d * (k // 2)
     p = np.pad(a, ((0, 0), (0, 0), (pad, pad)))
     t = a.shape[2]
-    return sum(np.einsum("oi,bit->bot", w[:, :, q], p[:, :, q * d:q * d + t]) for q in range(k)) + b[None, :, None]
+    return (
+        sum(
+            np.einsum("oi,bit->bot", w[:, :, q], p[:, :, q * d : q * d + t])
+            for q in range(k)
+        )
+        + b[None, :, None]
+    )
 
 
 def reader(name: str):
@@ -40,6 +58,7 @@ def reader(name: str):
         a = np.maximum(_conv(a, c1w, c1b), 0)
         a = np.maximum(_conv(a, c2w, c2b), 0)
         return np.concatenate([a.mean(2), a.max(2)], 1) @ hw.T + hb
+
     return spec, logits
 
 
@@ -54,6 +73,7 @@ def speller(name: str = "asl_spell"):
         for w, b, d in convs:
             a = a + np.maximum(_conv(a, w, b, d), 0)
         return a[0].T @ hw.T + hb
+
     return spec, logits
 
 

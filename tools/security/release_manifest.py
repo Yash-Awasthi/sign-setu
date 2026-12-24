@@ -24,6 +24,7 @@ listed but absent (the published APKs are never committed) are reported and skip
 
 Exit codes: 0 the evidence matches, 1 a mismatch, 2 bad input.
 """
+
 import argparse
 import datetime
 import hashlib
@@ -72,8 +73,11 @@ def git_bytes(root: pathlib.Path, rel: str, commit) -> bytes | None:
     if not commit or commit == "unknown":
         return None
     try:
-        result = subprocess.run(["git", "-C", str(root), "show", f"{commit}:{rel}"],
-                                capture_output=True, check=False)
+        result = subprocess.run(
+            ["git", "-C", str(root), "show", f"{commit}:{rel}"],
+            capture_output=True,
+            check=False,
+        )
     except OSError:
         return None
     return result.stdout if result.returncode == 0 else None
@@ -101,13 +105,15 @@ def digest_problem(path: pathlib.Path, recorded, commit) -> list[str]:
         name = path.relative_to(ROOT).as_posix()
     except ValueError:
         name = path.name
-    return [f"{name}: SHA-256 is {actual} at {source}, {PROVENANCE_NAME} says {recorded}"]
+    return [
+        f"{name}: SHA-256 is {actual} at {source}, {PROVENANCE_NAME} says {recorded}"
+    ]
 
 
 def version_code(build=BUILD) -> str:
     """versionCode from the app module, or unknown when the file is not readable."""
     try:
-        found = re.search(r'versionCode\s*=\s*(\d+)', build.read_text(encoding="utf-8"))
+        found = re.search(r"versionCode\s*=\s*(\d+)", build.read_text(encoding="utf-8"))
     except OSError:
         found = None
     return found.group(1) if found else "unknown"
@@ -121,7 +127,9 @@ def zip_end(handle, size: int) -> tuple[int, int]:
     at = tail.rfind(EOCD)
     if at < 0 or len(tail) - at < EOCD_MIN:
         raise struct.error("no end-of-central-directory record")
-    _, _, _, _, entries, _, offset, _ = struct.unpack("<4s4H2LH", tail[at:at + EOCD_MIN])
+    _, _, _, _, entries, _, offset, _ = struct.unpack(
+        "<4s4H2LH", tail[at : at + EOCD_MIN]
+    )
     if offset == 0xFFFFFFFF:
         raise struct.error("zip64 central directory")
     return offset, entries
@@ -152,7 +160,9 @@ def apk_signing(path: pathlib.Path) -> str:
         if zipfile.is_zipfile(path):
             with zipfile.ZipFile(path) as archive:
                 for name in archive.namelist():
-                    if name.startswith("META-INF/") and name.upper().endswith((".RSA", ".DSA", ".EC")):
+                    if name.startswith("META-INF/") and name.upper().endswith(
+                        (".RSA", ".DSA", ".EC")
+                    ):
                         return "signed"
     except (OSError, zipfile.BadZipFile, struct.error, ValueError):
         pass
@@ -161,7 +171,9 @@ def apk_signing(path: pathlib.Path) -> str:
 
 def apks(directory: pathlib.Path, version: str) -> list[pathlib.Path]:
     """Every `sign-setu-<version>-<abi>.apk` in the directory, sorted by name."""
-    found = sorted(p for p in directory.glob(f"sign-setu-{version}-*.apk") if p.is_file())
+    found = sorted(
+        p for p in directory.glob(f"sign-setu-{version}-*.apk") if p.is_file()
+    )
     if not found:
         raise EvidenceError(f"no sign-setu-{version}-*.apk in {directory}")
     return found
@@ -208,7 +220,9 @@ def sbom_document_problems(path: pathlib.Path) -> tuple[str, list[str]]:
         raise EvidenceError(f"{path} is not JSON: {error}") from error
     problems = []
     if doc.get("bomFormat") != "CycloneDX":
-        problems.append(f"{path.name}: bomFormat is {doc.get('bomFormat')!r}, not CycloneDX")
+        problems.append(
+            f"{path.name}: bomFormat is {doc.get('bomFormat')!r}, not CycloneDX"
+        )
     spec = str(doc.get("specVersion") or "")
     if not re.fullmatch(r"\d+\.\d+", spec):
         problems.append(f"{path.name}: specVersion is {spec!r}, not <major>.<minor>")
@@ -246,14 +260,22 @@ def gradle_wrapper() -> dict:
         text = path.read_text(encoding="utf-8")
     except OSError:
         return {}
-    found = dict(re.findall(r"^(distributionUrl|distributionSha256Sum)=(.+)$", text, re.MULTILINE))
+    found = dict(
+        re.findall(
+            r"^(distributionUrl|distributionSha256Sum)=(.+)$", text, re.MULTILINE
+        )
+    )
     if not found:
         return {}
-    return {"distribution": found.get("distributionUrl", "").replace("\\:", ":"),
-            "sha256": found.get("distributionSha256Sum", "")}
+    return {
+        "distribution": found.get("distributionUrl", "").replace("\\:", ":"),
+        "sha256": found.get("distributionSha256Sum", ""),
+    }
 
 
-def write(directory: pathlib.Path, version=None, commit=None, sbom=None, generated=None) -> int:
+def write(
+    directory: pathlib.Path, version=None, commit=None, sbom=None, generated=None
+) -> int:
     """Write SHA256SUMS, PROVENANCE.json and the SBOM into a directory that holds the APKs."""
     directory.mkdir(parents=True, exist_ok=True)
     version = version or project_version()
@@ -266,20 +288,28 @@ def write(directory: pathlib.Path, version=None, commit=None, sbom=None, generat
         if source.resolve() != target.resolve():
             target.write_bytes(source.read_bytes())
     else:
-        doc = sbom_document(LOCK.read_text(encoding="utf-8").splitlines(), commit, version=version)
-        target.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+        doc = sbom_document(
+            LOCK.read_text(encoding="utf-8").splitlines(), commit, version=version
+        )
+        target.write_text(
+            json.dumps(doc, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
 
     artefacts = []
     for apk in built:
         status = apk_signing(apk)
-        artefacts.append({
-            "path": label(directory, apk.name),
-            "name": apk.name,
-            "sha256": sha256_file(apk),
-            "bytes": apk.stat().st_size,
-            "signing": status,
-            "shippable": status == "signed",
-        })
+        artefacts.append(
+            {
+                "path": label(directory, apk.name),
+                "name": apk.name,
+                "sha256": sha256_file(apk),
+                "bytes": apk.stat().st_size,
+                "signing": status,
+                "shippable": status == "signed",
+            }
+        )
     components = sbom_components(target)
     lines = LOCK.read_text(encoding="utf-8").splitlines()
     provenance = {
@@ -287,7 +317,8 @@ def write(directory: pathlib.Path, version=None, commit=None, sbom=None, generat
         "version": version,
         "versionCode": version_code(),
         "commit": commit,
-        "generated": generated or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated": generated
+        or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "artefacts": artefacts,
         "sbom": {
             "path": label(directory, SBOM_NAME),
@@ -304,18 +335,24 @@ def write(directory: pathlib.Path, version=None, commit=None, sbom=None, generat
             "sha256": sha256_file(VERIFICATION) if VERIFICATION.is_file() else None,
         },
         "dependencyLocks": [
-            {"path": "app/gradle.lockfile", "sha256": sha256_file(LOCK),
-             "lines": len([line for line in lines if line.strip()]),
-             "shipped": len(shipped_lines(lines))},
-            {"path": "settings-gradle.lockfile", "sha256": sha256_file(SETTINGS_LOCK),
-             "lines": len(SETTINGS_LOCK.read_text(encoding="utf-8").splitlines())},
+            {
+                "path": "app/gradle.lockfile",
+                "sha256": sha256_file(LOCK),
+                "lines": len([line for line in lines if line.strip()]),
+                "shipped": len(shipped_lines(lines)),
+            },
+            {
+                "path": "settings-gradle.lockfile",
+                "sha256": sha256_file(SETTINGS_LOCK),
+                "lines": len(SETTINGS_LOCK.read_text(encoding="utf-8").splitlines()),
+            },
         ],
         "build": {
             "task": ":app:assembleStandardRelease",
             "keystore": "absent",
             "gradle": gradle_wrapper(),
             "note": "built without the release keystore, so the APKs carry no signature; "
-                    "shippable is false until apksigner signs the aligned APK with the release key",
+            "shippable is false until apksigner signs the aligned APK with the release key",
         },
         "verify": f"sha256sum -c {SUMS_NAME} && python tools/security/release_manifest.py --check {label(directory, '').rstrip('/')}",
     }
@@ -323,16 +360,28 @@ def write(directory: pathlib.Path, version=None, commit=None, sbom=None, generat
     sums = [(artefact["sha256"], artefact["name"]) for artefact in artefacts]
     sums.append((sha256_file(target), SBOM_NAME))
     (directory / SUMS_NAME).write_text(
-        "".join(f"{digest}  {name}\n" for digest, name in sorted(sums, key=lambda row: row[1])),
-        encoding="utf-8", newline="\n")
+        "".join(
+            f"{digest}  {name}\n"
+            for digest, name in sorted(sums, key=lambda row: row[1])
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
     (directory / PROVENANCE_NAME).write_text(
-        json.dumps(provenance, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+        json.dumps(provenance, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
 
     for artefact in artefacts:
         state = "unsigned, not shippable" if not artefact["shippable"] else "signed"
-        print(f"{artefact['sha256']}  {artefact['bytes']:>12}  {artefact['name']}  {state}")
-    print(f"{provenance['sbom']['sha256']}  {target.stat().st_size:>12}  {SBOM_NAME}  {producer}, "
-          f"{components} components")
+        print(
+            f"{artefact['sha256']}  {artefact['bytes']:>12}  {artefact['name']}  {state}"
+        )
+    print(
+        f"{provenance['sbom']['sha256']}  {target.stat().st_size:>12}  {SBOM_NAME}  {producer}, "
+        f"{components} components"
+    )
     print(f"wrote {directory / SUMS_NAME} and {directory / PROVENANCE_NAME}")
     return 0
 
@@ -384,17 +433,27 @@ def check(directory: pathlib.Path, sbom_current=False) -> list[str]:
             errors.append(f"{name}: SHA-256 is {actual}, SHA256SUMS says {digest}")
 
     known = {SBOM_NAME} | {p.name for p in directory.glob("sign-setu-*.apk")}
-    for name in sorted(known & {p.name for p in directory.iterdir() if p.is_file()} - listed):
+    for name in sorted(
+        known & {p.name for p in directory.iterdir() if p.is_file()} - listed
+    ):
         errors.append(f"{name}: present in {directory} but missing from {SUMS_NAME}")
 
     artefact_rows = {}
     recorded = provenance.get("artefacts")
     if not isinstance(recorded, list):
-        errors.append(f"{PROVENANCE_NAME}: artefacts is {type(recorded).__name__}, not a list of objects")
+        errors.append(
+            f"{PROVENANCE_NAME}: artefacts is {type(recorded).__name__}, not a list of objects"
+        )
         recorded = []
     for number, row in enumerate(recorded, 1):
-        if not isinstance(row, dict) or not isinstance(row.get("name"), str) or not row["name"]:
-            errors.append(f"{PROVENANCE_NAME}: artefact {number} is not an object with a name")
+        if (
+            not isinstance(row, dict)
+            or not isinstance(row.get("name"), str)
+            or not row["name"]
+        ):
+            errors.append(
+                f"{PROVENANCE_NAME}: artefact {number} is not an object with a name"
+            )
             continue
         artefact_rows[row["name"]] = row
     for name, row in artefact_rows.items():
@@ -406,13 +465,21 @@ def check(directory: pathlib.Path, sbom_current=False) -> list[str]:
             continue
         status = apk_signing(target)
         if status != row.get("signing"):
-            errors.append(f"{name}: signing is {status}, {PROVENANCE_NAME} says {row.get('signing')}")
+            errors.append(
+                f"{name}: signing is {status}, {PROVENANCE_NAME} says {row.get('signing')}"
+            )
         if row.get("shippable") is not (status == "signed"):
-            errors.append(f"{name}: shippable is {row.get('shippable')} for a {status} APK")
-        if row.get("sha256") and not any(row["sha256"] == digest and name == entry for digest, entry in rows):
+            errors.append(
+                f"{name}: shippable is {row.get('shippable')} for a {status} APK"
+            )
+        if row.get("sha256") and not any(
+            row["sha256"] == digest and name == entry for digest, entry in rows
+        ):
             errors.append(f"{name}: {PROVENANCE_NAME}'s SHA-256 is not in {SUMS_NAME}")
         if row.get("bytes") and row["bytes"] != target.stat().st_size:
-            errors.append(f"{name}: {target.stat().st_size} bytes, {PROVENANCE_NAME} says {row['bytes']}")
+            errors.append(
+                f"{name}: {target.stat().st_size} bytes, {PROVENANCE_NAME} says {row['bytes']}"
+            )
 
     sbom_row = provenance.get("sbom") or {}
     sbom_path = directory / SBOM_NAME
@@ -421,70 +488,119 @@ def check(directory: pathlib.Path, sbom_current=False) -> list[str]:
     else:
         digest = sha256_file(sbom_path)
         if sbom_row.get("sha256") not in (None, digest):
-            errors.append(f"{SBOM_NAME}: SHA-256 is {digest}, {PROVENANCE_NAME} says {sbom_row['sha256']}")
+            errors.append(
+                f"{SBOM_NAME}: SHA-256 is {digest}, {PROVENANCE_NAME} says {sbom_row['sha256']}"
+            )
         spec, problems = sbom_document_problems(sbom_path)
         errors.extend(problems)
         if spec and sbom_row.get("format") not in (None, f"CycloneDX {spec}"):
-            errors.append(f"{SBOM_NAME}: specVersion is {spec}, {PROVENANCE_NAME} says {sbom_row.get('format')}")
+            errors.append(
+                f"{SBOM_NAME}: specVersion is {spec}, {PROVENANCE_NAME} says {sbom_row.get('format')}"
+            )
         if sbom_row.get("components") not in (None, sbom_components(sbom_path)):
-            errors.append(f"{SBOM_NAME}: {sbom_components(sbom_path)} components, "
-                          f"{PROVENANCE_NAME} says {sbom_row['components']}")
+            errors.append(
+                f"{SBOM_NAME}: {sbom_components(sbom_path)} components, "
+                f"{PROVENANCE_NAME} says {sbom_row['components']}"
+            )
         if sbom_row.get("producer") == "sbom_lockfile.py":
-            expected = sbom_expected(provenance.get("commit"), provenance.get("version"))
+            expected = sbom_expected(
+                provenance.get("commit"), provenance.get("version")
+            )
             if expected is None:
-                print(f"{SBOM_NAME}: the lockfile at {provenance.get('commit')} is not in git; "
-                      f"its bytes are not re-derived")
+                print(
+                    f"{SBOM_NAME}: the lockfile at {provenance.get('commit')} is not in git; "
+                    f"its bytes are not re-derived"
+                )
             elif expected != sbom_path.read_bytes():
-                errors.append(f"{SBOM_NAME}: the bytes are not what sbom_lockfile.py writes for the "
-                              f"lockfile at {str(provenance.get('commit'))[:12]}")
+                errors.append(
+                    f"{SBOM_NAME}: the bytes are not what sbom_lockfile.py writes for the "
+                    f"lockfile at {str(provenance.get('commit'))[:12]}"
+                )
         if sbom_current:
             wanted = len(shipped_lines(LOCK.read_text(encoding="utf-8").splitlines()))
             if sbom_components(sbom_path) != wanted:
-                errors.append(f"{SBOM_NAME}: {sbom_components(sbom_path)} components, "
-                              f"the lockfile's release runtime classpath has {wanted}")
+                errors.append(
+                    f"{SBOM_NAME}: {sbom_components(sbom_path)} components, "
+                    f"the lockfile's release runtime classpath has {wanted}"
+                )
 
     verification = provenance.get("dependencyVerification") or {}
     expected_status = "present" if VERIFICATION.is_file() else "absent"
     if verification.get("status") != expected_status:
-        errors.append(f"dependencyVerification says {verification.get('status')}, "
-                      f"gradle/verification-metadata.xml is {expected_status}")
+        errors.append(
+            f"dependencyVerification says {verification.get('status')}, "
+            f"gradle/verification-metadata.xml is {expected_status}"
+        )
     elif expected_status == "present":
-        errors.extend(digest_problem(VERIFICATION, verification.get("sha256"), provenance.get("commit")))
+        errors.extend(
+            digest_problem(
+                VERIFICATION, verification.get("sha256"), provenance.get("commit")
+            )
+        )
 
     for row in provenance.get("dependencyLocks") or []:
         rel = str(row.get("path") or "")
         target = ROOT / rel if rel else ROOT
         if not rel or not target.is_file():
-            errors.append(f"{PROVENANCE_NAME}: dependency lock {rel or '(unnamed)'} is not in the tree")
+            errors.append(
+                f"{PROVENANCE_NAME}: dependency lock {rel or '(unnamed)'} is not in the tree"
+            )
         else:
-            errors.extend(digest_problem(target, row.get("sha256"), provenance.get("commit")))
+            errors.extend(
+                digest_problem(target, row.get("sha256"), provenance.get("commit"))
+            )
 
     gradle = (provenance.get("build") or {}).get("gradle") or {}
     pin = gradle_wrapper()
     if pin:
         for field in ("distribution", "sha256"):
             if gradle.get(field) != pin.get(field):
-                errors.append(f"Gradle {field} is {pin.get(field)}, {PROVENANCE_NAME} says {gradle.get(field)}")
+                errors.append(
+                    f"Gradle {field} is {pin.get(field)}, {PROVENANCE_NAME} says {gradle.get(field)}"
+                )
 
     if not provenance.get("artefacts"):
         errors.append(f"{PROVENANCE_NAME} lists no artefact")
-    if not re.fullmatch(r"sign-setu-release-evidence/\d+", str(provenance.get("format", ""))):
-        errors.append(f"{PROVENANCE_NAME}: format is not sign-setu-release-evidence/<n>")
-    print(f"{directory}: {len(present)} of {len(rows)} listed files present, "
-          f"{len(artefact_rows)} artefact(s), SBOM {sbom_row.get('components', '?')} components")
+    if not re.fullmatch(
+        r"sign-setu-release-evidence/\d+", str(provenance.get("format", ""))
+    ):
+        errors.append(
+            f"{PROVENANCE_NAME}: format is not sign-setu-release-evidence/<n>"
+        )
+    print(
+        f"{directory}: {len(present)} of {len(rows)} listed files present, "
+        f"{len(artefact_rows)} artefact(s), SBOM {sbom_row.get('components', '?')} components"
+    )
     return errors
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("directory", type=pathlib.Path, help="the release directory, e.g. release/0.8.52")
-    parser.add_argument("--check", action="store_true", help="recompute the hashes and fail on a mismatch")
-    parser.add_argument("--sbom-current", action="store_true",
-                        help="with --check, also require the SBOM's component count to match the lockfile")
+    parser.add_argument(
+        "directory",
+        type=pathlib.Path,
+        help="the release directory, e.g. release/0.8.52",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="recompute the hashes and fail on a mismatch",
+    )
+    parser.add_argument(
+        "--sbom-current",
+        action="store_true",
+        help="with --check, also require the SBOM's component count to match the lockfile",
+    )
     parser.add_argument("--version", help="versionName; defaults to the build file")
-    parser.add_argument("--commit", help="commit the artefacts came from; defaults to HEAD")
-    parser.add_argument("--sbom", type=pathlib.Path, help="SBOM to copy instead of app/build/sbom")
-    parser.add_argument("--generated", help="ISO-8601 timestamp to record instead of now")
+    parser.add_argument(
+        "--commit", help="commit the artefacts came from; defaults to HEAD"
+    )
+    parser.add_argument(
+        "--sbom", type=pathlib.Path, help="SBOM to copy instead of app/build/sbom"
+    )
+    parser.add_argument(
+        "--generated", help="ISO-8601 timestamp to record instead of now"
+    )
     args = parser.parse_args(argv)
     try:
         if args.check:
@@ -492,7 +608,9 @@ def main(argv=None) -> int:
             for error in errors:
                 print(error, file=sys.stderr)
             return 1 if errors else 0
-        return write(args.directory, args.version, args.commit, args.sbom, args.generated)
+        return write(
+            args.directory, args.version, args.commit, args.sbom, args.generated
+        )
     except EvidenceError as error:
         print(error, file=sys.stderr)
         return 2

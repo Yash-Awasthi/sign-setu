@@ -72,16 +72,25 @@ class PostureTest(unittest.TestCase):
         self.write_rules()
 
     def write_rules(self):
-        (self.main / "res" / "xml" / "backup_rules.xml").write_text(RULES, encoding="utf-8")
-        (self.main / "res" / "xml" / "data_extraction_rules.xml").write_text(EXTRACTION, encoding="utf-8")
-        (self.main / "res" / "xml" / "network_security_config.xml").write_text(NETWORK, encoding="utf-8")
+        (self.main / "res" / "xml" / "backup_rules.xml").write_text(
+            RULES, encoding="utf-8"
+        )
+        (self.main / "res" / "xml" / "data_extraction_rules.xml").write_text(
+            EXTRACTION, encoding="utf-8"
+        )
+        (self.main / "res" / "xml" / "network_security_config.xml").write_text(
+            NETWORK, encoding="utf-8"
+        )
 
     def fixture(self, manifest=GOOD, code=CODE):
         (self.main / "AndroidManifest.xml").write_text(manifest, encoding="utf-8")
         if code:
             (self.main / "java" / "Code.kt").write_text(code, encoding="utf-8")
-        return posture.check(self.main / "AndroidManifest.xml", self.main / "java",
-                             secret_roots=[self.main / "java"])
+        return posture.check(
+            self.main / "AndroidManifest.xml",
+            self.main / "java",
+            secret_roots=[self.main / "java"],
+        )
 
     def test_the_good_fixture_passes(self):
         errors, _ = self.fixture()
@@ -90,13 +99,24 @@ class PostureTest(unittest.TestCase):
     def test_every_rule_fires_on_the_bad_fixture(self):
         errors, _ = self.fixture(BAD, code=SECRET)
         joined = "\n".join(errors)
-        for wanted in ("usesCleartextTraffic", "allowBackup is true", "LeakyActivity",
-                       "LooseReceiver", "CAMERA", "RECORD_AUDIO", "hardcoded apiKey"):
+        for wanted in (
+            "usesCleartextTraffic",
+            "allowBackup is true",
+            "LeakyActivity",
+            "LooseReceiver",
+            "CAMERA",
+            "RECORD_AUDIO",
+            "hardcoded apiKey",
+        ):
             self.assertIn(wanted, joined, errors)
 
     def test_a_dangerous_permission_named_only_in_a_comment_fails(self):
-        errors, _ = self.fixture(code="// Manifest.permission.CAMERA is asked for elsewhere\n")
-        self.assertTrue(any("CAMERA" in error and "no code" in error for error in errors), errors)
+        errors, _ = self.fixture(
+            code="// Manifest.permission.CAMERA is asked for elsewhere\n"
+        )
+        self.assertTrue(
+            any("CAMERA" in error and "no code" in error for error in errors), errors
+        )
 
     def test_a_cleartext_domain_fails(self):
         (self.main / "res" / "xml" / "network_security_config.xml").write_text(
@@ -111,32 +131,46 @@ class PostureTest(unittest.TestCase):
             encoding="utf-8",
         )
         errors, _ = self.fixture()
-        self.assertTrue(any("example.test" in error and "cleartext" in error for error in errors), errors)
+        self.assertTrue(
+            any("example.test" in error and "cleartext" in error for error in errors),
+            errors,
+        )
 
     def test_a_named_but_missing_backup_rule_fails(self):
         errors, _ = self.fixture(
-            manifest=GOOD.replace('android:allowBackup="false"', 'android:allowBackup="true"')
-            .replace("backup_rules", "absent_rules")
+            manifest=GOOD.replace(
+                'android:allowBackup="false"', 'android:allowBackup="true"'
+            ).replace("backup_rules", "absent_rules")
         )
         self.assertTrue(any("absent_rules" in error for error in errors), errors)
 
     def test_an_exported_component_needs_a_permission_or_a_reason(self):
         (self.main / "AndroidManifest.xml").write_text(BAD, encoding="utf-8")
         reasons = {"LeakyActivity": "a test fixture reason"}
-        errors, _ = posture.check(self.main / "AndroidManifest.xml", self.main / "java",
-                                  secret_roots=[self.main / "java"], reasons=reasons)
+        errors, _ = posture.check(
+            self.main / "AndroidManifest.xml",
+            self.main / "java",
+            secret_roots=[self.main / "java"],
+            reasons=reasons,
+        )
         # BAD also has RECORD_AUDIO and cleartext; only the export lines are in question.
         self.assertFalse(any("LeakyActivity" in error for error in errors), errors)
         self.assertTrue(any("LooseReceiver" in error for error in errors), errors)
 
     def test_an_intent_filter_without_exported_fails(self):
         errors, _ = self.fixture(manifest=GOOD.replace(' android:exported="true"', ""))
-        self.assertTrue(any("has an intent filter but no android:exported" in error for error in errors), errors)
+        self.assertTrue(
+            any(
+                "has an intent filter but no android:exported" in error
+                for error in errors
+            ),
+            errors,
+        )
 
     def test_a_removed_component_is_not_reported(self):
         (self.main / "AndroidManifest.xml").write_text(
             GOOD.replace(
-                '<service\n',
+                "<service\n",
                 '<receiver android:name="androidx.profileinstaller.ProfileInstallReceiver" tools:node="remove" />\n        <service\n',
                 1,
             ),
@@ -146,7 +180,9 @@ class PostureTest(unittest.TestCase):
         self.assertFalse(any("ProfileInstallReceiver" in line for line in lines), lines)
 
     def test_a_high_entropy_literal_is_reported(self):
-        errors, _ = self.fixture(code='package app.signsetu\n\nval blob = "Zx9Qm2Lp7Rt4Vw8Yb3Nc6Kd1Hf5Jg0Sa"\n')
+        errors, _ = self.fixture(
+            code='package app.signsetu\n\nval blob = "Zx9Qm2Lp7Rt4Vw8Yb3Nc6Kd1Hf5Jg0Sa"\n'
+        )
         self.assertTrue(any("high-entropy" in error for error in errors), errors)
 
     def test_the_repository_manifests_pass(self):
@@ -161,7 +197,9 @@ class PostureTest(unittest.TestCase):
         copy = self.root / "build.gradle.kts"
         copy.write_text(text, encoding="utf-8")
         self.assertEqual([], posture.secure_screen_errors(copy))
-        stripped = text.replace('buildConfigField("boolean", "SECURE_SCREEN", "true")', "", 1)
+        stripped = text.replace(
+            'buildConfigField("boolean", "SECURE_SCREEN", "true")', "", 1
+        )
         self.assertNotEqual(text, stripped)
         copy.write_text(stripped, encoding="utf-8")
         errors = posture.secure_screen_errors(copy)

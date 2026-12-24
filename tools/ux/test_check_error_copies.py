@@ -16,7 +16,9 @@ class ErrorCopyTest(unittest.TestCase):
         self.assertEqual([], check.problems(GOOD))
 
     def test_a_bare_failure_is_reported(self):
-        bad = check.problems(GOOD.replace("Allow the camera in the phone's settings.", ""))
+        bad = check.problems(
+            GOOD.replace("Allow the camera in the phone's settings.", "")
+        )
         self.assertEqual(["no camera: sign_to_type_no_camera names no fix"], bad)
 
     def test_an_error_code_is_reported(self):

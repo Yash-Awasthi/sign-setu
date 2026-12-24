@@ -6,6 +6,7 @@ the section's table for the surfaces, so a smaller caption or a deleted screen f
 
 Run: python tools/ux/check_split.py
 """
+
 from __future__ import annotations
 
 import argparse
@@ -80,8 +81,14 @@ def main() -> int:
     ap.add_argument("--theme", type=Path, default=THEME)
     ap.add_argument("--doc", type=Path, default=DOC)
     args = ap.parse_args()
-    bad = problems(args.theme.read_text(encoding="utf-8"), args.doc.read_text(encoding="utf-8"))
-    print("\n".join(bad) if bad else f"{len(doc_paths(args.doc.read_text(encoding='utf-8')))} surfaces split; type, touch and card floors hold.")
+    bad = problems(
+        args.theme.read_text(encoding="utf-8"), args.doc.read_text(encoding="utf-8")
+    )
+    print(
+        "\n".join(bad)
+        if bad
+        else f"{len(doc_paths(args.doc.read_text(encoding='utf-8')))} surfaces split; type, touch and card floors hold."
+    )
     return 1 if bad else 0
 
 

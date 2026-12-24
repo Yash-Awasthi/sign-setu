@@ -8,7 +8,9 @@ from unittest import mock
 
 import check_docs
 
-LANGUAGES = '{"languages": [' + ", ".join('{"code": "l%d"}' % i for i in range(17)) + "]}"
+LANGUAGES = (
+    '{"languages": [' + ", ".join('{"code": "l%d"}' % i for i in range(17)) + "]}"
+)
 ISL = '{"labels": [' + ", ".join('"w%d"' % i for i in range(314)) + "]}"
 ASL = '{"labels": [' + ", ".join('"w%d"' % i for i in range(250)) + "]}"
 SETTINGS = "object Keys {\n    const val DEFAULT_RETENTION_HOURS = 24\n    val RETENTION_CHOICES = listOf(0, 4, 8, 12, 24, 48, 72)\n}\n"
@@ -23,9 +25,15 @@ class CheckDocsTest(unittest.TestCase):
         (self.root / "docs" / "screens").mkdir(parents=True)
         (self.root / "assets" / "models").mkdir(parents=True)
         (self.root / "app").mkdir()
-        (self.root / "assets" / "languages.json").write_text(LANGUAGES, encoding="utf-8")
-        (self.root / "assets" / "models" / "sign_reader.json").write_text(ISL, encoding="utf-8")
-        (self.root / "assets" / "models" / "asl_reader.json").write_text(ASL, encoding="utf-8")
+        (self.root / "assets" / "languages.json").write_text(
+            LANGUAGES, encoding="utf-8"
+        )
+        (self.root / "assets" / "models" / "sign_reader.json").write_text(
+            ISL, encoding="utf-8"
+        )
+        (self.root / "assets" / "models" / "asl_reader.json").write_text(
+            ASL, encoding="utf-8"
+        )
         (self.root / "app" / "SettingsStore.kt").write_text(SETTINGS, encoding="utf-8")
         (self.root / "docs" / "screens" / "01-home.png").write_bytes(b"png")
         self.readme().write_text(
@@ -81,7 +89,8 @@ class CheckDocsTest(unittest.TestCase):
 
     def test_a_document_in_the_index_without_an_audience_fails(self):
         (self.root / "docs" / "README.md").write_text(
-            "| [12-screens.md](12-screens.md) | | Every screen |\n\nLanguages (17)\n", encoding="utf-8"
+            "| [12-screens.md](12-screens.md) | | Every screen |\n\nLanguages (17)\n",
+            encoding="utf-8",
         )
         errors = check_docs.check()
         self.assertTrue(any("no audience" in e for e in errors), errors)
@@ -98,14 +107,18 @@ class CheckDocsTest(unittest.TestCase):
 
     def test_a_named_file_that_does_not_exist_fails(self):
         self.readme().write_text(
-            self.readme().read_text(encoding="utf-8") + "Retention runs in `app/Retention.kt`.\n",
+            self.readme().read_text(encoding="utf-8")
+            + "Retention runs in `app/Retention.kt`.\n",
             encoding="utf-8",
         )
         errors = check_docs.check()
         self.assertTrue(any("Retention.kt" in e for e in errors), errors)
 
     def test_a_stale_count_fails(self):
-        self.readme().write_text(self.readme().read_text(encoding="utf-8").replace("314 words", "315 words"), encoding="utf-8")
+        self.readme().write_text(
+            self.readme().read_text(encoding="utf-8").replace("314 words", "315 words"),
+            encoding="utf-8",
+        )
         errors = check_docs.check()
         self.assertTrue(any("ISL: 314 words" in e for e in errors), errors)
 

@@ -21,6 +21,10 @@ def body_in_frame(width, height):
 
 
 def test_portrait_and_landscape_frames_give_the_same_body():
-    landscape = psv.extract_normalized_keypoints(body_in_frame(1920, 1080), None, None, aspect=1920 / 1080)
-    portrait = psv.extract_normalized_keypoints(body_in_frame(1200, 1600), None, None, aspect=1200 / 1600)
+    landscape = psv.extract_normalized_keypoints(
+        body_in_frame(1920, 1080), None, None, aspect=1920 / 1080
+    )
+    portrait = psv.extract_normalized_keypoints(
+        body_in_frame(1200, 1600), None, None, aspect=1200 / 1600
+    )
     np.testing.assert_allclose(landscape, portrait, atol=1e-5)

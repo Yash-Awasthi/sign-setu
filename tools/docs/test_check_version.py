@@ -27,7 +27,10 @@ class CheckVersionTest(unittest.TestCase):
         self.readme = root / "README.md"
         self.docs = root / "docs-README.md"
         self.gradle.write_text(GRADLE, encoding="utf-8")
-        self.readme.write_text("# Sign Setu\n\n- Version 0.8.5 (version code 22). Old.\n\nMore.\n", encoding="utf-8")
+        self.readme.write_text(
+            "# Sign Setu\n\n- Version 0.8.5 (version code 22). Old.\n\nMore.\n",
+            encoding="utf-8",
+        )
         self.docs.write_text(
             "# Docs\n\n| Field | Value |\n| --- | --- |\n| Version | 0.8.5 (version code 22), applicationId `in.signsetu` |\n",
             encoding="utf-8",
@@ -38,19 +41,29 @@ class CheckVersionTest(unittest.TestCase):
         """The docs index shown with the build's version, so a test can break one document at a time."""
         text = self.docs.read_text(encoding="utf-8")
         values = check_version.build_values(self.gradle)
-        self.docs.write_text(check_version.generated(text, values, check_version.ROW_START, check_version.render_row), encoding="utf-8")
+        self.docs.write_text(
+            check_version.generated(
+                text, values, check_version.ROW_START, check_version.render_row
+            ),
+            encoding="utf-8",
+        )
 
     def check(self):
         return check_version.check(self.readme, self.gradle, self.docs)
 
     def test_both_stale_documents_fail(self):
-        self.docs.write_text(self.docs.read_text(encoding="utf-8").replace("0.8.51", "0.8.5"), encoding="utf-8")
+        self.docs.write_text(
+            self.docs.read_text(encoding="utf-8").replace("0.8.51", "0.8.5"),
+            encoding="utf-8",
+        )
         self.assertEqual(2, len(self.check()))
 
     def test_write_generates_both_documents_from_the_build(self):
-        with mock.patch.object(check_version, "README", self.readme), mock.patch.object(
-            check_version, "DOCS_README", self.docs
-        ), mock.patch.object(check_version, "GRADLE", self.gradle):
+        with (
+            mock.patch.object(check_version, "README", self.readme),
+            mock.patch.object(check_version, "DOCS_README", self.docs),
+            mock.patch.object(check_version, "GRADLE", self.gradle),
+        ):
             self.assertEqual(0, check_version.main(["--write"]))
             self.assertEqual([], self.check())
         text = self.readme.read_text(encoding="utf-8")
@@ -58,18 +71,27 @@ class CheckVersionTest(unittest.TestCase):
         self.assertIn("version code 23", text)
         self.assertIn("API 29", text)
         self.assertIn("\nMore.\n", text)
-        self.assertIn("| Version | 0.8.51 (version code 23), applicationId `in.signsetu` |", self.docs.read_text(encoding="utf-8"))
+        self.assertIn(
+            "| Version | 0.8.51 (version code 23), applicationId `in.signsetu` |",
+            self.docs.read_text(encoding="utf-8"),
+        )
 
     def test_the_exit_code_reports_drift(self):
-        with mock.patch.object(check_version, "README", self.readme), mock.patch.object(
-            check_version, "DOCS_README", self.docs
-        ), mock.patch.object(check_version, "GRADLE", self.gradle):
+        with (
+            mock.patch.object(check_version, "README", self.readme),
+            mock.patch.object(check_version, "DOCS_README", self.docs),
+            mock.patch.object(check_version, "GRADLE", self.gradle),
+        ):
             self.assertEqual(1, check_version.main([]))
             check_version.main(["--write"])
             self.assertEqual(0, check_version.main([]))
 
     def test_a_duplicated_version_field_is_an_error(self):
-        self.gradle.write_text(self.gradle.read_text(encoding="utf-8") + 'android {\n    versionName = "9.9.9"\n}\n', encoding="utf-8")
+        self.gradle.write_text(
+            self.gradle.read_text(encoding="utf-8")
+            + 'android {\n    versionName = "9.9.9"\n}\n',
+            encoding="utf-8",
+        )
         with self.assertRaises(ValueError):
             check_version.build_values(self.gradle)
 

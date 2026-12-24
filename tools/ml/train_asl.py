@@ -1,4 +1,5 @@
 """ASL reader trainer with GPU augmentation and optional distillation from teacher checkpoints."""
+
 import os
 import pathlib
 import pickle
@@ -26,11 +27,17 @@ def pack(samples, aspect, dev):
     for i, s in enumerate(samples):
         k = np.array([1.0, 1.0 / (s.get("aspect") or aspect)], np.float32)
         t = len(s["pose"])
-        idx = np.arange(t) if t <= TMAX else (np.arange(TMAX) * (t - 1) * 2 + TMAX - 1) // (2 * (TMAX - 1))
-        lr[i, :len(idx), :21] = torch.from_numpy(s["left"][idx] * k)
-        lr[i, :len(idx), 21:] = torch.from_numpy(s["right"][idx] * k)
-        po[i, :len(idx)] = torch.from_numpy(s["pose"][idx] * k)
-        has[i, :len(idx)] = torch.from_numpy(np.stack([s["has_left"][idx], s["has_right"][idx], s["has_pose"][idx]], 1))
+        idx = (
+            np.arange(t)
+            if t <= TMAX
+            else (np.arange(TMAX) * (t - 1) * 2 + TMAX - 1) // (2 * (TMAX - 1))
+        )
+        lr[i, : len(idx), :21] = torch.from_numpy(s["left"][idx] * k)
+        lr[i, : len(idx), 21:] = torch.from_numpy(s["right"][idx] * k)
+        po[i, : len(idx)] = torch.from_numpy(s["pose"][idx] * k)
+        has[i, : len(idx)] = torch.from_numpy(
+            np.stack([s["has_left"][idx], s["has_right"][idx], s["has_pose"][idx]], 1)
+        )
         ln[i] = len(idx)
     return lr.to(dev), po.to(dev), has.to(dev), ln.to(dev)
 
@@ -51,12 +58,18 @@ def augmented(lr, po, has, ln, g):
     m = (span.float() * (0.8 + 0.4 * u(b))).long().clamp(min=2)
     mmax = int(m.max())
     keep = a[:, None] + (u(b, mmax) * span[:, None]).long()
-    keep = torch.where(torch.arange(mmax, device=dev)[None] < m[:, None], keep, torch.full_like(keep, 10 ** 6))
+    keep = torch.where(
+        torch.arange(mmax, device=dev)[None] < m[:, None],
+        keep,
+        torch.full_like(keep, 10**6),
+    )
     keep = keep.sort(1).values
-    valid = keep < 10 ** 6
+    valid = keep < 10**6
     keep = keep.clamp(max=TMAX - 1)
     i = torch.arange(FRAMES, device=dev)
-    pick = keep.gather(1, (i[None] * (m[:, None] - 1) * 2 + FRAMES - 1) // (2 * (FRAMES - 1)))
+    pick = keep.gather(
+        1, (i[None] * (m[:, None] - 1) * 2 + FRAMES - 1) // (2 * (FRAMES - 1))
+    )
     rows = torch.arange(b, device=dev)[:, None]
     hands, pose, h = lr[rows, pick], po[rows, pick], has[rows, pick]
     kp, kh = po[rows, keep], has[rows, keep, 2] & valid
@@ -74,7 +87,13 @@ def augmented(lr, po, has, ln, g):
     th = (u(b) - 0.5) * 0.4
     sc = 0.9 + 0.2 * u(b, 2)
     c, s = th.cos(), th.sin()
-    mt = torch.stack([torch.stack([c * sc[:, 0], s * sc[:, 0]], 1), torch.stack([-s * sc[:, 1], c * sc[:, 1]], 1)], 1)
+    mt = torch.stack(
+        [
+            torch.stack([c * sc[:, 0], s * sc[:, 0]], 1),
+            torch.stack([-s * sc[:, 1], c * sc[:, 1]], 1),
+        ],
+        1,
+    )
     mt = mt[:, None]  # points @ m.T as (x, y) @ mt
     hands = hands @ mt
     pose = pose @ mt
@@ -85,7 +104,11 @@ def augmented(lr, po, has, ln, g):
         parts = []
         for part in (hands[:, :, :21], hands[:, :, 21:]):
             c = part.mean(2, keepdim=True)
-            parts.append(c + (part - c) * (0.85 + 0.35 * u(b)[:, None, None, None]) + 0.12 * sw * torch.randn(b, 1, 1, 2, device=dev, generator=g))
+            parts.append(
+                c
+                + (part - c) * (0.85 + 0.35 * u(b)[:, None, None, None])
+                + 0.12 * sw * torch.randn(b, 1, 1, 2, device=dev, generator=g)
+            )
         hands = torch.cat(parts, 2)
     return featurize(hands, pose, h, kp[:, :, [11, 12]], kh)
 
@@ -95,7 +118,9 @@ def featurize(hands, pose, h, shoulders, sh_ok):
     w = sh_ok.float()[..., None]
     cnt = w.sum(1).clamp(min=1)
     center = (((shoulders[:, :, 0] + shoulders[:, :, 1]) / 2) * w).sum(1) / cnt
-    scale = ((shoulders[:, :, 0] - shoulders[:, :, 1]).norm(dim=-1) * w[..., 0]).sum(1) / cnt[:, 0]
+    scale = ((shoulders[:, :, 0] - shoulders[:, :, 1]).norm(dim=-1) * w[..., 0]).sum(
+        1
+    ) / cnt[:, 0]
     ok = (sh_ok.any(1) & (scale > 1e-6)).float()
     scale = scale.clamp(min=1e-6)
     norm = lambda p: (p - center[:, None, None]) / scale[:, None, None, None]
@@ -128,8 +153,12 @@ def main(cache: pathlib.Path, out: pathlib.Path, epochs: int, teachers: list) ->
     if teachers:
         nets = []
         for p in teachers:
-            ck = torch.load(p, weights_only=True)  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
-            net = SignNet(len(labels), hidden=ck["state"]["embed.weight"].shape[0]).to(dev)
+            ck = torch.load(
+                p, weights_only=True
+            )  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
+            net = SignNet(len(labels), hidden=ck["state"]["embed.weight"].shape[0]).to(
+                dev
+            )
             net.load_state_dict(ck["state"])
             nets.append(net.eval())
         print("teachers", [round(evaluate(n, xt, yt)[0], 4) for n in nets], flush=True)
@@ -143,7 +172,7 @@ def main(cache: pathlib.Path, out: pathlib.Path, epochs: int, teachers: list) ->
         model.train()
         order = torch.randperm(len(y), device=dev, generator=g)
         for k in range(0, len(order), bs):
-            ids = order[k:k + bs]
+            ids = order[k : k + bs]
             x = augmented(lr[ids], po[ids], has[ids], ln[ids], g)
             yy = y[ids]
             logits = model(x)
@@ -151,7 +180,12 @@ def main(cache: pathlib.Path, out: pathlib.Path, epochs: int, teachers: list) ->
             if teachers:
                 with torch.no_grad():
                     p = torch.stack([n(x).div(KD_T).softmax(1) for n in nets]).mean(0)
-                kd = nn.functional.kl_div(logits.div(KD_T).log_softmax(1), p, reduction="batchmean") * KD_T ** 2
+                kd = (
+                    nn.functional.kl_div(
+                        logits.div(KD_T).log_softmax(1), p, reduction="batchmean"
+                    )
+                    * KD_T**2
+                )
                 loss = (1 - KD_W) * loss + KD_W * kd
             opt.zero_grad()
             loss.backward()
@@ -159,8 +193,20 @@ def main(cache: pathlib.Path, out: pathlib.Path, epochs: int, teachers: list) ->
             sched.step()
         if epoch % 25 == 24 or epoch == epochs - 1:
             top1, top3 = evaluate(model, xt, yt)
-            print(f"epoch {epoch + 1}: loss {loss.item():.3f} test top-1 {top1:.4f} top-3 {top3:.4f}", flush=True)
-    torch.save({"state": model.cpu().state_dict(), "labels": labels, "top1": top1, "top3": top3, "epochs": epochs}, out)  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
+            print(
+                f"epoch {epoch + 1}: loss {loss.item():.3f} test top-1 {top1:.4f} top-3 {top3:.4f}",
+                flush=True,
+            )
+    torch.save(
+        {
+            "state": model.cpu().state_dict(),
+            "labels": labels,
+            "top1": top1,
+            "top3": top3,
+            "epochs": epochs,
+        },
+        out,
+    )  # nosemgrep: trailofbits.python.pickles-in-pytorch.pickles-in-pytorch
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ application sentence is not there.
 
   python initial_hello.py capture.txt
 """
+
 import collections
 import hmac
 import struct
@@ -34,17 +35,20 @@ def frames(buf):
         ln = b1 & 0x7F
         hdr = 2
         if ln == 126:
-            ln = int.from_bytes(buf[i + 2:i + 4], "big")
+            ln = int.from_bytes(buf[i + 2 : i + 4], "big")
             hdr = 4
         elif ln == 127:
-            ln = int.from_bytes(buf[i + 2:i + 10], "big")
+            ln = int.from_bytes(buf[i + 2 : i + 10], "big")
             hdr = 10
         if b1 & 0x80:
-            mask = buf[i + hdr:i + hdr + 4]
-            payload = bytes(x ^ mask[j % 4] for j, x in enumerate(buf[i + hdr + 4:i + hdr + 4 + ln]))
+            mask = buf[i + hdr : i + hdr + 4]
+            payload = bytes(
+                x ^ mask[j % 4]
+                for j, x in enumerate(buf[i + hdr + 4 : i + hdr + 4 + ln])
+            )
             i += hdr + 4 + ln
         else:
-            payload = buf[i + hdr:i + hdr + ln]
+            payload = buf[i + hdr : i + hdr + ln]
             i += hdr + ln
         out.append(payload)
     return out
@@ -73,7 +77,7 @@ def expand_label(secret, label, length):
 def decrypt_initial(pkt):
     i = 5
     dcid_len = pkt[i]
-    dcid = pkt[i + 1:i + 1 + dcid_len]
+    dcid = pkt[i + 1 : i + 1 + dcid_len]
     i += 1 + dcid_len
     i += 1 + pkt[i]  # source connection id
     token_len, i = varint(pkt, i)
@@ -84,16 +88,16 @@ def decrypt_initial(pkt):
     key = expand_label(secret, b"quic key", 16)
     iv = expand_label(secret, b"quic iv", 12)
     hp = expand_label(secret, b"quic hp", 16)
-    sample = pkt[pn_off + 4:pn_off + 20]
+    sample = pkt[pn_off + 4 : pn_off + 20]
     mask = Cipher(algorithms.AES(hp), modes.ECB()).encryptor().update(sample)
     first = pkt[0] ^ (mask[0] & 0x0F)
     pn_len = (first & 3) + 1
-    pn = bytearray(pkt[pn_off:pn_off + pn_len])
+    pn = bytearray(pkt[pn_off : pn_off + pn_len])
     for j in range(pn_len):
         pn[j] ^= mask[1 + j]
     pn = int.from_bytes(pn, "big")
     aad = bytes([first]) + pkt[1:pn_off] + pn.to_bytes(pn_len, "big")
-    ciphertext = pkt[pn_off + pn_len:pn_off + length]
+    ciphertext = pkt[pn_off + pn_len : pn_off + length]
     nonce = bytes(a ^ b for a, b in zip(iv, pn.to_bytes(12, "big")))
     return dcid, AESGCM(key).decrypt(nonce, ciphertext, aad)
 
@@ -104,7 +108,7 @@ def crypto_bytes(plaintext):
     while i < len(plaintext) and plaintext[i] == 0x06:
         _, i = varint(plaintext, i + 1)  # offset
         n, i = varint(plaintext, i)
-        out += plaintext[i:i + n]
+        out += plaintext[i : i + n]
         i += n
     return out
 
@@ -114,22 +118,22 @@ def alpn(tls):
         return []
     i = 4 + 2 + 32
     i += 1 + tls[i]
-    i += 2 + int.from_bytes(tls[i:i + 2], "big")
+    i += 2 + int.from_bytes(tls[i : i + 2], "big")
     i += 1 + tls[i]
     if i + 2 > len(tls):
         return []
-    end = i + 2 + int.from_bytes(tls[i:i + 2], "big")
+    end = i + 2 + int.from_bytes(tls[i : i + 2], "big")
     i += 2
     found = []
     while i + 4 <= end:
-        kind = int.from_bytes(tls[i:i + 2], "big")
-        size = int.from_bytes(tls[i + 2:i + 4], "big")
-        body = tls[i + 4:i + 4 + size]
+        kind = int.from_bytes(tls[i : i + 2], "big")
+        size = int.from_bytes(tls[i + 2 : i + 4], "big")
+        body = tls[i + 4 : i + 4 + size]
         if kind == 0x0010 and len(body) >= 3:
             j = 2
             while j + 1 <= len(body):
                 n = body[j]
-                found.append(body[j + 1:j + 1 + n].decode("latin1"))
+                found.append(body[j + 1 : j + 1 + n].decode("latin1"))
                 j += 1 + n
         i += 4 + size
     return found
@@ -143,7 +147,7 @@ def main():
             continue
         if b"GET /relay" not in buf[:400]:
             continue
-        for n, payload in enumerate(frames(buf[buf.index(b"\r\n\r\n") + 4:])):
+        for n, payload in enumerate(frames(buf[buf.index(b"\r\n\r\n") + 4 :])):
             if payload[0] != 4:
                 continue
             body = payload[33:]
@@ -162,7 +166,9 @@ def main():
                         seen += 1
                         print(f"{tag} frame {n}: QUIC v1 Initial, dcid {dcid.hex()}")
                         print(f"  TLS ClientHello ALPN: {', '.join(names)}")
-                        print(f"  application canary in this Initial: {CANARY in plain}")
+                        print(
+                            f"  application canary in this Initial: {CANARY in plain}"
+                        )
                     break
                 pos = body.find(b"\x00\x00\x00\x01", pos + 1)
     print(f"decrypted Initials carrying a ClientHello: {seen}")

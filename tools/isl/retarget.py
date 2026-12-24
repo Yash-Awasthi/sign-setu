@@ -1,5 +1,6 @@
 """Retargets INCLUDE signers' Holistic landmarks onto the app's rig into isl_signs.json; drafts until ISL review.
 Usage and licences are in tools/isl/README.md."""
+
 import json
 import math
 import os
@@ -30,18 +31,52 @@ TORSO_Y = 0.5
 UPPER_ARM = 41.0
 REACH = UPPER_ARM + 38.0 - 3.0
 ANCHORS = {
-    "forehead": (100, 52), "eye": (88, 67), "nose": (100, 78), "mouth": (100, 91), "chin": (100, 104),
-    "cheek": (84, 84), "ear": (68, 72), "temple": (73, 58), "head_top": (100, 33),
-    "chest": (100, 154), "belly": (100, 188), "shoulder": (56, 136), "side": (52, 178), "front": (100, 166),
+    "forehead": (100, 52),
+    "eye": (88, 67),
+    "nose": (100, 78),
+    "mouth": (100, 91),
+    "chin": (100, 104),
+    "cheek": (84, 84),
+    "ear": (68, 72),
+    "temple": (73, 58),
+    "head_top": (100, 33),
+    "chest": (100, 154),
+    "belly": (100, 188),
+    "shoulder": (56, 136),
+    "side": (52, 178),
+    "front": (100, 166),
 }
 SIDED = {"cheek", "ear", "shoulder", "temple", "side", "eye"}
 RIG_EYES_MID, RIG_MOUTH = np.array([100.0, 67.0]), np.array([100.0, 91.0])
 SIGN = {"R": -1.0, "L": 1.0}  # R and L in avatar/src/rig.ts: +dx is outward
 ARM = {"R": (12, 14), "L": (11, 13)}  # pose shoulder and elbow, the signer's own side
 # Words with another everyday meaning; the app offers them in the dictionary but never signs them for typed text.
-HOMONYMS = {"fall", "light", "mean", "second", "sign", "ring", "letter", "bill", "card", "cool", "flat", "fan", "it", "key",
-            "page", "spring", "court", "race (ethnicity)", "low", "high", "hard", "fast", "loud"}
-RAISED = 0.45# a wrist less than this many shoulder widths below the shoulders is signing, not resting
+HOMONYMS = {
+    "fall",
+    "light",
+    "mean",
+    "second",
+    "sign",
+    "ring",
+    "letter",
+    "bill",
+    "card",
+    "cool",
+    "flat",
+    "fan",
+    "it",
+    "key",
+    "page",
+    "spring",
+    "court",
+    "race (ethnicity)",
+    "low",
+    "high",
+    "hard",
+    "fast",
+    "loud",
+}
+RAISED = 0.45  # a wrist less than this many shoulder widths below the shoulders is signing, not resting
 
 
 def label(folder: str) -> str:
@@ -55,7 +90,7 @@ def load(path: pathlib.Path) -> dict:
     pose = k[:, :33, :2] * ASPECT_FIX
     out = {"pose": pose, "has_pose": np.abs(k[:, 11:13, :2]).sum((1, 2)) > 0}
     for side, start in (("L", 33), ("R", 54)):
-        h = k[:, start:start + 21].copy()
+        h = k[:, start : start + 21].copy()
         out[f"has_{side}"] = np.abs(h[..., :2]).sum((1, 2)) > 0
         h[..., :2] *= ASPECT_FIX
         h[..., 2] *= Z_SCALE
@@ -63,18 +98,27 @@ def load(path: pathlib.Path) -> dict:
     return out
 
 
-
 def _angle(u: np.ndarray, v: np.ndarray) -> float:
     c = np.dot(u, v) / (np.linalg.norm(u) * np.linalg.norm(v) + 1e-9)
     return math.degrees(math.acos(max(-1.0, min(1.0, c))))
 
 
-FINGERS = {"index": (5, 6, 7, 8), "middle": (9, 10, 11, 12), "ring": (13, 14, 15, 16), "pinky": (17, 18, 19, 20)}
+FINGERS = {
+    "index": (5, 6, 7, 8),
+    "middle": (9, 10, 11, 12),
+    "ring": (13, 14, 15, 16),
+    "pinky": (17, 18, 19, 20),
+}
 
 
 # The character's fingers against the signer's, fitted on rendered signs (degrees of bend): it never quite
 # straightens a finger (offset) and bends a full fist less than the signer (gain). Curls are keyed to undo both.
-CURL_FIT = {"index": (19.9, 0.83), "middle": (13.0, 0.87), "ring": (18.3, 0.83), "pinky": (26.0, 0.79)}
+CURL_FIT = {
+    "index": (19.9, 0.83),
+    "middle": (13.0, 0.87),
+    "ring": (18.3, 0.83),
+    "pinky": (26.0, 0.79),
+}
 # The thumb bends about a fifth as far as the signer's (4.8 + 0.22 x degrees) when keyed at bend/250.
 THUMB_FIT = (4.8, 0.22)
 
@@ -94,7 +138,9 @@ def thumb(h: np.ndarray) -> tuple[float, float]:
     width = np.linalg.norm(h[5] - h[17]) + 1e-9
     across = (1.6 - np.linalg.norm(h[4] - h[17]) / width) / 1.1
     off, gain = THUMB_FIT
-    return float(np.clip((bend - off) / (gain * 250.0), 0.0, 1.0)), float(np.clip(across, 0.0, 1.0))
+    return float(np.clip((bend - off) / (gain * 250.0), 0.0, 1.0)), float(
+        np.clip(across, 0.0, 1.0)
+    )
 
 
 def spread(h: np.ndarray) -> float:
@@ -123,7 +169,6 @@ def shape_code(h: np.ndarray) -> str:
     return "c:" + ",".join(str(int(round(v * 20)) * 5) for v in vals)
 
 
-
 def body_frame(pose: np.ndarray) -> tuple[np.ndarray, float]:
     """Shoulder midpoint and width, medians over the recording so one bad frame does not move the body."""
     mid = np.median((pose[:, 11] + pose[:, 12]) / 2, axis=0)
@@ -143,7 +188,9 @@ def to_rig(p: np.ndarray, body: tuple, face: tuple) -> np.ndarray:
     on_body = np.array([CENTER, SHOULDER_Y]) + (p - mid) * (2 * SHOULDER_HALF / width)
     if on_body[1] > SHOULDER_Y:
         on_body[1] = SHOULDER_Y + (on_body[1] - SHOULDER_Y) * TORSO_Y
-    on_face = RIG_EYES_MID + (p - eyes) * (np.linalg.norm(RIG_MOUTH - RIG_EYES_MID) / max(eye_mouth, 1e-6))
+    on_face = RIG_EYES_MID + (p - eyes) * (
+        np.linalg.norm(RIG_MOUTH - RIG_EYES_MID) / max(eye_mouth, 1e-6)
+    )
     near = np.linalg.norm(p - (eyes + np.array([0.0, eye_mouth]))) / width
     w = float(np.clip((0.8 - near) / 0.35, 0.0, 1.0))
     return w * on_face + (1 - w) * on_body
@@ -172,7 +219,11 @@ def place(p: np.ndarray, side: str) -> dict:
     names = list(ANCHORS) + [f"{n}_opp" for n in SIDED]
     best = min(names, key=lambda n: np.linalg.norm(p - np.array(anchor_xy(n, side))))
     ax, ay = anchor_xy(best, side)
-    return {"at": best, "dx": int(round((p[0] - ax) * SIGN[side])), "dy": int(round(p[1] - ay))}
+    return {
+        "at": best,
+        "dx": int(round((p[0] - ax) * SIGN[side])),
+        "dy": int(round(p[1] - ay)),
+    }
 
 
 def elbow_offsets(pose: np.ndarray, side: str) -> np.ndarray:
@@ -186,7 +237,6 @@ def elbow_offsets(pose: np.ndarray, side: str) -> np.ndarray:
     return arm * (UPPER_ARM / full) / np.maximum(n / full, 1.0) * [SIGN[side], 1.0]
 
 
-
 def fill_gaps(x: np.ndarray, present: np.ndarray) -> np.ndarray:
     """Linear interpolation over frames where the hand was not detected; ends hold the nearest detection."""
     idx = np.flatnonzero(present)
@@ -194,7 +244,9 @@ def fill_gaps(x: np.ndarray, present: np.ndarray) -> np.ndarray:
         return x
     t = np.arange(len(x))
     flat = x.reshape(len(x), -1)
-    out = np.stack([np.interp(t, idx, flat[idx, j]) for j in range(flat.shape[1])], axis=1)
+    out = np.stack(
+        [np.interp(t, idx, flat[idx, j]) for j in range(flat.shape[1])], axis=1
+    )
     return out.reshape(x.shape)
 
 
@@ -204,11 +256,19 @@ def smooth(x: np.ndarray, sigma: float = 1.2) -> np.ndarray:
     k /= k.sum()
     pad = np.concatenate([np.repeat(x[:1], r, 0), x, np.repeat(x[-1:], r, 0)])
     flat = pad.reshape(len(pad), -1)
-    out = np.stack([np.convolve(flat[:, j], k, mode="valid") for j in range(flat.shape[1])], axis=1)
+    out = np.stack(
+        [np.convolve(flat[:, j], k, mode="valid") for j in range(flat.shape[1])], axis=1
+    )
     return out.reshape(x.shape)
 
 
-def key_frames(track: np.ndarray, fps: float = FPS, gap: float = 0.5, min_gap: float = 0.2, turn: float = 60.0) -> list[int]:
+def key_frames(
+    track: np.ndarray,
+    fps: float = FPS,
+    gap: float = 0.5,
+    min_gap: float = 0.2,
+    turn: float = 60.0,
+) -> list[int]:
     """Frames to keep: both ends, pauses (speed minima) and turns of the path, with a key at least every [gap] s."""
     n = len(track)
     if n < 3:
@@ -218,7 +278,11 @@ def key_frames(track: np.ndarray, fps: float = FPS, gap: float = 0.5, min_gap: f
     picks = {0, n - 1}
     for i in range(1, n - 1):
         a, b = v[i - 1], v[i]
-        slow = speed[i - 1] <= speed[i] and (i < 2 or speed[i - 1] <= speed[i - 2]) and speed[i - 1] < 0.5 * np.median(speed)
+        slow = (
+            speed[i - 1] <= speed[i]
+            and (i < 2 or speed[i - 1] <= speed[i - 2])
+            and speed[i - 1] < 0.5 * np.median(speed)
+        )
         bent = min(np.linalg.norm(a), np.linalg.norm(b)) > 0.3 and _angle(a, b) > turn
         if slow or bent:
             picks.add(i)
@@ -232,7 +296,9 @@ def key_frames(track: np.ndarray, fps: float = FPS, gap: float = 0.5, min_gap: f
     filled = [keep[0]]
     for i in keep[1:]:
         steps = int(math.ceil((i - filled[-1]) / fps / gap))
-        filled += [round(filled[-1] + (i - filled[-1]) * s / steps) for s in range(1, steps)] + [i]
+        filled += [
+            round(filled[-1] + (i - filled[-1]) * s / steps) for s in range(1, steps)
+        ] + [i]
     return refine(track, sorted(set(filled)))
 
 
@@ -249,14 +315,15 @@ def refine(track: np.ndarray, keys: list[int], tol: float = 4.0) -> list[int]:
                 continue
             t = (np.arange(i, j + 1) - i) / (j - i)
             line = track[i] + t[:, None] * (track[j] - track[i])
-            off = np.linalg.norm((track[i:j + 1] - line).reshape(j - i + 1, -1, 2), axis=2).max(1)
+            off = np.linalg.norm(
+                (track[i : j + 1] - line).reshape(j - i + 1, -1, 2), axis=2
+            ).max(1)
             k = int(off.argmax())
             if off[k] > tol:
                 span.append(i + k)
                 stack += [(i, i + k), (i + k, j)]
         out += sorted(span) + [b]
     return out
-
 
 
 def used_hands(rec: dict) -> list[str]:
@@ -289,8 +356,13 @@ def pick(recs: list[tuple[str, dict]]) -> tuple[str, dict, list[str]]:
     return rid, rec, hands
 
 
-
-def prepare(rec: dict, hands: list[str], fps: float = FPS, first: bool = False, visible: bool = False) -> dict:
+def prepare(
+    rec: dict,
+    hands: list[str],
+    fps: float = FPS,
+    first: bool = False,
+    visible: bool = False,
+) -> dict:
     """Gap-filled, smoothed hands in source pixels and wrists in rig units, cut to the signing, with key frames."""
     present = np.logical_or.reduce([rec[f"has_{h}"] for h in hands])
     idx = np.flatnonzero(present)
@@ -301,11 +373,21 @@ def prepare(rec: dict, hands: list[str], fps: float = FPS, first: bool = False, 
     for h in hands:
         tracks[h] = smooth(fill_gaps(rec[h][lo:hi], rec[f"has_{h}"][lo:hi]))
         elbows[h] = elbow_offsets(pose, h)
-        rig[h] = np.array([clamp_reach(to_rig(p[0, :2], body, face), h) for p in tracks[h]])
+        rig[h] = np.array(
+            [clamp_reach(to_rig(p[0, :2], body, face), h) for p in tracks[h]]
+        )
     # The rig eases in from its own rest, so the signer's raising and lowering of the hands is cut. Dictionary signers
     # rest out of frame and sign low, so for them a visible hand marks the signing.
-    up = (np.logical_or.reduce([rec[f"has_{h}"][lo:hi] for h in hands]) if visible
-          else np.logical_or.reduce([rig[h][:, 1] < SHOULDER_Y + RAISED * 2 * SHOULDER_HALF * TORSO_Y for h in hands]))
+    up = (
+        np.logical_or.reduce([rec[f"has_{h}"][lo:hi] for h in hands])
+        if visible
+        else np.logical_or.reduce(
+            [
+                rig[h][:, 1] < SHOULDER_Y + RAISED * 2 * SHOULDER_HALF * TORSO_Y
+                for h in hands
+            ]
+        )
+    )
     raised = np.flatnonzero(up)
     a, b = (raised[0], raised[-1] + 1) if len(raised) else (0, len(up))
     if first and len(raised):
@@ -316,10 +398,25 @@ def prepare(rec: dict, hands: list[str], fps: float = FPS, first: bool = False, 
         a, b = run[0], run[-1] + 1
     path = np.concatenate([rig[h][a:b] for h in hands], axis=1)
     frames = [a + i for i in key_frames(path, fps)]
-    return {"tracks": tracks, "rig": rig, "elbows": elbows, "frames": frames, "start": a, "pose": pose, "body": body, "face": face}
+    return {
+        "tracks": tracks,
+        "rig": rig,
+        "elbows": elbows,
+        "frames": frames,
+        "start": a,
+        "pose": pose,
+        "body": body,
+        "face": face,
+    }
 
 
-def retarget(rec: dict, hands: list[str], fps: float = FPS, first: bool = False, visible: bool = False) -> list[dict]:
+def retarget(
+    rec: dict,
+    hands: list[str],
+    fps: float = FPS,
+    first: bool = False,
+    visible: bool = False,
+) -> list[dict]:
     p = prepare(rec, hands, fps, first, visible)
     tracks, rig = p["tracks"], p["rig"]
     keys, prev_angle = [], {}
@@ -333,8 +430,15 @@ def retarget(rec: dict, hands: list[str], fps: float = FPS, first: bool = False,
             prev_angle[h] = ang
             ex, ey = (int(round(v)) for v in p["elbows"][h][i])
             # Signers keep their elbows low; the rig's default "out" elbow lifts the arm above the shoulder.
-            key[h] = {**place(rig[h][i], h), "shape": shape_code(hand), "roll": round(roll(hand, h), 1), "angle": int(round(ang)),
-                      "elbow": "down", "ex": ex, "ey": ey}
+            key[h] = {
+                **place(rig[h][i], h),
+                "shape": shape_code(hand),
+                "roll": round(roll(hand, h), 1),
+                "angle": int(round(ang)),
+                "elbow": "down",
+                "ex": ex,
+                "ey": ey,
+            }
         keys.append(key)
     return keys
 
@@ -347,7 +451,9 @@ def main(data: pathlib.Path) -> None:
     for path in sorted(root.glob("*/*/*.pkl")):
         word = label(path.parent.name)
         category.setdefault(word, path.parent.parent.name)
-        by_word.setdefault(word, []).append((f"{path.parent.parent.name}/{path.parent.name}/{path.stem}", path))
+        by_word.setdefault(word, []).append(
+            (f"{path.parent.parent.name}/{path.parent.name}/{path.stem}", path)
+        )
     made = []
     for word, items in sorted(by_word.items()):
         recs = [(rid, load(p)) for rid, p in items]
@@ -355,18 +461,34 @@ def main(data: pathlib.Path) -> None:
         if not recs:
             continue
         rid, rec, hands = pick(recs)
-        made.append({
-            "id": f"isl.{word}", "word": word, "hi": glosses["words"].get(word, ""), "category": category[word],
-            "rec": rid, **({"homonym": True} if word in HOMONYMS else {}), "keys": retarget(rec, hands),
-        })
+        made.append(
+            {
+                "id": f"isl.{word}",
+                "word": word,
+                "hi": glosses["words"].get(word, ""),
+                "category": category[word],
+                "rec": rid,
+                **({"homonym": True} if word in HOMONYMS else {}),
+                "keys": retarget(rec, hands),
+            }
+        )
     cats = {k: {"en": v[0], "hi": v[1]} for k, v in glosses["categories"].items()}
-    note = ("Retargeted by tools/isl/retarget.py from INCLUDE signers' landmarks; edit the script, not this file. "
-            "Draft: every sign needs Deaf ISL review on the character.")
-    source = "INCLUDE (AI4Bharat, Sridhar et al. 2020), OpenHands pose release, CC BY 4.0"
+    note = (
+        "Retargeted by tools/isl/retarget.py from INCLUDE signers' landmarks; edit the script, not this file. "
+        "Draft: every sign needs Deaf ISL review on the character."
+    )
+    source = (
+        "INCLUDE (AI4Bharat, Sridhar et al. 2020), OpenHands pose release, CC BY 4.0"
+    )
     # Words added by retarget_islrtc.py and retarget_kaggle.py survive a rebuild unless INCLUDE now has them.
     old = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     words = {g["word"] for g in made}
-    kept = [g for g in old.get("gestures", []) if g.get("rec", "").startswith(("ISLRTC/", "Kaggle/")) and g["word"] not in words]
+    kept = [
+        g
+        for g in old.get("gestures", [])
+        if g.get("rec", "").startswith(("ISLRTC/", "Kaggle/"))
+        and g["word"] not in words
+    ]
     if kept:
         source = old["source"]
         cats.update({k: v for k, v in old["categories"].items() if k not in cats})
@@ -395,7 +517,14 @@ def ease_entry(sign: dict) -> dict:
 
     def step(i: int) -> float:
         a, b = keys[i], keys[i + 1]
-        return max((math.dist(key_xy(a[h], h), key_xy(b[h], h)) for h in "RL" if h in a and h in b), default=0.0)
+        return max(
+            (
+                math.dist(key_xy(a[h], h), key_xy(b[h], h))
+                for h in "RL"
+                if h in a and h in b
+            ),
+            default=0.0,
+        )
 
     peak, shift, out = 0.0, 0.0, [dict(keys[0])]
     stroke = True
@@ -406,20 +535,40 @@ def ease_entry(sign: dict) -> dict:
         if stroke:
             peak = max(peak, v)
             if v > ENTRY_SPEED:
-                shift += max(dt, min(math.ceil(step(i) / ENTRY_SPEED * 100) / 100, FLOW - 0.01)) - dt
+                shift += (
+                    max(
+                        dt,
+                        min(math.ceil(step(i) / ENTRY_SPEED * 100) / 100, FLOW - 0.01),
+                    )
+                    - dt
+                )
         out.append({**keys[i + 1], "t": round(keys[i + 1]["t"] + shift, 2)})
     return {**sign, "keys": out, "eased": True} if shift > 0 else sign
 
 
 def write(signs: dict) -> None:
-    signs = {**signs, "gestures": [ease_entry(g) if g.get("id", "").startswith("isl.") else g for g in signs["gestures"]]}
-    lines =",\n".join("  " + json.dumps(g, ensure_ascii=False, separators=(",", ":")) for g in signs["gestures"])
+    signs = {
+        **signs,
+        "gestures": [
+            ease_entry(g) if g.get("id", "").startswith("isl.") else g
+            for g in signs["gestures"]
+        ],
+    }
+    lines = ",\n".join(
+        "  " + json.dumps(g, ensure_ascii=False, separators=(",", ":"))
+        for g in signs["gestures"]
+    )
     OUT.write_text(
         f'{{"note": {json.dumps(signs["note"])},\n "source": {json.dumps(signs["source"])},\n "review": "draft",\n'
         f' "categories": {json.dumps(signs["categories"], ensure_ascii=False)},\n "gestures": [\n{lines}\n]}}\n',
-        encoding="utf-8", newline="\n",
+        encoding="utf-8",
+        newline="\n",
     )
 
 
 if __name__ == "__main__":
-    main(pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else str(DATA_ROOT / "include_pose")))
+    main(
+        pathlib.Path(
+            sys.argv[1] if len(sys.argv) > 1 else str(DATA_ROOT / "include_pose")
+        )
+    )

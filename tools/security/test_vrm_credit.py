@@ -15,14 +15,19 @@ SHIPPED_SHA256 = "9d6f561af051cdc5375a8849579dd330370a0a07c02205a0344dd44110405a
 
 class MetaTest(unittest.TestCase):
     def test_the_shipped_model_is_the_one_the_credit_was_written_for(self):
-        self.assertEqual(vrm_credit.digest_of(MODEL), SHIPPED_SHA256,
-                         "assets/avatar/model.vrm changed: regenerate AvatarCredit.kt and re-read "
-                         "the model's licence before shipping it")
+        self.assertEqual(
+            vrm_credit.digest_of(MODEL),
+            SHIPPED_SHA256,
+            "assets/avatar/model.vrm changed: regenerate AvatarCredit.kt and re-read "
+            "the model's licence before shipping it",
+        )
 
     def test_the_metadata_states_every_field_the_credit_needs(self):
         meta = vrm_credit.meta_of()
         for field in ("name", "authors", "licenseUrl", "creditNotation"):
-            self.assertTrue(meta.get(field), f"VRM meta has no {field}; credit cannot be generated")
+            self.assertTrue(
+                meta.get(field), f"VRM meta has no {field}; credit cannot be generated"
+            )
         self.assertEqual(meta["authors"], ["Leo"])
         self.assertEqual(meta["name"], "ISL Sample 1")
         self.assertEqual(meta["licenseUrl"], "https://vrm.dev/licenses/1.0/")
@@ -53,8 +58,11 @@ class MetaTest(unittest.TestCase):
 class GeneratedFileTest(unittest.TestCase):
     def test_the_committed_kotlin_is_what_the_model_renders(self):
         expected = vrm_credit.render(vrm_credit.meta_of())
-        self.assertEqual(CREDIT.read_text(encoding="utf-8"), expected,
-                         "run python tools/security/vrm_credit.py --write")
+        self.assertEqual(
+            CREDIT.read_text(encoding="utf-8"),
+            expected,
+            "run python tools/security/vrm_credit.py --write",
+        )
 
     def test_no_meta_field_is_typed_by_hand_into_the_kotlin(self):
         source = CREDIT.read_text(encoding="utf-8")

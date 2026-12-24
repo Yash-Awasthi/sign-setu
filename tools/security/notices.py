@@ -7,6 +7,7 @@ licence section states the obligation that licence imposes and points at its ful
 
 `check_notices.py` regenerates this file and fails on one byte of difference.
 """
+
 import pathlib
 
 import licences
@@ -19,13 +20,13 @@ TEXTS = ROOT / "tools" / "security" / "data" / "licences"
 
 OBLIGATIONS = {
     licences.APACHE: "keep the copyright, patent, trademark and attribution notices, and pass on a "
-                     "copy of the licence",
+    "copy of the licence",
     licences.BSD: "retain the copyright notice, this list of conditions and the disclaimer, and do "
-                  "not use the holder's name to endorse this product",
+    "not use the holder's name to endorse this product",
     licences.MIT: "keep the copyright notice and this permission notice with the component",
     licences.BOUNCY: "keep the Bouncy Castle copyright notice and this permission notice",
     licences.ANDROID: "proprietary Google terms: do not modify or extract the SDK, and do not imply "
-                      "Google endorsement",
+    "Google endorsement",
 }
 
 ELECTION_TEXT = """\
@@ -51,12 +52,18 @@ def component_rows(lines, licence_map):
         entry = licence_map.get(licences.coordinate(line)) or {}
         declared = entry.get("licences") or []
         if not declared:
-            raise SystemExit(f"{group}:{artifact}:{version}: no resolved licence in data/licences.json")
+            raise SystemExit(
+                f"{group}:{artifact}:{version}: no resolved licence in data/licences.json"
+            )
         attribution = entry.get("attribution")
         if not attribution:
-            attribution = next((PUBLISHERS[name] for name in declared if name in PUBLISHERS),
-                               "not stated in the POM")
-        rows.append((" / ".join(sorted(declared)), group, artifact, version, attribution, entry))
+            attribution = next(
+                (PUBLISHERS[name] for name in declared if name in PUBLISHERS),
+                "not stated in the POM",
+            )
+        rows.append(
+            (" / ".join(sorted(declared)), group, artifact, version, attribution, entry)
+        )
     return sorted(rows, key=lambda row: (row[0], row[1], row[2], row[3]))
 
 
@@ -80,7 +87,9 @@ def appendix(texts) -> str:
     for number, (name, body) in enumerate(texts.items(), 1):
         out.append(f"### Appendix {number}: {name}\n")
         if body is None:
-            out.append("The full terms are at https://developer.android.com/studio/terms.")
+            out.append(
+                "The full terms are at https://developer.android.com/studio/terms."
+            )
         else:
             out.append("```")
             out.append((TEXTS / body).read_text(encoding="utf-8").rstrip())
@@ -94,7 +103,9 @@ def render(lines, licence_map, version) -> str:
     rows = component_rows(lines, licence_map)
     groups = {}
     for licence_key, group, artifact, ver, attribution, entry in rows:
-        groups.setdefault(licence_key, []).append((group, artifact, ver, attribution, entry))
+        groups.setdefault(licence_key, []).append(
+            (group, artifact, ver, attribution, entry)
+        )
 
     out = [
         "# Third-party notices\n",
@@ -113,11 +124,16 @@ def render(lines, licence_map, version) -> str:
     for licence_key in sorted(groups):
         names = licence_key.split(" / ")
         count = len(groups[licence_key])
-        out.append(f"### {licence_key} ({count} component{'' if count == 1 else 's'})\n")
+        out.append(
+            f"### {licence_key} ({count} component{'' if count == 1 else 's'})\n"
+        )
         duties = [OBLIGATIONS[name] for name in names if name in OBLIGATIONS]
         if duties:
-            out.append("Each component here is used under this licence. The obligation is to "
-                       + "; ".join(duties) + ".\n")
+            out.append(
+                "Each component here is used under this licence. The obligation is to "
+                + "; ".join(duties)
+                + ".\n"
+            )
         for name in names:
             if name in TEXT_FILES:
                 texts.setdefault(name, TEXT_FILES[name])
@@ -128,11 +144,17 @@ def render(lines, licence_map, version) -> str:
             note = f" (elected grant: {elected})" if elected else ""
             out.append(f"| `{group}:{artifact}`{note} | {ver} | {attribution} |")
         out.append("")
-        cited = [f"Appendix {number}" for number, name in enumerate(texts, 1) if name in names]
+        cited = [
+            f"Appendix {number}"
+            for number, name in enumerate(texts, 1)
+            if name in names
+        ]
         if cited:
             out.append("Full text: " + ", ".join(cited) + ".\n")
         elif duties:
-            out.append("The grant is stated in each component's own POM and artifact.\n")
+            out.append(
+                "The grant is stated in each component's own POM and artifact.\n"
+            )
 
     out.append("## Licence texts\n")
     out.append(appendix(texts))

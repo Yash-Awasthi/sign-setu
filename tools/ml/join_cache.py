@@ -6,6 +6,7 @@ cache's splits, test hash and vocabulary are kept; the ASL glosses ("asl:...") a
 
 Extra caches (mined ISL windows, mine_isign.py cache) join like the ASL one; their labels must already be words.
 """
+
 import json
 import pathlib
 import shutil
@@ -25,12 +26,17 @@ def main(isl: pathlib.Path, asl: pathlib.Path, out: pathlib.Path, extra=()) -> N
     index.to_csv(out / "index.csv", index=False)
     vocab = json.loads((isl / "vocab.json").read_text(encoding="utf-8"))
     vocab += sorted(set(parts[1]["label"]) - set(vocab))
-    (out / "vocab.json").write_text(json.dumps(vocab, ensure_ascii=False), encoding="utf-8")
+    (out / "vocab.json").write_text(
+        json.dumps(vocab, ensure_ascii=False), encoding="utf-8"
+    )
     for name in ("test_hash.txt", "g2.json"):
         if (isl / name).exists():
             shutil.copyfile(isl / name, out / name)
     more = "".join(f" + {len(x)} from {r.name}" for r, x in zip(extra, parts[2:]))
-    print(f"index {out}: {len(parts[0])} ISL + {len(parts[1])} ASL clips{more}, {len(vocab)} words", flush=True)
+    print(
+        f"index {out}: {len(parts[0])} ISL + {len(parts[1])} ASL clips{more}, {len(vocab)} words",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

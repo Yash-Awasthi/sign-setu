@@ -18,6 +18,7 @@ Checks:
   like any other source.
 - `portal/src/reviews.ts`: holds the review store and its key; no other file writes to storage.
 """
+
 import pathlib
 import re
 import sys
@@ -41,7 +42,12 @@ WRITE_PATTERNS = {
     "indexedDB": r"\bindexedDB\b",
 }
 
-SESSION_PATHS = ("app/src/main/java", "/assets/session", "/assets/record", "/assets/ledger")
+SESSION_PATHS = (
+    "app/src/main/java",
+    "/assets/session",
+    "/assets/record",
+    "/assets/ledger",
+)
 
 
 def job(text: str, name: str) -> str:
@@ -62,10 +68,14 @@ def job(text: str, name: str) -> str:
 
 def source_files(src: pathlib.Path) -> list[pathlib.Path]:
     """Every TypeScript source of the portal, test files included."""
-    return sorted(p for p in src.rglob("*") if p.is_file() and p.suffix in (".ts", ".tsx"))
+    return sorted(
+        p for p in src.rglob("*") if p.is_file() and p.suffix in (".ts", ".tsx")
+    )
 
 
-def check(workflow: pathlib.Path | None = None, portal_src: pathlib.Path | None = None) -> list[str]:
+def check(
+    workflow: pathlib.Path | None = None, portal_src: pathlib.Path | None = None
+) -> list[str]:
     workflow = WORKFLOW if workflow is None else workflow
     src = PORTAL_SRC if portal_src is None else portal_src
     errors: list[str] = []
@@ -100,13 +110,17 @@ def check(workflow: pathlib.Path | None = None, portal_src: pathlib.Path | None 
                         f"{shown}:{number}: import reaches app session data ({token}); a session record stays on the phone"
                     )
             if "localStorage.setItem" in line and path.name != REVIEW_STORE:
-                errors.append(f"{shown}:{number}: localStorage.setItem outside reviews.ts, the only browser write")
+                errors.append(
+                    f"{shown}:{number}: localStorage.setItem outside reviews.ts, the only browser write"
+                )
 
     reviews = src / REVIEW_STORE
     if not reviews.is_file():
         errors.append(f"portal/src/{REVIEW_STORE}: the review store is gone")
     elif REVIEW_KEY not in reviews.read_text(encoding="utf-8"):
-        errors.append(f"portal/src/{REVIEW_STORE}: the review store no longer uses {REVIEW_KEY}")
+        errors.append(
+            f"portal/src/{REVIEW_STORE}: the review store no longer uses {REVIEW_KEY}"
+        )
     return errors
 
 

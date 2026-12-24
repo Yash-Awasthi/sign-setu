@@ -12,6 +12,7 @@ job is to keep the inventory visible and to catch a label nobody reviewed.
 
 Run: python tools/ux/count_paths.py [--verbose]
 """
+
 from __future__ import annotations
 
 import argparse
@@ -146,8 +147,10 @@ def main() -> int:
             for label in sorted(labels):
                 print(f"{'':82}{label}")
     widest = max((len(labels) for _, _, labels in rows), default=0)
-    print(f"\n{len(rows)} screen(s) offer a way out; the widest offers {widest}. The cap of three is enforced per state by "
-          "WrapUpPathsDeviceTest, since one composable may hold the branches of several states.")
+    print(
+        f"\n{len(rows)} screen(s) offer a way out; the widest offers {widest}. The cap of three is enforced per state by "
+        "WrapUpPathsDeviceTest, since one composable may hold the branches of several states."
+    )
     return 0
 
 

@@ -10,6 +10,7 @@ long it is kept. `--write` regenerates the table.
 
 Needs `defusedxml`; the tools job in CI installs it.
 """
+
 import argparse
 import pathlib
 import re
@@ -18,7 +19,10 @@ from defusedxml import ElementTree
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MAIN = ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
-FLAVORS = {"standard": ROOT / "app" / "src" / "standard" / "AndroidManifest.xml", "nearby": ROOT / "app" / "src" / "nearby" / "AndroidManifest.xml"}
+FLAVORS = {
+    "standard": ROOT / "app" / "src" / "standard" / "AndroidManifest.xml",
+    "nearby": ROOT / "app" / "src" / "nearby" / "AndroidManifest.xml",
+}
 DOCS = ROOT / "docs" / "README.md"
 DPIA = ROOT / "docs" / "13-dpia.md"
 
@@ -65,18 +69,25 @@ def declared(path: pathlib.Path) -> dict[str, dict]:
             continue
         out[name] = {
             "max": node.get(f"{ANDROID}maxSdkVersion"),
-            "neverForLocation": node.get(f"{ANDROID}usesPermissionFlags") == "neverForLocation",
+            "neverForLocation": node.get(f"{ANDROID}usesPermissionFlags")
+            == "neverForLocation",
             "flagRemoved": "usesPermissionFlags" in (node.get(f"{TOOLS}remove") or ""),
         }
     return out
 
 
-def table(main: pathlib.Path = MAIN, flavors: dict[str, pathlib.Path] | None = None) -> list[str]:
+def table(
+    main: pathlib.Path = MAIN, flavors: dict[str, pathlib.Path] | None = None
+) -> list[str]:
     """The markdown table: one row per permission, in the order the manifests declare them."""
     flavors = FLAVORS if flavors is None else flavors
     base = declared(main)
     merged = {flavor: {**base, **declared(path)} for flavor, path in flavors.items()}
-    order = list(base) + [name for name in declared(flavors.get("nearby", pathlib.Path())) if name not in base]
+    order = list(base) + [
+        name
+        for name in declared(flavors.get("nearby", pathlib.Path()))
+        if name not in base
+    ]
     lines = [TABLE_HEAD, "| --- | --- | --- |"]
     for name in order:
         cells = []
@@ -97,10 +108,14 @@ def table(main: pathlib.Path = MAIN, flavors: dict[str, pathlib.Path] | None = N
     return lines
 
 
-def declared_everywhere(main: pathlib.Path = MAIN, flavors: dict[str, pathlib.Path] | None = None) -> set[str]:
+def declared_everywhere(
+    main: pathlib.Path = MAIN, flavors: dict[str, pathlib.Path] | None = None
+) -> set[str]:
     """Every permission any flavour of the app declares."""
     flavors = FLAVORS if flavors is None else flavors
-    return set(declared(main)) | {name for path in flavors.values() for name in declared(path)}
+    return set(declared(main)) | {
+        name for path in flavors.values() for name in declared(path)
+    }
 
 
 def check_approved(names: set[str]) -> list[str]:
@@ -110,12 +125,17 @@ def check_approved(names: set[str]) -> list[str]:
     unapproved = sorted(names - set(APPROVED))
     if unapproved:
         errors.append(
-            "a permission this app may not declare arrived: " + ", ".join(unapproved)
+            "a permission this app may not declare arrived: "
+            + ", ".join(unapproved)
             + " — name it in APPROVED with the reason it is needed, and write it into docs/README.md"
         )
     gone = sorted(set(APPROVED) - names)
     if gone:
-        errors.append("APPROVED names permissions the manifests no longer declare: " + ", ".join(gone) + " — strike them out")
+        errors.append(
+            "APPROVED names permissions the manifests no longer declare: "
+            + ", ".join(gone)
+            + " — strike them out"
+        )
     return errors
 
 
@@ -185,17 +205,27 @@ def check_dpia(names: set[str], dpia: pathlib.Path = DPIA) -> list[str]:
     if not dpia.exists() or CHANGE_HEAD not in dpia.read_text(encoding="utf-8"):
         return [f"{dpia}: no change-log table; add the head line {CHANGE_HEAD}"]
     rows = change_log(dpia)
-    have = {(kind, name): (purpose, retention) for kind, name, purpose, retention in rows}
-    want = [("Permission", name) for name in sorted(names)] + [("Data", name) for name in categories(dpia)]
+    have = {
+        (kind, name): (purpose, retention) for kind, name, purpose, retention in rows
+    }
+    want = [("Permission", name) for name in sorted(names)] + [
+        ("Data", name) for name in categories(dpia)
+    ]
     missing = []
     for kind, name in want:
         got = have.get((kind, name))
         if got is None:
-            missing.append(f"{dpia}: no change-log row for {kind} {name} - add its purpose and retention")
+            missing.append(
+                f"{dpia}: no change-log row for {kind} {name} - add its purpose and retention"
+            )
         elif not got[0] or not got[1]:
-            missing.append(f"{dpia}: the change-log row for {kind} {name} needs a purpose and a retention")
+            missing.append(
+                f"{dpia}: the change-log row for {kind} {name} needs a purpose and a retention"
+            )
     missing.sort()
-    known = {("Data", name) for name in categories(dpia)} | {("Permission", name) for name in names}
+    known = {("Data", name) for name in categories(dpia)} | {
+        ("Permission", name) for name in names
+    }
     stale = [
         f"{dpia}: the change-log row for {kind} {name} names nothing the app has - strike it out"
         for kind, name, purpose, retention in rows
@@ -204,7 +234,12 @@ def check_dpia(names: set[str], dpia: pathlib.Path = DPIA) -> list[str]:
     return missing + stale
 
 
-def check(main: pathlib.Path = MAIN, flavors: dict[str, pathlib.Path] | None = None, docs: pathlib.Path = DOCS, dpia: pathlib.Path = DPIA) -> list[str]:
+def check(
+    main: pathlib.Path = MAIN,
+    flavors: dict[str, pathlib.Path] | None = None,
+    docs: pathlib.Path = DOCS,
+    dpia: pathlib.Path = DPIA,
+) -> list[str]:
     flavors = FLAVORS if flavors is None else flavors
     text = docs.read_text(encoding="utf-8")
     want = table(main, flavors)
@@ -215,31 +250,44 @@ def check(main: pathlib.Path = MAIN, flavors: dict[str, pathlib.Path] | None = N
     else:
         have = text.splitlines()[placed[0] : placed[1] + 1]
         if have != want:
-            errors.append(f"{docs}: the permission table is stale\n  expected:\n    " + "\n    ".join(want))
+            errors.append(
+                f"{docs}: the permission table is stale\n  expected:\n    "
+                + "\n    ".join(want)
+            )
     errors.extend(check_approved(declared_everywhere()))
     named = prose_names(text)
     standard = set(declared(main)) | set(declared(flavors["standard"]))
     missing = sorted(standard - named)
     if missing:
-        errors.append(f"{docs}: the prose does not name every standard permission: missing {missing}")
+        errors.append(
+            f"{docs}: the prose does not name every standard permission: missing {missing}"
+        )
     errors.extend(check_dpia(set(APPROVED), dpia))
     return errors
 
 
-def write(main: pathlib.Path = MAIN, flavors: dict[str, pathlib.Path] | None = None, docs: pathlib.Path = DOCS) -> None:
+def write(
+    main: pathlib.Path = MAIN,
+    flavors: dict[str, pathlib.Path] | None = None,
+    docs: pathlib.Path = DOCS,
+) -> None:
     text = docs.read_text(encoding="utf-8")
     lines = text.splitlines()
     want = table(main, FLAVORS if flavors is None else flavors)
     placed = find_table(text)
     if placed is None:
-        raise ValueError(f"{docs}: no permission table to regenerate; add the head line {TABLE_HEAD}")
+        raise ValueError(
+            f"{docs}: no permission table to regenerate; add the head line {TABLE_HEAD}"
+        )
     lines[placed[0] : placed[1] + 1] = want
     docs.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--write", action="store_true", help="regenerate the table in docs/README.md")
+    parser.add_argument(
+        "--write", action="store_true", help="regenerate the table in docs/README.md"
+    )
     args = parser.parse_args(argv)
     try:
         if args.write:

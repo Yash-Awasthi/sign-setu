@@ -1,5 +1,6 @@
 """How much of what the app asks can be signed; unsigned words go to tools/ml/target_words.txt.
 The word lists mirror TextSigning.kt: keep them in step."""
+
 import json
 import pathlib
 import re
@@ -12,13 +13,91 @@ TARGETS = ROOT / "tools" / "ml" / "target_words.txt"
 
 # Words the sign languages leave unsigned: grammar, carried by order, the face or pointing instead.
 FILLER = {
-    "a", "an", "the", "is", "are", "am", "was", "were", "be", "to", "of", "do", "does", "did", "for", "and",
-    "hai", "hain", "tha", "thi", "the", "ka", "ki", "ke", "ko", "mein", "se", "ne", "to", "bhi", "aur",
+    "a",
+    "an",
+    "the",
+    "is",
+    "are",
+    "am",
+    "was",
+    "were",
+    "be",
+    "to",
+    "of",
+    "do",
+    "does",
+    "did",
+    "for",
+    "and",
+    "hai",
+    "hain",
+    "tha",
+    "thi",
+    "the",
+    "ka",
+    "ki",
+    "ke",
+    "ko",
+    "mein",
+    "se",
+    "ne",
+    "to",
+    "bhi",
+    "aur",
 }
-UNSIGNED = {"in", "at", "on", "into", "with", "about", "or", "it", "there", "by", "from", "if", "any", "their",
-            "your", "you", "i", "me", "my", "we", "our", "this", "that", "these", "those", "what", "which",
-            "where", "when", "who", "whom", "how", "why", "not", "no", "yes", "please", "can", "will", "would",
-            "should", "may", "must", "have", "has", "had", "don", "doesn", "didn", "won", "isn"}
+UNSIGNED = {
+    "in",
+    "at",
+    "on",
+    "into",
+    "with",
+    "about",
+    "or",
+    "it",
+    "there",
+    "by",
+    "from",
+    "if",
+    "any",
+    "their",
+    "your",
+    "you",
+    "i",
+    "me",
+    "my",
+    "we",
+    "our",
+    "this",
+    "that",
+    "these",
+    "those",
+    "what",
+    "which",
+    "where",
+    "when",
+    "who",
+    "whom",
+    "how",
+    "why",
+    "not",
+    "no",
+    "yes",
+    "please",
+    "can",
+    "will",
+    "would",
+    "should",
+    "may",
+    "must",
+    "have",
+    "has",
+    "had",
+    "don",
+    "doesn",
+    "didn",
+    "won",
+    "isn",
+}
 
 TOKEN = re.compile(r"[\w']+", re.UNICODE)
 
@@ -27,7 +106,15 @@ def base(word: str) -> str:
     """A word's stem, as TextSigning.base does: 'years' is year, 'doing' is do."""
     if len(word) < 4:
         return word
-    for suffix, add in (("ies", "y"), ("es", ""), ("s", ""), ("ing", ""), ("ing", "e"), ("ed", ""), ("d", "")):
+    for suffix, add in (
+        ("ies", "y"),
+        ("es", ""),
+        ("s", ""),
+        ("ing", ""),
+        ("ing", "e"),
+        ("ed", ""),
+        ("d", ""),
+    ):
         if word.endswith(suffix):
             stem = word[: -len(suffix)] + add
             if len(stem) >= 2:
@@ -40,7 +127,9 @@ def signed_vocabulary() -> set[str]:
     out: set[str] = set()
     for entry in words:
         out.update(w.lower() for w in entry["w"])
-    for sign in json.loads((ASSETS / "isl_signs.json").read_text(encoding="utf-8"))["gestures"]:
+    for sign in json.loads((ASSETS / "isl_signs.json").read_text(encoding="utf-8"))[
+        "gestures"
+    ]:
         if sign.get("word"):
             out.add(sign["word"].lower())
         if sign.get("hi"):
@@ -53,7 +142,9 @@ def has_sign(word: str, vocab: set[str]) -> bool:
 
 
 def main() -> int:
-    questions = json.loads((ASSETS / "triage.json").read_text(encoding="utf-8"))["questions"]
+    questions = json.loads((ASSETS / "triage.json").read_text(encoding="utf-8"))[
+        "questions"
+    ]
     vocab = signed_vocabulary()
     missing: collections.Counter[str] = collections.Counter()
     gapped: list[tuple[str, str, list[str]]] = []
@@ -69,11 +160,17 @@ def main() -> int:
             missing[word] += 1
         if gaps:
             gapped.append((q["id"], text, gaps))
-    total = sum(1 for q in questions for w in TOKEN.findall(q["text"]["en"].lower())
-                if w not in FILLER and w not in UNSIGNED)
+    total = sum(
+        1
+        for q in questions
+        for w in TOKEN.findall(q["text"]["en"].lower())
+        if w not in FILLER and w not in UNSIGNED
+    )
     gaps = sum(missing.values())
-    print(f"{len(questions)} questions, {total} content words, {gaps} without a sign "
-          f"({100 * (total - gaps) / max(total, 1):.1f}% covered)")
+    print(
+        f"{len(questions)} questions, {total} content words, {gaps} without a sign "
+        f"({100 * (total - gaps) / max(total, 1):.1f}% covered)"
+    )
     print(f"{len(gapped)} of {len(questions)} questions would be partly fingerspelled")
     if missing:
         print("\nmost used words without a sign:")

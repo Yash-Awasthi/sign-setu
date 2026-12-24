@@ -32,7 +32,9 @@ class CheckAttestationTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         (self.root / "docs").mkdir()
         (self.root / "app").mkdir()
-        (self.root / "app" / "Http.kt").write_text("fun httpsOnly() = true\n", encoding="utf-8")
+        (self.root / "app" / "Http.kt").write_text(
+            "fun httpsOnly() = true\n", encoding="utf-8"
+        )
         self.doc().write_text(DOC, encoding="utf-8")
 
     def doc(self) -> pathlib.Path:
@@ -42,23 +44,33 @@ class CheckAttestationTest(unittest.TestCase):
         self.assertEqual([], check_attestation.check(self.root))
 
     def test_a_missing_evidence_file_fails(self):
-        self.doc().write_text(DOC.replace("app/Http.kt#httpsOnly", "app/Gone.kt#httpsOnly"), encoding="utf-8")
+        self.doc().write_text(
+            DOC.replace("app/Http.kt#httpsOnly", "app/Gone.kt#httpsOnly"),
+            encoding="utf-8",
+        )
         errors = check_attestation.check(self.root)
         self.assertTrue(any("Gone.kt" in e for e in errors), errors)
 
     def test_a_missing_evidence_symbol_fails(self):
-        self.doc().write_text(DOC.replace("app/Http.kt#httpsOnly", "app/Http.kt#pinSet"), encoding="utf-8")
+        self.doc().write_text(
+            DOC.replace("app/Http.kt#httpsOnly", "app/Http.kt#pinSet"), encoding="utf-8"
+        )
         errors = check_attestation.check(self.root)
         self.assertTrue(any("pinSet" in e for e in errors), errors)
 
     def test_an_evidence_path_that_is_a_directory_fails(self):
-        self.doc().write_text(DOC.replace("app/Http.kt#httpsOnly", "app#httpsOnly"), encoding="utf-8")
+        self.doc().write_text(
+            DOC.replace("app/Http.kt#httpsOnly", "app#httpsOnly"), encoding="utf-8"
+        )
         errors = check_attestation.check(self.root)
         self.assertTrue(any("directory" in e and "app" in e for e in errors), errors)
 
     def test_evidence_that_is_not_utf8_fails(self):
         (self.root / "app" / "Bin.kt").write_bytes(b"\xff\xfe\x00not utf-8")
-        self.doc().write_text(DOC.replace("app/Http.kt#httpsOnly", "app/Bin.kt#httpsOnly"), encoding="utf-8")
+        self.doc().write_text(
+            DOC.replace("app/Http.kt#httpsOnly", "app/Bin.kt#httpsOnly"),
+            encoding="utf-8",
+        )
         errors = check_attestation.check(self.root)
         self.assertTrue(any("Bin.kt" in e for e in errors), errors)
 
@@ -69,8 +81,12 @@ class CheckAttestationTest(unittest.TestCase):
         self.assertTrue(any("implemented control" in e for e in errors), errors)
 
     def test_a_table_with_no_implemented_row_fails(self):
-        self.doc().write_text(DOC.replace("| HTTPS only | Implemented |", "| HTTPS only | Aspirational |"),
-                              encoding="utf-8")
+        self.doc().write_text(
+            DOC.replace(
+                "| HTTPS only | Implemented |", "| HTTPS only | Aspirational |"
+            ),
+            encoding="utf-8",
+        )
         errors = check_attestation.check(self.root)
         self.assertTrue(any("implemented control" in e for e in errors), errors)
 

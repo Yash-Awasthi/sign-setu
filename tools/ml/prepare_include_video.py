@@ -1,4 +1,5 @@
 """Downloads the INCLUDE videos and caches them as landmarks from the app's own Holistic model, in include.pkl's schema."""
+
 import concurrent.futures
 import csv
 import json
@@ -24,7 +25,11 @@ RECORD = "https://zenodo.org/api/records/4010759"
 
 def key(rel: str) -> str:
     # The CSVs name every clip .MOV, but some files are .MP4.
-    return str(pathlib.PurePosixPath(rel.replace("\\", "/")).with_suffix("")).lower().replace(" ", "")
+    return (
+        str(pathlib.PurePosixPath(rel.replace("\\", "/")).with_suffix(""))
+        .lower()
+        .replace(" ", "")
+    )
 
 
 def fetch(f: dict, videos: pathlib.Path) -> None:
@@ -39,8 +44,13 @@ def fetch(f: dict, videos: pathlib.Path) -> None:
         have = part.stat().st_size if part.exists() else 0
         # Zenodo stalls long downloads, so each attempt times out and resumes where the last one stopped.
         try:
-            req = urllib.request.Request(f["links"]["self"], headers={"Range": f"bytes={have}-"})
-            with urllib.request.urlopen(req, timeout=60) as r, open(part, "ab" if r.status == 206 else "wb") as out:
+            req = urllib.request.Request(
+                f["links"]["self"], headers={"Range": f"bytes={have}-"}
+            )
+            with (
+                urllib.request.urlopen(req, timeout=60) as r,
+                open(part, "ab" if r.status == 206 else "wb") as out,
+            ):
                 shutil.copyfileobj(r, out, 1 << 20)
         except OSError as e:
             print("retrying", f["key"], repr(e), flush=True)
@@ -73,21 +83,42 @@ def main(data: pathlib.Path, root: pathlib.Path) -> None:
     videos, cache = root / "videos", root / "landmarks"
     videos.mkdir(parents=True, exist_ok=True)
     cache.mkdir(exist_ok=True)
-    files = [f for f in json.load(urllib.request.urlopen(RECORD))["files"] if f["key"].endswith(".zip")]
+    files = [
+        f
+        for f in json.load(urllib.request.urlopen(RECORD))["files"]
+        if f["key"].endswith(".zip")
+    ]
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda f: fetch(f, videos), files))
-    found = {key(str(p.relative_to(videos))): p for p in videos.rglob("*") if p.suffix.lower() in (".mov", ".mp4")}
+    found = {
+        key(str(p.relative_to(videos))): p
+        for p in videos.rglob("*")
+        if p.suffix.lower() in (".mov", ".mp4")
+    }
 
     rows, missing = [], []
     for split in ("train", "test"):
-        with open(data / "raw" / "INCLUDE" / "Train_Test_Split" / f"{split}_include.csv", newline="") as f:
+        with open(
+            data / "raw" / "INCLUDE" / "Train_Test_Split" / f"{split}_include.csv",
+            newline="",
+        ) as f:
             for row in csv.DictReader(f):
                 video = found.get(key(row["FilePath"]))
                 if video is None:
                     missing.append(row["FilePath"])
                     continue
-                rows.append((split, row["FilePath"], video, cache / (key(row["FilePath"]).replace("/", "__") + ".pkl")))
-    print(f"{len(rows)} clips listed, {len(missing)} without a video: {missing}", flush=True)
+                rows.append(
+                    (
+                        split,
+                        row["FilePath"],
+                        video,
+                        cache / (key(row["FilePath"]).replace("/", "__") + ".pkl"),
+                    )
+                )
+    print(
+        f"{len(rows)} clips listed, {len(missing)} without a video: {missing}",
+        flush=True,
+    )
 
     workers = max(1, (os.cpu_count() or 4) - 2)
     with concurrent.futures.ProcessPoolExecutor(workers) as pool:
@@ -104,12 +135,15 @@ def main(data: pathlib.Path, root: pathlib.Path) -> None:
             continue
         with open(out, "rb") as f:
             c = pickle.load(f)
-        samples.append({
-            "split": split, "label": label(pathlib.PurePosixPath(rel).parts[1]),
-            **{k: c[k].astype(np.float32) for k in ("left", "right", "pose")},
-            **{k: c[k].astype(bool) for k in ("has_left", "has_right", "has_pose")},
-            "aspect": float(c["aspect"]),
-        })
+        samples.append(
+            {
+                "split": split,
+                "label": label(pathlib.PurePosixPath(rel).parts[1]),
+                **{k: c[k].astype(np.float32) for k in ("left", "right", "pose")},
+                **{k: c[k].astype(bool) for k in ("has_left", "has_right", "has_pose")},
+                "aspect": float(c["aspect"]),
+            }
+        )
     with open(data / "include_app.pkl", "wb") as f:
         pickle.dump({"aspect": ASPECT, "samples": samples}, f)
     labels = sorted({s["label"] for s in samples})
@@ -118,5 +152,11 @@ def main(data: pathlib.Path, root: pathlib.Path) -> None:
 
 
 if __name__ == "__main__":
-    main(pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else str(DATA_ROOT / "include_pose")),
-         pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else str(DATA_ROOT / "include_video")))
+    main(
+        pathlib.Path(
+            sys.argv[1] if len(sys.argv) > 1 else str(DATA_ROOT / "include_pose")
+        ),
+        pathlib.Path(
+            sys.argv[2] if len(sys.argv) > 2 else str(DATA_ROOT / "include_video")
+        ),
+    )

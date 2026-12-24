@@ -3,6 +3,7 @@
 The phone names the person's names and details it knows (PersonalDetails.kt); numbers, emails, links and ID numbers
 are found here. The same rules as the phone's masking for the gateway (assistant/Pseudonymizer.kt).
 """
+
 import re
 
 STAND_INS = ["Ravi", "Arun", "Kiran", "Gopal", "Mohan"]
@@ -21,8 +22,18 @@ def word(text: str, flags: int = 0) -> re.Pattern:
 
 class Mask:
     def __init__(self, names: list[str], details: list[str]):
-        self.names = list(dict.fromkeys(n.strip() for n in names if len(n.strip()) >= 2))
-        self.details = list(dict.fromkeys(d.strip() for d in details if len(d.strip()) >= 3 and any(c.isalpha() for c in d) and d.strip() not in self.names))
+        self.names = list(
+            dict.fromkeys(n.strip() for n in names if len(n.strip()) >= 2)
+        )
+        self.details = list(
+            dict.fromkeys(
+                d.strip()
+                for d in details
+                if len(d.strip()) >= 3
+                and any(c.isalpha() for c in d)
+                and d.strip() not in self.names
+            )
+        )
         self.back: dict[str, str] = {}
         self.forward: list[tuple[re.Pattern, str]] | None = None
 
@@ -40,7 +51,10 @@ class Mask:
             self.back[tag] = value
             stand_in.setdefault(value, tag)
         # Longest first, so a full name goes before its parts.
-        return [(word(k, re.I), v) for k, v in sorted(stand_in.items(), key=lambda kv: -len(kv[0]))]
+        return [
+            (word(k, re.I), v)
+            for k, v in sorted(stand_in.items(), key=lambda kv: -len(kv[0]))
+        ]
 
     def mask(self, text: str) -> str:
         if self.forward is None:
@@ -48,12 +62,17 @@ class Mask:
         for pattern, tag in self.forward:
             text = pattern.sub(tag, text)
         for pattern, label in PATTERNS:
+
             def swap(m: re.Match) -> str:
-                if label == "number" and sum(c.isdigit() for c in m.group(0)) < MIN_DIGITS:
+                if (
+                    label == "number"
+                    and sum(c.isdigit() for c in m.group(0)) < MIN_DIGITS
+                ):
                     return m.group(0)
                 tag = f"[{label} {len(self.back) + 1}]"
                 self.back[tag] = m.group(0)
                 return tag
+
             text = pattern.sub(swap, text)
         return text
 
@@ -76,9 +95,19 @@ class Masked:
         return self.llm.available()
 
     def chat(self, messages: list[dict], *args, **kwargs) -> str:
-        return self.m.restore(self.llm.chat([{**x, "content": self.m.mask(x["content"])} for x in messages], *args, **kwargs))
+        return self.m.restore(
+            self.llm.chat(
+                [{**x, "content": self.m.mask(x["content"])} for x in messages],
+                *args,
+                **kwargs,
+            )
+        )
 
 
 def guard(llm, names: list[str] | None = None, details: list[str] | None = None):
     """The model as a route should use it: as it is on this computer, masked when it is behind an API."""
-    return Masked(llm, Mask(names or [], details or [])) if getattr(llm, "remote", False) else llm
+    return (
+        Masked(llm, Mask(names or [], details or []))
+        if getattr(llm, "remote", False)
+        else llm
+    )

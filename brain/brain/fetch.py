@@ -6,17 +6,27 @@ Models go to HF_HOME (Hugging Face's cache folder). IndicTrans2 is gated on Hugg
 pages with the department's account, then log in once (`hf auth login`) or set HF_TOKEN before running this. NLLB-200
 needs no login. Each model prints "ok" or "FAIL" with the reason, and the exit status is the number of failures.
 """
+
 import argparse
 import sys
 
-INDICTRANS2 = ["ai4bharat/indictrans2-en-indic-dist-200M", "ai4bharat/indictrans2-indic-en-dist-200M"]
+INDICTRANS2 = [
+    "ai4bharat/indictrans2-en-indic-dist-200M",
+    "ai4bharat/indictrans2-indic-en-dist-200M",
+]
 NLLB = "facebook/nllb-200-distilled-600M"
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--asr", required=True, help="faster-whisper model: a size (small, medium, large-v3) or a model folder; the department chooses")
-    ap.add_argument("--translator", default="both", choices=["indictrans2", "nllb", "both"])
+    ap.add_argument(
+        "--asr",
+        required=True,
+        help="faster-whisper model: a size (small, medium, large-v3) or a model folder; the department chooses",
+    )
+    ap.add_argument(
+        "--translator", default="both", choices=["indictrans2", "nllb", "both"]
+    )
     a = ap.parse_args()
     failed = 0
 

@@ -2,7 +2,10 @@ import importlib.util
 import pathlib
 import unittest
 
-SPEC = importlib.util.spec_from_file_location("build_natural_audio", pathlib.Path(__file__).resolve().parent / "build_natural_audio.py")
+SPEC = importlib.util.spec_from_file_location(
+    "build_natural_audio",
+    pathlib.Path(__file__).resolve().parent / "build_natural_audio.py",
+)
 natural = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(natural)
 

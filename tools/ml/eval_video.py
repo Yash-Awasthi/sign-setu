@@ -1,5 +1,6 @@
 """Video clips through the chain the app runs: Holistic, SignCapture's segmentation rules and the shipped reader,
 so the numbers are what ships. See tools/README.md."""
+
 import json
 import os
 import pathlib
@@ -35,11 +36,15 @@ def landmarks(path: pathlib.Path) -> dict:
     from mediapipe.tasks.python import BaseOptions, vision
 
     options = vision.HolisticLandmarkerOptions(
-        base_options=BaseOptions(model_asset_path=str(HOLISTIC)), running_mode=vision.RunningMode.VIDEO
+        base_options=BaseOptions(model_asset_path=str(HOLISTIC)),
+        running_mode=vision.RunningMode.VIDEO,
     )
     cap = cv2.VideoCapture(str(path))
     fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
-    width, height = cap.get(cv2.CAP_PROP_FRAME_WIDTH), cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
+    width, height = (
+        cap.get(cv2.CAP_PROP_FRAME_WIDTH),
+        cap.get(cv2.CAP_PROP_FRAME_HEIGHT),
+    )
     pose, left, right, has_pose, has_left, has_right, times = [], [], [], [], [], [], []
     with vision.HolisticLandmarker.create_from_options(options) as model:
         i = 0
@@ -48,30 +53,64 @@ def landmarks(path: pathlib.Path) -> dict:
             if not ok:
                 break
             ms = int(i * 1000 / fps)
-            r = model.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)), ms)
-            pts = lambda ps, n: np.array([(p.x, p.y) for p in ps], np.float32) if ps else np.zeros((n, 2), np.float32)
-            pose.append(pts(r.pose_landmarks, 33)), has_pose.append(bool(r.pose_landmarks))
-            left.append(pts(r.left_hand_landmarks, 21)), has_left.append(bool(r.left_hand_landmarks))
-            right.append(pts(r.right_hand_landmarks, 21)), has_right.append(bool(r.right_hand_landmarks))
+            r = model.detect_for_video(
+                mp.Image(
+                    image_format=mp.ImageFormat.SRGB,
+                    data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB),
+                ),
+                ms,
+            )
+            pts = lambda ps, n: (
+                np.array([(p.x, p.y) for p in ps], np.float32)
+                if ps
+                else np.zeros((n, 2), np.float32)
+            )
+            (
+                pose.append(pts(r.pose_landmarks, 33)),
+                has_pose.append(bool(r.pose_landmarks)),
+            )
+            (
+                left.append(pts(r.left_hand_landmarks, 21)),
+                has_left.append(bool(r.left_hand_landmarks)),
+            )
+            (
+                right.append(pts(r.right_hand_landmarks, 21)),
+                has_right.append(bool(r.right_hand_landmarks)),
+            )
             times.append(ms)
             i += 1
     cap.release()
     return {
-        "fps": fps, "aspect": width / height, "pose": pose, "left": left, "right": right,
-        "has_pose": has_pose, "has_left": has_left, "has_right": has_right, "times": times,
+        "fps": fps,
+        "aspect": width / height,
+        "pose": pose,
+        "left": left,
+        "right": right,
+        "has_pose": has_pose,
+        "has_left": has_left,
+        "has_right": has_right,
+        "times": times,
     }
 
 
 def moved(prev, cur) -> bool:
     """The app's `moving()`: a hand faster than STILL_SPEED frame-widths a second, or one that just appeared."""
-    seconds = 1 / 30 if prev is None or cur["t"] <= prev["t"] else (cur["t"] - prev["t"]) / 1000
+    seconds = (
+        1 / 30
+        if prev is None or cur["t"] <= prev["t"]
+        else (cur["t"] - prev["t"]) / 1000
+    )
     for key in ("left", "right"):
         b, a = cur[key], None if prev is None else prev[key]
         if b is None:
             continue
         if a is None:
             return True
-        if float(np.linalg.norm(np.asarray(b) - np.asarray(a), axis=1).mean()) / seconds > STILL_SPEED:
+        if (
+            float(np.linalg.norm(np.asarray(b) - np.asarray(a), axis=1).mean())
+            / seconds
+            > STILL_SPEED
+        ):
             return True
     return False
 
@@ -84,7 +123,9 @@ def dropping_to_rest(clip: dict, a: int, b: int) -> bool:
         return False
     end = clip["pose"][b]
     aspect = clip["aspect"] or 1.0
-    width = float(np.linalg.norm([end[11][0] - end[12][0], (end[11][1] - end[12][1]) / aspect]))
+    width = float(
+        np.linalg.norm([end[11][0] - end[12][0], (end[11][1] - end[12][1]) / aspect])
+    )
     if width < 1e-3:
         return False
     shoulder_y = (end[11][1] + end[12][1]) / 2
@@ -103,17 +144,22 @@ def dropping_to_rest(clip: dict, a: int, b: int) -> bool:
 def segment(clip: dict) -> list[tuple[int, int]]:
     """The app's SignCapture over a finished clip: boundaries are (first, last) frame indices of each sign."""
     frames = [
-        {"t": clip["times"][i],
-         "left": clip["left"][i] if clip["has_left"][i] else None,
-         "right": clip["right"][i] if clip["has_right"][i] else None}
+        {
+            "t": clip["times"][i],
+            "left": clip["left"][i] if clip["has_left"][i] else None,
+            "right": clip["right"][i] if clip["has_right"][i] else None,
+        }
         for i in range(len(clip["times"]))
     ]
     out, start, last_active, active = [], -1, -1, 0
 
     def close() -> None:
         nonlocal start, active
-        if frames[last_active]["t"] - frames[start]["t"] >= MIN_MS and active >= MIN_ACTIVE_FRAMES \
-                and not dropping_to_rest(clip, start, last_active):
+        if (
+            frames[last_active]["t"] - frames[start]["t"] >= MIN_MS
+            and active >= MIN_ACTIVE_FRAMES
+            and not dropping_to_rest(clip, start, last_active)
+        ):
             out.append((start, last_active))
         start, active = -1, 0
 
@@ -135,10 +181,20 @@ def featurize(clip: dict, a: int, b: int, norm: str) -> np.ndarray | None:
     """One sign as the reader's input: `features.py`, as LandmarkSignReader.kt does it."""
     aspect = clip["aspect"]
     k = np.array([1.0, 1.0 / aspect], np.float32)
-    left, right, pose = clip["left"][a:b + 1] * k, clip["right"][a:b + 1] * k, clip["pose"][a:b + 1] * k
-    hl, hr, hp = clip["has_left"][a:b + 1], clip["has_right"][a:b + 1], clip["has_pose"][a:b + 1]
+    left, right, pose = (
+        clip["left"][a : b + 1] * k,
+        clip["right"][a : b + 1] * k,
+        clip["pose"][a : b + 1] * k,
+    )
+    hl, hr, hp = (
+        clip["has_left"][a : b + 1],
+        clip["has_right"][a : b + 1],
+        clip["has_pose"][a : b + 1],
+    )
     if norm == "hands":
-        present = [h[m] for h, m in ((left, np.array(hl)), (right, np.array(hr))) if m.any()]
+        present = [
+            h[m] for h, m in ((left, np.array(hl)), (right, np.array(hr))) if m.any()
+        ]
         if not present:
             return None
         pts = np.concatenate(present)
@@ -198,8 +254,16 @@ def main(argv: list[str]) -> None:
         f = d / "labels.json"
         if f.is_file():
             labels.update(json.loads(f.read_text(encoding="utf-8")))
-    words = {w: e for e in json.loads((CONTENT / "words.json").read_text(encoding="utf-8"))["words"] for w in e["w"]}
-    sign_words = json.loads((CONTENT / "sign_words.json").read_text(encoding="utf-8"))["words"]
+    words = {
+        w: e
+        for e in json.loads((CONTENT / "words.json").read_text(encoding="utf-8"))[
+            "words"
+        ]
+        for w in e["w"]
+    }
+    sign_words = json.loads((CONTENT / "sign_words.json").read_text(encoding="utf-8"))[
+        "words"
+    ]
     models = {name: reader(name) for name in ("sign_reader", "isl_spell")}
 
     scored = hits1 = hits3 = 0
@@ -214,7 +278,9 @@ def main(argv: list[str]) -> None:
             best = {}
             for name, norm in (("sign_reader", "arm"), ("isl_spell", "hands")):
                 spec, logits = models[name]
-                x = featurize(clip, a, b, spec.get("norm", norm) if name == "isl_spell" else norm)
+                x = featurize(
+                    clip, a, b, spec.get("norm", norm) if name == "isl_spell" else norm
+                )
                 if x is None:
                     continue
                 p = logits(x[None].astype(np.float64))[0]
@@ -223,7 +289,9 @@ def main(argv: list[str]) -> None:
             word = best.get("sign_reader", [])
             spell = best.get("isl_spell", [])
             # The app's gate: a letter or digit wins only at SPELL_ODDS the word reader's top score.
-            take_spell = spell and spell[0][1] >= SPELL_ODDS * (word[0][1] if word else 0.0)
+            take_spell = spell and spell[0][1] >= SPELL_ODDS * (
+                word[0][1] if word else 0.0
+            )
             top = (spell if take_spell else word) or [("?", 0.0)]
             read = top[0][0]
             if take_spell or not word:
@@ -237,13 +305,21 @@ def main(argv: list[str]) -> None:
         scored += 1
         top3 = [label for _, top in reads for label, _ in top]
         top3 += [sign_words.get(label, label) for label in top3]
-        hit1 = len(names) == 1 and (names[0] == want or sign_words.get(names[0]) == want)
+        hit1 = len(names) == 1 and (
+            names[0] == want or sign_words.get(names[0]) == want
+        )
         hits1 += hit1
         hits3 += bool(top3) and want in top3
-        print(f"{path.name}: want {want!r}, {len(cuts)} sign(s) -> {shown}{'' if hit1 else '   MISS'}"
-              + (f"   top3 {top3[:3]}" if not hit1 or len(top3) > 1 else ""), flush=True)
+        print(
+            f"{path.name}: want {want!r}, {len(cuts)} sign(s) -> {shown}{'' if hit1 else '   MISS'}"
+            + (f"   top3 {top3[:3]}" if not hit1 or len(top3) > 1 else ""),
+            flush=True,
+        )
     if scored:
-        print(f"\nscored {scored} clip(s): top-1 {hits1 / scored:.3f}, top-3 {hits3 / scored:.3f}", flush=True)
+        print(
+            f"\nscored {scored} clip(s): top-1 {hits1 / scored:.3f}, top-3 {hits3 / scored:.3f}",
+            flush=True,
+        )
         print("(shipped models, signs cut the way the app cuts them)", flush=True)
 
 

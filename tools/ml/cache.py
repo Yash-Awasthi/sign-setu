@@ -4,6 +4,7 @@ workers share the OS page cache instead of each unpickling a copy, plus index.cs
     python cache.py build OUT SOURCE.pkl [...] [--limit N]      pickled sample lists (train.py schema)
     python cache.py check OUT [--workers 4]                     one epoch through a DataLoader, peak RAM of the tree
 """
+
 import hashlib
 import json
 import pathlib
@@ -26,10 +27,21 @@ def raw_frames(s):
     n = len(s["pose"])
     face = s.get("face", np.zeros((n, FACE, 2), np.float32))
     has_face = s.get("has_face", np.zeros(n, bool))
-    return from_cache_frame(s["left"], s["right"], s["pose"], face, s["has_left"], s["has_right"], s["has_pose"], has_face)
+    return from_cache_frame(
+        s["left"],
+        s["right"],
+        s["pose"],
+        face,
+        s["has_left"],
+        s["has_right"],
+        s["has_pose"],
+        has_face,
+    )
 
 
-def build(out: pathlib.Path, samples, meta_keys=("label", "split", "signer", "source", "clip")):
+def build(
+    out: pathlib.Path, samples, meta_keys=("label", "split", "signer", "source", "clip")
+):
     """samples: iterable of dicts with per-part arrays; written in two passes so only one clip is in memory at a time."""
     out.mkdir(parents=True, exist_ok=True)
     samples = list(samples)
@@ -38,9 +50,15 @@ def build(out: pathlib.Path, samples, meta_keys=("label", "split", "signer", "so
     rows, at = [], 0
     for s in samples:
         x = raw_frames(s)
-        arr[at:at + len(x)] = x
-        rows.append({"start": at, "length": len(x), "aspect": float(s.get("aspect", 848 / 480)),
-                     **{k: s.get(k, "") for k in meta_keys}})
+        arr[at : at + len(x)] = x
+        rows.append(
+            {
+                "start": at,
+                "length": len(x),
+                "aspect": float(s.get("aspect", 848 / 480)),
+                **{k: s.get(k, "") for k in meta_keys},
+            }
+        )
         at += len(x)
     arr.flush()
     del arr
@@ -51,9 +69,17 @@ def build(out: pathlib.Path, samples, meta_keys=("label", "split", "signer", "so
         while b := f.read(1 << 24):
             h.update(b)
     reg = json.loads(REGISTRY.read_text()) if REGISTRY.exists() else {}
-    reg[str(out)] = {"sha256": h.hexdigest(), "clips": len(rows), "frames": total, "date": time.strftime("%Y-%m-%d")}
+    reg[str(out)] = {
+        "sha256": h.hexdigest(),
+        "clips": len(rows),
+        "frames": total,
+        "date": time.strftime("%Y-%m-%d"),
+    }
     REGISTRY.write_text(json.dumps(reg, indent=1) + "\n", encoding="utf-8")
-    print(f"cache {out}: {len(rows)} clips, {total} frames, {total * RAW * 4 / 2**30:.2f} GB", flush=True)
+    print(
+        f"cache {out}: {len(rows)} clips, {total} frames, {total * RAW * 4 / 2**30:.2f} GB",
+        flush=True,
+    )
 
 
 def frames_of(root, index):
@@ -61,7 +87,10 @@ def frames_of(root, index):
     if "cache" not in index:
         raw = np.load(pathlib.Path(root) / "raw.npy", mmap_mode="r")
         return lambda r: raw
-    maps = {c: np.load(pathlib.Path(c) / "raw.npy", mmap_mode="r") for c in index["cache"].unique()}
+    maps = {
+        c: np.load(pathlib.Path(c) / "raw.npy", mmap_mode="r")
+        for c in index["cache"].unique()
+    }
     col = index["cache"].to_numpy()
     return lambda r: maps[col[r]]
 
@@ -91,16 +120,25 @@ class Clips(torch.utils.data.Dataset):
         if self.train and n > 4:
             rng = np.random.default_rng()
             lo, hi = rng.integers(0, n * 15 // 100 + 1, 2)
-            idx = idx[lo:n - hi]
+            idx = idx[lo : n - hi]
             # Slow-down and speed-up: resample to 0.8 to 1.2 times as many frames with drops and repeats.
-            idx = np.sort(rng.choice(idx, max(2, int(len(idx) * rng.uniform(0.8, 1.2))), replace=True))
+            idx = np.sort(
+                rng.choice(
+                    idx, max(2, int(len(idx) * rng.uniform(0.8, 1.2))), replace=True
+                )
+            )
         pick = idx[resample_index(len(idx), self.t)]
-        return torch.from_numpy(np.ascontiguousarray(self.raw(r)[a + pick])), self.aspect[r], int(r)
+        return (
+            torch.from_numpy(np.ascontiguousarray(self.raw(r)[a + pick])),
+            self.aspect[r],
+            int(r),
+        )
 
 
 def check(out: pathlib.Path, workers=4):
     import psutil
     from models import ConvTransformer
+
     me = psutil.Process()
     peak = [0.0]
     stop = threading.Event()
@@ -118,27 +156,35 @@ def check(out: pathlib.Path, workers=4):
 
     threading.Thread(target=watch, daemon=True).start()
     ds = Clips(out)
-    dl = torch.utils.data.DataLoader(ds, batch_size=64, shuffle=True, num_workers=workers, persistent_workers=False)
+    dl = torch.utils.data.DataLoader(
+        ds, batch_size=64, shuffle=True, num_workers=workers, persistent_workers=False
+    )
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = ConvTransformer(classes=400).to(dev)
     opt = torch.optim.AdamW(model.parameters(), 1e-3)
     t0, n = time.time(), 0
     for x, aspect, r in dl:
         y = torch.randint(0, 400, (len(x),), device=dev)
-        loss = torch.nn.functional.cross_entropy(model(x.to(dev), aspect[:, None].to(dev)), y)
+        loss = torch.nn.functional.cross_entropy(
+            model(x.to(dev), aspect[:, None].to(dev)), y
+        )
         opt.zero_grad()
         loss.backward()
         opt.step()
         n += len(x)
     stop.set()
     ok = peak[0] < 12
-    print(f"CHECK {n} clips, {workers} workers, {time.time() - t0:.0f} s, peak RAM {peak[0]:.2f} GB: "
-          f"{'PASS' if ok else 'FAIL'}", flush=True)
+    print(
+        f"CHECK {n} clips, {workers} workers, {time.time() - t0:.0f} s, peak RAM {peak[0]:.2f} GB: "
+        f"{'PASS' if ok else 'FAIL'}",
+        flush=True,
+    )
     return ok
 
 
 if __name__ == "__main__":
     import pickle
+
     cmd, out = sys.argv[1], pathlib.Path(sys.argv[2])
     if cmd == "build":
         rest = sys.argv[3:]
