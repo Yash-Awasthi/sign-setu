@@ -1,10 +1,12 @@
 package app.signsetu.ui.session
 
+import app.signsetu.ui.components.InkStatusBar
+import app.signsetu.ui.components.SegmentedTabs
+import androidx.compose.material3.ButtonDefaults
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import app.signsetu.assistant.Suggestion
 import app.signsetu.assistant.Assistant
-import android.app.Activity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -59,7 +61,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,7 +70,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.core.view.WindowCompat
 import app.signsetu.R
 import androidx.compose.runtime.mutableIntStateOf
 import app.signsetu.ui.components.LocalOnlineAssistant
@@ -88,8 +88,6 @@ import app.signsetu.ui.theme.LocalInk
 import app.signsetu.ui.theme.Space
 import kotlinx.coroutines.launch
 import java.io.File
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import app.signsetu.ui.pair.PairedPane
 import app.signsetu.ui.pair.PairedBar
 import android.widget.Toast
@@ -212,14 +210,7 @@ fun OfficerPane(
     val lastStop = ui.events.lastOrNull { it.type == EventType.QUESTION_SHOWN || it.cardId in PauseCards }?.takeIf { it.cardId in PauseCards }
 
     // The ink header needs light status-bar icons; the rest of the app uses dark ones.
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val window = (view.context as? Activity)?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val before = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = false
-        onDispose { before?.let { controller.isAppearanceLightStatusBars = it } }
-    }
+    InkStatusBar()
 
     // Leaving the pane silences a recorded answer; without this the static AudioTrack plays on after the screen.
     DisposableEffect(Unit) { onDispose { WavPlayer.stop() } }
@@ -349,8 +340,11 @@ fun OfficerPane(
                 // The one obvious way to finish: on the surface, no menu to open, at the same level as the icons.
                 Button(
                     onClick = { askEnd = true },
-                    contentPadding = PaddingValues(horizontal = Space.sm),
+                    // The band is the primary colour in most themes, so a primary button would vanish into it.
+                    colors = ButtonDefaults.buttonColors(containerColor = ink.onBand, contentColor = ink.band),
+                    contentPadding = PaddingValues(horizontal = Space.md),
                     modifier = Modifier
+                        .padding(start = Space.xs, end = Space.sm)
                         .heightIn(min = Space.s48)
                         .testTag("officer.end")
                         .semantics { contentDescription = endLabel },
@@ -363,10 +357,11 @@ fun OfficerPane(
         paired?.let { PairedBar(it, ui, content, officerLang) }
         if (signLanguage == SignLanguage.ASL) AslExperimentalBanner()
 
-        PrimaryTabRow(selectedTabIndex = page, containerColor = MaterialTheme.colorScheme.background) {
-            Tab(selected = page == 0, onClick = { page = 0 }, text = { Text(stringResource(R.string.officer_tab_transcribe), style = MaterialTheme.typography.titleSmall) })
-            Tab(selected = page == 1, onClick = { page = 1 }, text = { Text(stringResource(R.string.officer_tab_more), style = MaterialTheme.typography.titleSmall) })
-        }
+        SegmentedTabs(
+            listOf(stringResource(R.string.officer_tab_transcribe), stringResource(R.string.officer_tab_more)),
+            page, onSelect = { page = it },
+            modifier = Modifier.padding(horizontal = Space.lg).padding(top = Space.md, bottom = Space.xs),
+        )
 
         if (page == 1) {
             MorePage(

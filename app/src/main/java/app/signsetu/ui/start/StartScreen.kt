@@ -1,7 +1,14 @@
 package app.signsetu.ui.start
 
+import app.signsetu.ui.components.InkStatusBar
+import app.signsetu.ui.theme.Radius
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import app.signsetu.ui.components.ActionTile
 import android.Manifest
-import android.app.Activity
 import android.widget.Toast
 import app.signsetu.net.BrainClient
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -40,7 +47,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -67,7 +73,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -76,7 +81,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.view.WindowCompat
 import app.signsetu.R
 import app.signsetu.camera.hasCameraPermission
 import app.signsetu.data.content.ContentBundle
@@ -126,13 +130,7 @@ fun StartScreen(
     val ink = LocalInk.current
     val motionOn = LocalMotion.current
     // The ink header needs light status-bar icons in both themes.
-    val barView = LocalView.current
-    DisposableEffect(barView) {
-        val controller = (barView.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, barView) }
-        val before = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = false
-        onDispose { before?.let { controller.isAppearanceLightStatusBars = it } }
-    }
+    InkStatusBar()
     var refresh by remember { mutableIntStateOf(0) }
     val open by produceState<Session?>(null, refresh) { value = repo.openSession() }
     // Kept from the fast load so the greeting does not replay when the full content replaces it.
@@ -161,12 +159,12 @@ fun StartScreen(
         if (cameraWanted && !hasCameraPermission(context)) askCamera.launch(Manifest.permission.CAMERA) else begin(profile)
     }
 
-    val header = RoundedCornerShape(bottomStart = Space.xl, bottomEnd = Space.xl)
+    val header = RoundedCornerShape(bottomStart = Radius.r32, bottomEnd = Radius.r32)
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding()) {
         Surface(color = Color.Transparent, contentColor = ink.onBand, shape = header, shadowElevation = Space.xs, modifier = Modifier.fillMaxWidth()) {
             // On launch the name sits in the middle and settles into place while the character loads, then fades in.
             val intro = remember { Animatable(if (introPlayed || !motionOn) 1f else 0f) }
-            LaunchedEffect(Unit) { introPlayed = true; intro.animateTo(1f, tween(1000, easing = FastOutSlowInEasing)) }
+            LaunchedEffect(Unit) { introPlayed = true; intro.animateTo(1f, tween(400, easing = FastOutSlowInEasing)) }
             var centre by remember { mutableStateOf<Offset?>(null) }
             var resting by remember { mutableStateOf<Offset?>(null) }
             val threeD = app.signsetu.ui.avatar.AvatarRenderer.style.value == app.signsetu.ui.avatar.AvatarStyle.AUTO &&
@@ -174,8 +172,10 @@ fun StartScreen(
             // A kept picture of the 3D character stands in from the first frame; only without one does it fade in.
             val cached = remember { threeD && app.signsetu.ui.avatar.AvatarSnapshots.has(app.signsetu.ui.avatar.AvatarView.Body) }
             var avatarReady by remember { mutableStateOf(cached) }
-            val avatarIn by animateFloatAsState(if (avatarReady) 1f else 0f, motion(tween(500)), label = "avatar")
+            val avatarIn by animateFloatAsState(if (avatarReady) 1f else 0f, motion(tween(250)), label = "avatar")
             Box(Modifier.background(ink.brush).statusBarsPadding().height(Space.s230).fillMaxWidth().clip(RectangleShape).onGloballyPositioned { centre = it.boundsInRoot().center }) {
+                // A soft disc lifts the character off the flat band.
+                Box(Modifier.align(Alignment.BottomCenter).offset(y = Space.s72).requiredSize(Space.s260).background(ink.onBand.copy(alpha = 0.12f), CircleShape))
                 // The drawn character paints on the first frame, so the band is never empty while the model loads.
                 if (threeD && !cached && avatarIn < 0.999f) {
                     FlatAvatar(
@@ -228,28 +228,6 @@ fun StartScreen(
                     }
                     if (content.aslDisabled) Notice(null, stringResource(R.string.start_asl_off), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                     if (rooted) Notice(null, stringResource(R.string.start_rooted), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
-                    onCallInterpreter?.let { call ->
-                        OfficerCard {
-                            Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = call), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                                Icon(Icons.Filled.Call, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Column(Modifier.weight(1f)) {
-                                    Text(stringResource(R.string.officer_call), style = MaterialTheme.typography.titleMedium)
-                                    Text(interpreterSummary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                    onTour?.let { tour ->
-                        OfficerCard {
-                            Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = tour), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-                                Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Column(Modifier.weight(1f)) {
-                                    Text(stringResource(R.string.shell_take_tour), style = MaterialTheme.typography.titleMedium)
-                                    Text(stringResource(R.string.shell_take_tour_summary), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
                     open?.let { session ->
                         ResumeCard(
                             session = session,
@@ -272,6 +250,15 @@ fun StartScreen(
                         } else content.language(lang)?.takeIf { content.subjectText("yes", lang) == null }?.let {
                             Notice(null, stringResource(R.string.start_pictures_only, it.name), MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer)
                         }
+                    }
+                    val tiles = listOfNotNull<@Composable (Modifier) -> Unit>(
+                        onCallInterpreter?.let { call -> { m -> ActionTile(rememberVectorPainter(Icons.Filled.Call), stringResource(R.string.officer_call), onClick = call, modifier = m, summary = interpreterSummary) } },
+                        onTour?.let { tour -> { m -> ActionTile(rememberVectorPainter(Icons.Filled.Info), stringResource(R.string.shell_take_tour), tour, m, stringResource(R.string.shell_take_tour_summary)) } },
+                    )
+                    // Large text needs the full width.
+                    if (LocalDensity.current.fontScale > 1.3f) tiles.forEach { it(Modifier.fillMaxWidth()) }
+                    else if (tiles.isNotEmpty()) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.md)) {
+                        tiles.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
                     }
                     // Below the start card: starting a session is the main job of this screen. A rooted phone lists no history.
                     if (!rooted) SavedSessions(repo, station, onOpen = { id ->

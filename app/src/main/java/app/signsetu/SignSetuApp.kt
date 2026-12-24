@@ -1,5 +1,10 @@
 package app.signsetu
 
+import app.signsetu.data.settings.AppSettings
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.CompletableDeferred
 import app.signsetu.assistant.ModelStore
 import app.signsetu.assistant.Assistant
 import app.signsetu.assistant.OnlineAssistant
@@ -150,6 +155,18 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
     @Volatile private var officerId = ""
     private val deviceKeyId: String? by lazy { DeviceSeal.fingerprint()?.take(16) }
 
+    /** Settings held from process start, so the first frame and a recreated activity do not wait for the disk. */
+    val settingsNow: StateFlow<AppSettings?> = settings.settings.stateIn(scope, SharingStarted.Eagerly, null)
+
+    private val firstScreen = CompletableDeferred<Unit>()
+
+    /** The first real screen has been drawn. */
+    fun screenShown() { firstScreen.complete(Unit) }
+
+    /** Heavy loading waits here so it does not take cores and storage from the first screen. A process that shows no
+     * screen carries on after [FIRST_SCREEN_MS]. */
+    suspend fun awaitFirstScreen() { withTimeoutOrNull(FIRST_SCREEN_MS) { firstScreen.await() } }
+
     private val warmStarted = AtomicBoolean(false)
     private val _warmDone = MutableStateFlow(false)
     /** True once the content bundle, the landmark model and every sign reader finished loading, or failed to. */
@@ -162,6 +179,7 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
         scope.launch(Dispatchers.IO) {
             try {
                 runCatching { content.load() }
+                awaitFirstScreen()
                 runCatching { landmarkTracker?.warm() }
                 runCatching { SignLanguage.entries.forEach { signReader(it) } }
             } finally {
@@ -197,6 +215,7 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
         // A release build records nothing; a queue left by a debug install is discarded rather than sent. Both touch
         // files, so they start off the main thread; plaintext copies and local captures are swept with them.
         scope.launch(Dispatchers.IO) {
+            awaitFirstScreen()
             contributions.restrictToDebug(BuildConfig.DEBUG)
             contributions.kick()
             sweepExports(settings.current().retentionHours)
@@ -464,6 +483,7 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
     }
 
     private companion object {
+        const val FIRST_SCREEN_MS = 4_000L
         const val RELOCK_AFTER_MS = 5 * 60 * 1000L
         const val RELOCK_IN_SESSION_MS = 30 * 60 * 1000L
         const val TAG = "SignSetu"

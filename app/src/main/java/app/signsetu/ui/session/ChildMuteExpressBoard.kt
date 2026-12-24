@@ -1,5 +1,6 @@
 package app.signsetu.ui.session
 
+import androidx.compose.runtime.mutableIntStateOf
 import android.content.Context
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.AnimatedVisibility
@@ -358,7 +359,7 @@ private fun EmojiKeyboard(onPick: (String) -> Unit, modifier: Modifier = Modifie
         listOfNotNull(recent.takeIf { it.isNotEmpty() }?.let { EmojiGroup("Recent", "\uD83D\uDD52", it.map { g -> Emoji(g, g) }) }) + loaded
     }
     if (tabs.isEmpty()) return
-    var tab by rememberSaveable { mutableStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     val index = tab.coerceIn(0, tabs.lastIndex)
     Column(modifier) {
         // Every category on one row, each the same width: nothing is cut off at the edge of the sheet.

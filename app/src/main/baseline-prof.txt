@@ -6,3 +6,6 @@ HSPLandroidx/compose/foundation/**;->**(**)**
 HSPLandroidx/compose/animation/**;->**(**)**
 HSPLandroidx/compose/material3/**;->**(**)**
 HSPLandroidx/navigation3/**;->**(**)**
+HSPLandroidx/datastore/**;->**(**)**
+HSPLkotlinx/serialization/json/**;->**(**)**
+HSPLkotlinx/serialization/internal/**;->**(**)**

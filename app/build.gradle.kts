@@ -73,6 +73,8 @@ android {
             buildConfigField("boolean", "TEST_UNLOCKED", "$testUnlocked")
             // JaCoCo per-package floors (verifyCoverage below) need the unit tests measured.
             enableUnitTestCoverage = true
+            // The assistant and every supported phone are 64-bit; the libraries' 32-bit copies only slow installs.
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         }
         release {
             // A shipped release always blocks screenshots and screen recording; the property only affects debug.

@@ -1,5 +1,6 @@
 package app.signsetu.ui.start
 
+import app.signsetu.ui.components.TonalIcon
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -58,16 +59,17 @@ fun LanguagePicker(
     val text = if (unknown) unknownText else current?.let { "${it.name}  ·  ${it.english}" } ?: selected
     Surface(
         shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(Space.hair, MaterialTheme.colorScheme.outline),
-        modifier = modifier.fillMaxWidth().heightIn(min = Space.s56).clip(MaterialTheme.shapes.medium)
+        modifier = modifier.fillMaxWidth().heightIn(min = Space.s64).clip(MaterialTheme.shapes.medium)
             .clickable(role = Role.Button, onClickLabel = label) { open = true }
             .semantics { label?.let { stateDescription = text } },
     ) {
         Row(Modifier.padding(horizontal = Space.md, vertical = Space.sm), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_translate), contentDescription = null)
+            TonalIcon(painterResource(R.drawable.ic_translate))
             Column(Modifier.weight(1f).padding(horizontal = Space.md)) {
                 label?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
-                Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
         }

@@ -280,6 +280,10 @@ class ContentRepository(private val open: (String) -> InputStream) {
         return allDone.await()
     }
 
+    /** What is already in memory, for a first frame that need not wait for a coroutine. */
+    val loadedNow: ContentBundle? get() = bundle
+    val homeNow: ContentBundle? get() = bundle ?: fast
+
     /** Everything the start screen draws: languages, the greeting and the notices. A session waits for [load]. */
     suspend fun loadHome(): ContentBundle {
         fast?.let { return it }

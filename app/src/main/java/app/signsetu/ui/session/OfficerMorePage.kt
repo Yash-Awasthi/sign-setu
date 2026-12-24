@@ -1,5 +1,7 @@
 package app.signsetu.ui.session
 
+import app.signsetu.ui.theme.StageLight
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.foundation.border
 import app.signsetu.assistant.Suggestion
 import androidx.compose.foundation.BorderStroke
@@ -123,24 +125,41 @@ internal fun MorePage(
             FlowRow(
                 Modifier.fillMaxWidth().padding(horizontal = Space.lg),
                 horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                verticalArrangement = Arrangement.spacedBy(Space.xs),
+                verticalArrangement = Arrangement.spacedBy(Space.sm),
+                maxItemsInEachRow = if (wide) 1 else 2,
             ) {
                 groups.forEach { g ->
                     val label = g.label.get(officerLang) ?: g.id
                     key(g.id) {
+                        val card = remember(content, g.id, ui.session.role, ui.session.profile, ui.juvenile) {
+                            content.questionsIn(g.id, ui.session.role, ui.session.profile, ui.juvenile).firstNotNullOfOrNull { it.cards.firstOrNull() }
+                        }
                         Surface(
-                            shape = RoundedCornerShape(Radius.r20),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            modifier = Modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(Radius.r20)).clickable(role = Role.Button) { query = label },
+                            onClick = { query = label },
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            border = BorderStroke(Space.hair, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.weight(1f).heightIn(min = Space.s64),
                         ) {
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.padding(horizontal = Space.s14, vertical = Space.sm),
-                            )
+                            Row(Modifier.padding(Space.sm), verticalAlignment = Alignment.CenterVertically) {
+                                Surface(shape = RoundedCornerShape(Radius.r10), color = PictureWell, contentColor = StageLight.onBubble, modifier = Modifier.size(Space.s40)) {
+                                    // Until unlocked, a sensitive topic shows a lock rather than its picture.
+                                    if (g.sensitive && !ui.sensitiveUnlocked) Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.padding(Space.s10))
+                                    else card?.let { CardImage(it, Modifier.padding(Space.xs)) }
+                                }
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(start = Space.sm),
+                                )
+                            }
                         }
                     }
                 }
+                // An odd last tile keeps its half of the row.
+                if (!wide && groups.size % 2 == 1) Spacer(Modifier.weight(1f))
             }
         }
         val words = query.trim().lowercase().split(' ').filter { it.isNotEmpty() }

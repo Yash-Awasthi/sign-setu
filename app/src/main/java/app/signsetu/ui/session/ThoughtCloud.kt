@@ -14,8 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import app.signsetu.ui.theme.Radius
+import app.signsetu.ui.theme.Space
+import app.signsetu.ui.theme.TypeSize
 
 /** Typed text split into its words and the emoji typed among them, each emoji sequence kept whole. */
 internal data class EmojiSplit(val text: String, val emoji: List<String>)
@@ -59,14 +60,14 @@ internal fun ThoughtCloud(emoji: List<String>, modifier: Modifier = Modifier) {
     Column(modifier.testTag("stage.thought"), horizontalAlignment = Alignment.Start) {
         Box(
             Modifier
-                .shadow(6.dp, RoundedCornerShape(28.dp))
-                .background(Color.White, RoundedCornerShape(28.dp))
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .shadow(Space.s6, RoundedCornerShape(Radius.r28))
+                .background(Color.White, RoundedCornerShape(Radius.r28))
+                .padding(horizontal = Space.s14, vertical = Space.sm),
         ) {
-            Text(emoji.take(MAX_THOUGHT).joinToString(" "), fontSize = 38.sp, maxLines = 1)
+            Text(emoji.take(MAX_THOUGHT).joinToString(" "), fontSize = TypeSize.s38, maxLines = 1)
         }
-        Box(Modifier.padding(start = 10.dp, top = 4.dp).size(14.dp).background(Color.White, CircleShape))
-        Box(Modifier.padding(top = 3.dp).size(8.dp).background(Color.White, CircleShape))
+        Box(Modifier.padding(start = Space.s10, top = Space.xs).size(Space.s14).background(Color.White, CircleShape))
+        Box(Modifier.padding(top = Space.s3).size(Space.sm).background(Color.White, CircleShape))
     }
 }
 

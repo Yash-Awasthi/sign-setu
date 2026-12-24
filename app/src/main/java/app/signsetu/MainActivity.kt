@@ -24,8 +24,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // The system splash fades into the first screen instead of cutting to it.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setOnExitAnimationListener { splash ->
-            splash.iconView?.animate()?.scaleX(0.85f)?.scaleY(0.85f)?.setDuration(300)?.start()
-            splash.animate().alpha(0f).setDuration(300).withEndAction { splash.remove() }.start()
+            splash.iconView?.animate()?.scaleX(0.85f)?.scaleY(0.85f)?.setDuration(120)?.start()
+            splash.animate().alpha(0f).setDuration(120).withEndAction { splash.remove() }.start()
         }
         val container = (application as SignSetuApp).container
         setContent { AppRoot(container) }

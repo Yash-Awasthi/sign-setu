@@ -1,5 +1,10 @@
 package app.signsetu.ui.settings
 
+import app.signsetu.ui.components.TonalIcon
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.ListItemDefaults
@@ -41,8 +46,11 @@ internal fun appName(app: InterpreterApp) = when (app) {
 }
 
 @Composable
-internal fun Group(@StringRes title: Int, content: @Composable ColumnScope.() -> Unit) {
-    SectionLabel(stringResource(title), Modifier.padding(start = Space.xxl, end = Space.lg, top = Space.xl, bottom = Space.sm))
+internal fun Group(@StringRes title: Int, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
+    Row(Modifier.padding(start = Space.xl, end = Space.lg, top = Space.xl, bottom = Space.sm), verticalAlignment = Alignment.CenterVertically) {
+        TonalIcon(rememberVectorPainter(icon), size = Space.xxl)
+        SectionLabel(stringResource(title), Modifier.padding(start = Space.s10))
+    }
     OfficerCard(Modifier.padding(horizontal = Space.lg), padding = Space.none) {
         val divider = MaterialTheme.colorScheme.outlineVariant
         // Opaque items 1 dp apart over a line drawn from 16 dp: inset dividers without one per call site.

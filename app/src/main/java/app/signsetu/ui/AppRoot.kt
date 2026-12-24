@@ -103,10 +103,10 @@ private fun noticeText(context: Context, n: Notice) = context.getString(when (n)
 @Composable
 fun AppRoot(container: AppContainer) {
     val repo by container.sessions.collectAsStateWithLifecycle()
-    val content by produceState<ContentBundle?>(null) { value = container.content.load() }
+    val content by produceState(container.content.loadedNow) { value = container.content.load() }
     // The home needs languages and the greeting, not the sign bundle: it paints while the rest is parsed.
-    val fastContent by produceState<ContentBundle?>(null) { value = container.content.loadHome() }
-    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
+    val fastContent by produceState(container.content.homeNow) { value = container.content.loadHome() }
+    val settings by container.settingsNow.collectAsStateWithLifecycle()
     val link by container.link.collectAsStateWithLifecycle()
     LaunchedEffect(settings?.avatarStyle) {
         app.signsetu.ui.avatar.AvatarRenderer.style.value = settings?.avatarStyle
@@ -116,11 +116,14 @@ fun AppRoot(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val activity = LocalActivity.current
-    LaunchedEffect(Unit) {
-        androidx.compose.runtime.withFrameNanos { }
-        // Constructing the WebView blocks the main thread for a second, so it waits for one more frame: the home's
-        // character then takes this warm view instead of building its own.
-        androidx.compose.runtime.withFrameNanos { }
+    // Something other than the skeleton can be drawn.
+    val drawable = settings?.let { !it.firstRunDone || repo == null || content != null || fastContent != null } == true
+    androidx.activity.compose.ReportDrawnWhen { drawable }
+    LaunchedEffect(drawable) {
+        if (!drawable) return@LaunchedEffect
+        // Constructing the WebView holds the main thread, so it waits until the screen is up and its code is loaded.
+        app.signsetu.ui.avatar.AvatarViews.awaitCalm(context)
+        container.screenShown()
         if (app.signsetu.ui.avatar.AvatarRenderer.style.value == app.signsetu.ui.avatar.AvatarStyle.AUTO) {
             app.signsetu.ui.avatar.AvatarViews.prewarm(context)
         }
@@ -249,10 +252,10 @@ private fun Navigation(repo: SessionRepository, content: ContentBundle?, fast: C
     val interpreterName = stringResource(if (settings.interpreterApp == InterpreterApp.SANDES) R.string.settings_sandes else R.string.settings_whatsapp)
     val onSecondScreen = { pairing = true }.takeIf { container.pairTransport != null }
     // Each reads and hashes model files, so none is built on the main thread; null until ready, as with no model.
-    val tracker by produceState<LandmarkTracker?>(null) { value = withContext(Dispatchers.IO) { container.landmarkTracker } }
-    val reader by produceState<SignReader?>(null) { value = withContext(Dispatchers.IO) { container.signReader } }
+    val tracker by produceState<LandmarkTracker?>(null) { value = withContext(Dispatchers.IO) { container.awaitFirstScreen(); container.landmarkTracker } }
+    val reader by produceState<SignReader?>(null) { value = withContext(Dispatchers.IO) { container.awaitFirstScreen(); container.signReader } }
     // Loads the assistant's native library off the main thread, before Settings asks whether it runs here.
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { container.models.state() } }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { container.awaitFirstScreen(); container.models.state() } }
     if (pairing) SecondScreenSheet(container, onDismiss = { pairing = false })
     val station by container.brain.state.collectAsStateWithLifecycle()
     val motionOn = LocalMotion.current

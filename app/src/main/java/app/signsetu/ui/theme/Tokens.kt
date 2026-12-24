@@ -103,6 +103,7 @@ object TypeSize {
     val s26 = 26.sp
     val s28 = 28.sp
     val s34 = 34.sp
+    val s38 = 38.sp
     val s40 = 40.sp
     val s44 = 44.sp
     val s48 = 48.sp

@@ -48,7 +48,10 @@ internal val StageScheme = lightColorScheme(
 data class InkColors(
     val onBand: Color, val onBandMuted: Color,
     val brush: Brush,
-)
+) {
+    /** The band's own colour, for text on a control that is filled with [onBand]. */
+    val band: Color get() = (brush as? SolidColor)?.value ?: Color.Black
+}
 
 
 /** The subject stage: a warm, calm room for the character. Stays warm at night, only dimmer. */

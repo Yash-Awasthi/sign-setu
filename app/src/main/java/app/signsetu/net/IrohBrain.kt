@@ -1,5 +1,9 @@
 package app.signsetu.net
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
 import android.content.Context
 import computer.iroh.BiStream
 import computer.iroh.Connection
@@ -51,16 +55,18 @@ object IrohBrain {
     private val slot = LinkSlot<Connection, Endpoint>()
     @Volatile private var vault: TokenVault? = null
     private var key: ByteArray? = null
-    @Volatile private var installed = false
+    @Volatile private var installing: Job? = null
 
     /** Once per process, before the first call: iroh reads network state through the app's context. */
     @Synchronized
     fun init(context: Context) {
-        if (installed) return
-        runCatching { computer.iroh.IrohAndroid.installAndroidContext(context.applicationContext) }
-            .onFailure { lastError = "android context: ${it::class.java.simpleName}" }
+        if (installing != null) return
         vault = KeystoreVault(context.applicationContext, "iroh.bin", "signsetu.iroh.key")
-        installed = true
+        // Loads a 12 MB native library, so never on the main thread at launch; [use] and [phoneId] wait for it.
+        installing = CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching { computer.iroh.IrohAndroid.installAndroidContext(context.applicationContext) }
+                .onFailure { lastError = "android context: ${it::class.java.simpleName}" }
+        }
     }
 
     /** Why the latest call failed, as the exception's type and a sentence of this app's ([failureNotice]); null after
@@ -139,6 +145,7 @@ object IrohBrain {
     /** This phone's iroh endpoint ID, the same across launches: what a relay's `[access]` allowlist names
      * (docs/16-relay.md). Null when iroh cannot load on this device. */
     suspend fun phoneId(): String? = withContext(Dispatchers.IO) {
+        installing?.join()
         lock.withLock { runCatching { SecretKey.fromBytes(key()).public().toString() }.getOrNull() }
     }
 
@@ -151,7 +158,7 @@ object IrohBrain {
 
     /** Forgets this phone's station identity for good: the wrapped key file, the cached bytes and the endpoint dialled
      * with them. The next call makes a fresh identity, so a wiped phone is a stranger to the station. Part of Clear all
-     * data; [installed] and the Android context stay, so iroh keeps working. */
+     * data; the Android context stays, so iroh keeps working. */
     suspend fun forget() = withContext(NonCancellable) {
         val gone = lock.withLock {
             vault?.clear()
@@ -180,6 +187,7 @@ object IrohBrain {
     /** The connection to use for [ticket]: the station's own while this ticket names it and it is alive, else one
      * dialled afresh and marked pending, so pairing a wrong ticket never unseats the station that is answering. */
     private suspend fun use(ticket: String): LinkSlot.Dial<Connection, Endpoint> = lock.withLock {
+        installing?.join()
         val t = ticket.trim()
         slot.kept(t) { it.closeReason() == null }?.let { return@withLock LinkSlot.Dial(it) }
         val named = EndpointTicket.fromString(t).endpointAddr()

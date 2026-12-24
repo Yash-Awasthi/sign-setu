@@ -1,5 +1,15 @@
 package app.signsetu.ui.settings
 
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.runtime.remember
 import app.signsetu.ui.components.OfficerAuth
 import app.signsetu.assistant.ModelStore
@@ -114,35 +124,35 @@ fun SettingsScreen(store: SettingsStore, models: ModelStore, sentenceModel: Mode
                 .navigationBarsPadding(),
         ) {
             onHelp?.let { help ->
-                Group(R.string.shell_help_group) {
+                Group(R.string.shell_help_group, Icons.Filled.Info) {
                     Item(stringResource(R.string.shell_help_title), stringResource(R.string.shell_help_summary), onClick = help)
                 }
             }
-            Group(R.string.practice_title) {
+            Group(R.string.practice_title, Icons.Filled.PlayArrow) {
                 Item(stringResource(R.string.practice_title), stringResource(R.string.practice_settings_summary), onClick = onPractice)
                 onSignToType?.let { Item(stringResource(R.string.sign_to_type), stringResource(R.string.sign_to_type_summary), onClick = it) }
                 onRecordSigns?.let { Item(stringResource(R.string.record_title), stringResource(R.string.record_settings_summary), onClick = it) }
             }
-            Group(R.string.settings_interpreter) {
+            Group(R.string.settings_interpreter, Icons.Filled.Call) {
                 Item(stringResource(R.string.settings_interpreter_app), stringResource(appName(s.interpreterApp))) { dialog = Dialog.APP }
                 if (s.interpreterApp != InterpreterApp.NONE) {
                     Item(stringResource(R.string.settings_interpreter_contact), s.interpreterContact.ifBlank { notSet }) { dialog = Dialog.CONTACT }
                     onCallInterpreter?.let { call -> Item(stringResource(R.string.settings_interpreter_test), stringResource(R.string.settings_interpreter_test_summary), onClick = call) }
                 }
             }
-            Group(R.string.settings_security) {
+            Group(R.string.settings_security, Icons.Filled.Lock) {
                 // Turning a protection off needs the officer, so a subject holding the phone cannot.
                 val guard = { on: Boolean, set: suspend (Boolean) -> Any -> if (on) scope.launch { set(true) } else OfficerAuth.confirm(activity, { scope.launch { set(false) } }, force = true) }
                 SwitchItem(R.string.settings_pin_app, R.string.settings_pin_app_summary, s.pinApp) { guard(it, store::setPinApp) }
                 SwitchItem(R.string.settings_block_screenshots, R.string.settings_block_screenshots_summary, s.blockScreenshots) { guard(it, store::setBlockScreenshots) }
                 SwitchItem(R.string.settings_app_lock, R.string.settings_app_lock_summary, s.appLock) { guard(it, store::setAppLock) }
             }
-            Group(R.string.settings_access) {
+            Group(R.string.settings_access, Icons.Filled.Person) {
                 SwitchAccess.entries.forEach { mode ->
                     ChoiceItem(switchName(mode), switchSummary(mode), s.switchAccess == mode) { scope.launch { store.setSwitchAccess(mode) } }
                 }
             }
-            Group(R.string.settings_stage) {
+            Group(R.string.settings_stage, Icons.Filled.Face) {
                 SwitchItem(R.string.settings_camera, R.string.settings_camera_summary, s.cameraEnabled) { on -> scope.launch { store.setCameraEnabled(on) } }
                 SpeedItem(s.gestureSpeed) { v -> scope.launch { store.setGestureSpeed(v) } }
                 SwitchItem(R.string.settings_isl_reorder, if (s.islReorder) R.string.settings_isl_reorder_on else R.string.settings_isl_reorder_off, s.islReorder) { on -> scope.launch { store.setIslReorder(on) } }
@@ -153,7 +163,7 @@ fun SettingsScreen(store: SettingsStore, models: ModelStore, sentenceModel: Mode
                     SwitchItem(R.string.settings_character_rive, R.string.settings_character_rive_summary, s.avatarStyle == "RIVE") { on -> scope.launch { store.setAvatarStyle(if (on) "RIVE" else "AUTO") } }
                 }
             }
-            Group(R.string.settings_online) {
+            Group(R.string.settings_online, Icons.Filled.Share) {
                 if (available) ListItem(
                     headlineContent = { Text(stringResource(if (viaGateway) R.string.settings_online_assistant else R.string.settings_online_assistant_direct)) },
                     supportingContent = { Text(stringResource(if (viaGateway) R.string.settings_online_assistant_summary else R.string.settings_online_assistant_summary_direct)) },
@@ -175,11 +185,11 @@ fun SettingsScreen(store: SettingsStore, models: ModelStore, sentenceModel: Mode
                     BrainItems(b, s.stationOff, onOff = { off -> scope.launch { store.setStationOff(off) } }, onLink = { on -> b.setOn(on); scope.launch { store.setStationLink(on) } })
                 }
             }
-            Group(R.string.settings_offline) {
+            Group(R.string.settings_offline, Icons.Filled.Build) {
                 ModelImport(models, ModelLabels.ASSISTANT)
                 ModelImport(sentenceModel, ModelLabels.SENTENCE)
             }
-            Group(R.string.settings_records) {
+            Group(R.string.settings_records, Icons.Filled.DateRange) {
                 Item(
                     stringResource(R.string.settings_retention),
                     if (s.retentionHours == 0) stringResource(R.string.settings_keep) else pluralStringResource(R.plurals.settings_hours, s.retentionHours, s.retentionHours),
@@ -191,7 +201,7 @@ fun SettingsScreen(store: SettingsStore, models: ModelStore, sentenceModel: Mode
                     dialog = Dialog.CLEAR
                 }
             }
-            Group(R.string.settings_about) {
+            Group(R.string.settings_about, Icons.Filled.Settings) {
                 Item(stringResource(R.string.settings_theme), "${stringResource(themeName(s.themeMode))} · ${stringResource(colorName(s.colorTheme))}", onClick = onAppearance)
                 Item(stringResource(R.string.settings_app_language), stringResource(languageName(OfficerLocale.get(context)))) { dialog = Dialog.LANGUAGE }
                 Item(stringResource(R.string.settings_licences), stringResource(R.string.settings_licences_summary)) { dialog = Dialog.LICENCES }

@@ -1,5 +1,8 @@
 package app.signsetu.ui.start
 
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import app.signsetu.ui.components.TonalIcon
+import app.signsetu.ui.components.OfficerCard
 import android.app.Activity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,18 +100,20 @@ fun FirstRunScreen(gestures: Map<String, Gesture>, onDone: () -> Unit, onTour: (
                     )
                 }
             }
-            Point(Icons.Filled.Info, stringResource(R.string.intro_aid_title), stringResource(R.string.intro_aid_body))
-            Point(Icons.Filled.Lock, stringResource(R.string.intro_private_title))
-            Point(Icons.Filled.Delete, stringResource(R.string.intro_delete_title))
+            OfficerCard {
+                Point(Icons.Filled.Info, stringResource(R.string.intro_aid_title), stringResource(R.string.intro_aid_body))
+                Point(Icons.Filled.Lock, stringResource(R.string.intro_private_title))
+                Point(Icons.Filled.Delete, stringResource(R.string.intro_delete_title))
+            }
         }
     }
 }
 
 @Composable
 private fun Point(icon: ImageVector, title: String, body: String? = null) {
-    Row(horizontalArrangement = Arrangement.spacedBy(Space.md)) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = Space.xs).size(Space.xl))
-        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Space.md), verticalAlignment = if (body == null) Alignment.CenterVertically else Alignment.Top) {
+        TonalIcon(rememberVectorPainter(icon))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             body?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }

@@ -1,5 +1,10 @@
 package app.signsetu.ui.avatar
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.withFrameNanos
+import android.webkit.WebSettings
 import android.annotation.SuppressLint
 import android.content.ComponentCallbacks2
 import android.content.Context
@@ -119,11 +124,14 @@ internal fun VrmAvatar(
         )
     }
     val context = LocalContext.current
+    // The first character of the process waits for its screen to be drawn; later ones take the warm view at once.
+    var build by remember { mutableStateOf(AvatarViews.isWarm) }
+    LaunchedEffect(Unit) { if (!build) { AvatarViews.awaitCalm(context); build = true } }
     Box(modifier.onSizeChanged { size = it }) {
         // The last drawn character stands in until the live one paints here: no blank band, no second renderer.
         val shot = key?.let { AvatarSnapshots.get(context, it) }
         if (!lease.live && shot != null) Image(shot, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-        AndroidView(
+        if (build) AndroidView(
             factory = { c -> FrameLayout(c).also { AvatarViews.acquire(c, lease, it) } },
             modifier = Modifier.fillMaxSize(),
         )
@@ -242,6 +250,22 @@ object AvatarViews {
         }, VRM_READY_MS)
         return view
     }
+
+    internal val isWarm get() = web != null
+
+    /** Returns once the screen has drawn and the WebView's own code is in memory, which leaves the main thread only
+     * the view itself to build. */
+    suspend fun awaitCalm(context: Context) {
+        if (web != null) return
+        withFrameNanos { }
+        withFrameNanos { }
+        delay(CALM_MS)
+        if (AvatarRenderer.style.value != AvatarStyle.AUTO || AvatarRenderer.vrmFailed.value) return
+        val app = context.applicationContext
+        withContext(Dispatchers.IO) { runCatching { WebSettings.getDefaultUserAgent(app) } }
+    }
+
+    private const val CALM_MS = 300L
 
     /** Starts the model loading before any screen asks for it, so the first character is drawn sooner. */
     fun prewarm(context: Context) {

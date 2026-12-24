@@ -27,6 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -86,7 +88,7 @@ fun AppearanceScreen(store: SettingsStore, onBack: () -> Unit) {
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).navigationBarsPadding()) {
-            Group(R.string.settings_theme_mode) {
+            Group(R.string.settings_theme_mode, Icons.Filled.Settings) {
                 ThemeMode.entries.forEach { mode ->
                     Choice(stringResource(themeName(mode)), s.themeMode == mode) { scope.launch { store.setThemeMode(mode) } }
                 }
@@ -94,7 +96,7 @@ fun AppearanceScreen(store: SettingsStore, onBack: () -> Unit) {
                 if (dark) SwitchItem(R.string.settings_amoled, R.string.settings_amoled_summary, s.amoled) { on -> scope.launch { store.setAmoled(on) } }
                 SwitchItem(R.string.settings_motion, R.string.settings_motion_summary, s.reduceMotion) { on -> scope.launch { store.setReduceMotion(on) } }
             }
-            Group(R.string.settings_color_theme) {
+            Group(R.string.settings_color_theme, Icons.Filled.Star) {
                 LazyRow(
                     contentPadding = PaddingValues(Space.lg),
                     horizontalArrangement = Arrangement.spacedBy(Space.md),

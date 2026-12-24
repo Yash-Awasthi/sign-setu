@@ -1,5 +1,6 @@
 package app.signsetu.ui.components
 
+import app.signsetu.ui.theme.Radius
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,14 +19,14 @@ import androidx.compose.ui.unit.dp
 import app.signsetu.ui.theme.LocalInk
 import app.signsetu.ui.theme.Space
 
-/** The officer side's main action: the brand gradient while enabled, plain grey while not. */
+/** The officer side's main action: the brand colour while enabled, plain grey while not. */
 @Composable
 fun BrandButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
     Button(
         onClick = onClick,
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
+        shape = Radius.pill,
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,
             contentColor = Color.White,

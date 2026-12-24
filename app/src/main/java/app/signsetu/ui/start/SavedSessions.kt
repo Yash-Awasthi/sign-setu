@@ -1,5 +1,8 @@
 package app.signsetu.ui.start
 
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import app.signsetu.ui.components.TonalIcon
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.BackHandler
@@ -167,7 +170,7 @@ internal fun SavedSessions(
                 val sent = s.rootHash != null && s.stationHead == s.rootHash && s.stationFile != null
                 val kept = s.rootHash != null && s.phoneHead == s.rootHash && s.phoneFolder != null
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = Space.s52)
+                    Modifier.fillMaxWidth().heightIn(min = Space.s64)
                         .combinedClickable(
                             onClick = { if (choosing) { if (picked) chosen.remove(s.id) else chosen.add(s.id) } else onOpen(s.id) },
                             onLongClick = { if (!picked) chosen.add(s.id) },
@@ -176,7 +179,8 @@ internal fun SavedSessions(
                         .semantics { if (choosing) selected = picked },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (choosing) Checkbox(checked = picked, onCheckedChange = null, modifier = Modifier.padding(end = Space.sm))
+                    if (choosing) Checkbox(checked = picked, onCheckedChange = null, modifier = Modifier.padding(end = Space.md))
+                    else TonalIcon(rememberVectorPainter(Icons.Filled.DateRange), Modifier.padding(end = Space.md))
                     Column(Modifier.weight(1f)) {
                         Text(s.title.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(clockDate(s.endedAt ?: s.startedAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

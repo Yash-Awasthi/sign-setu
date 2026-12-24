@@ -33,7 +33,8 @@ class AvatarSharedViewDeviceTest {
                 if (second) Box(Modifier.size(120.dp).testTag("second")) { VrmAvatar(null, Unit, Modifier.size(120.dp)) }
             }
         }
-        rule.waitForIdle()
+        // The first view of the process is built only once the screen has been drawn.
+        rule.waitUntil(15_000) { rule.runOnUiThread { webViews().isNotEmpty() } }
         val first = rule.runOnIdle { webViews().single() }
         val firstFrame = rule.runOnIdle { first.parent }
 
