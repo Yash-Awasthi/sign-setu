@@ -1,10 +1,11 @@
 """Stage E: sub-centre ArcFace embedding on the B winner, prototypes for every training word (dictionary words outside
 the classifier and home signs included), and one-clip retrieval of held-out words on validation signers.
 
-    python embed.py [--cache C:/work/ml-data/cache_v4] [--epochs 20] [--run B4_s1]
+    python embed.py [--cache ml-data/cache_v4] [--epochs 20] [--run B4_s1]
 
 Writes runs/E_<run>/embed.pt (trunk + projection), prototypes.npz (word, vector) and one EVAL.md row.
 """
+
 import json
 import pathlib
 import sys
@@ -36,7 +37,11 @@ class SubCentreArcFace(nn.Module):
         if self.hard:
             # Hard negatives: the 3 nearest wrong words (look-alikes) count as closer than they are.
             near = cos.masked_fill(hit, -2).topk(3, 1).indices
-            out = out.scatter_add(1, near, torch.full(near.shape, self.hard, device=z.device, dtype=out.dtype))
+            out = out.scatter_add(
+                1,
+                near,
+                torch.full(near.shape, self.hard, device=z.device, dtype=out.dtype),
+            )
         return F.cross_entropy(self.s * out, y)
 
 
@@ -55,7 +60,9 @@ def embed_all(model, ds, dev):
     model.eval()
     out = []
     with torch.no_grad():
-        for x, aspect, _ in torch.utils.data.DataLoader(ds, batch_size=256, num_workers=2):
+        for x, aspect, _ in torch.utils.data.DataLoader(
+            ds, batch_size=256, num_workers=2
+        ):
             out.append(model(x.to(dev), aspect[:, None].to(dev)).float().cpu())
     return torch.cat(out).numpy() if out else np.zeros((0, 256), np.float32)
 
@@ -70,7 +77,11 @@ def main():
     exps = json.loads((HERE / "experiments.json").read_text())
     cfg = exps[rid.split("_s")[0]]
     while cfg.get("parent") and "arch" not in cfg:
-        cfg = {**exps[cfg["parent"]], **cfg, "parent": exps[cfg["parent"]].get("parent")}
+        cfg = {
+            **exps[cfg["parent"]],
+            **cfg,
+            "parent": exps[cfg["parent"]].get("parent"),
+        }
     dev = torch.device("cuda")
     torch.cuda.set_per_process_memory_fraction(0.35)  # shares the card with a B row
     verify(root)
@@ -90,9 +101,16 @@ def main():
     model(torch.zeros(2, frames, 218, device=dev), torch.ones(2, 1, device=dev))
     hard = float(a[a.index("--hard") + 1]) if "--hard" in a else 0.0
     arc = SubCentreArcFace(256, len(words), hard=hard).to(dev)
-    opt_ = torch.optim.AdamW([{"params": model.trunk.parameters(), "lr": 1e-4},
-                              {"params": list(model.proj.parameters()) + list(arc.parameters()), "lr": 1e-3}],
-                             weight_decay=0.05)
+    opt_ = torch.optim.AdamW(
+        [
+            {"params": model.trunk.parameters(), "lr": 1e-4},
+            {
+                "params": list(model.proj.parameters()) + list(arc.parameters()),
+                "lr": 1e-3,
+            },
+        ],
+        weight_decay=0.05,
+    )
     ds = Clips(root, tr, train=True, t=frames)
     pos = {r: i for i, r in enumerate(tr)}
     g = torch.Generator(device=dev).manual_seed(1)
@@ -104,7 +122,9 @@ def main():
             model.trunk.bn1.eval()  # folded into the app's weights: identities
             model.trunk.bn2.eval()
         total, n = 0.0, 0
-        for x, aspect, rows in torch.utils.data.DataLoader(ds, batch_size=128, shuffle=True, num_workers=2, drop_last=True):
+        for x, aspect, rows in torch.utils.data.DataLoader(
+            ds, batch_size=128, shuffle=True, num_workers=2, drop_last=True
+        ):
             x, aspect = x.to(dev), aspect[:, None].to(dev)
             y = ys[[pos[int(r)] for r in rows]].to(dev)
             with torch.autocast("cuda", dtype=torch.bfloat16):
@@ -121,10 +141,14 @@ def main():
     lab = index["label"].iloc[tr].to_numpy()
     protos = np.stack([gal[lab == w].mean(0) for w in words])
     protos /= np.linalg.norm(protos, axis=1, keepdims=True)
-    np.savez(out / "prototypes.npz", words=np.array(words), vectors=protos.astype(np.float32))
+    np.savez(
+        out / "prototypes.npz", words=np.array(words), vectors=protos.astype(np.float32)
+    )
 
     # One-clip retrieval: validation clips of words that training holds from another signer, against all prototypes.
-    val = np.flatnonzero((split == "val") & real & index["label"].isin(set(words)).to_numpy())
+    val = np.flatnonzero(
+        (split == "val") & real & index["label"].isin(set(words)).to_numpy()
+    )
     q = embed_all(model, Clips(root, val, train=False, t=frames), dev)
     rank = np.argsort(-(q @ protos.T), 1)[:, :5]
     truth = np.array([cls[w] for w in index["label"].iloc[val]])
@@ -134,18 +158,32 @@ def main():
     outside = index["label"].iloc[val].isin(set(once.index[once == 1])).to_numpy()
     sig = index["signer"].iloc[val].to_numpy()
     lo, hi = bootstrap(top1, sig) if len(val) else (np.nan, np.nan)
-    res = {"n": int(len(val)), "top1": float(top1.mean()) if len(val) else np.nan, "lo": lo, "hi": hi,
-           "top5": float(top5.mean()) if len(val) else np.nan, "n_outside": int(outside.sum()),
-           "top1_outside": float(top1[outside].mean()) if outside.any() else np.nan, "words": len(words)}
+    res = {
+        "n": int(len(val)),
+        "top1": float(top1.mean()) if len(val) else np.nan,
+        "lo": lo,
+        "hi": hi,
+        "top5": float(top5.mean()) if len(val) else np.nan,
+        "n_outside": int(outside.sum()),
+        "top1_outside": float(top1[outside].mean()) if outside.any() else np.nan,
+        "words": len(words),
+    }
     (out / "metrics.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     if "### E. Embedding" not in EVAL.read_text(encoding="utf-8"):
         with open(EVAL, "a", encoding="utf-8") as f:
-            f.write("\n### E. Embedding\n\n| trunk | words | val clips | retrieval top-1 [95%] / top-5 | outside classifier: n, top-1 |\n"
-                    "|---|---|---|---|---|\n")
+            f.write(
+                "\n### E. Embedding\n\n| trunk | words | val clips | retrieval top-1 [95%] / top-5 | outside classifier: n, top-1 |\n"
+                "|---|---|---|---|---|\n"
+            )
     with open(EVAL, "a", encoding="utf-8") as f:
-        f.write(f"| {rid} | {len(words)} | {res['n']} | {res['top1']:.3f} [{lo:.3f}, {hi:.3f}] / {res['top5']:.3f} | "
-                f"{res['n_outside']}, {res['top1_outside']:.3f} |\n")
-    print(f"JOB E ok=1 failed=0 quarantined=0 status=done top1={res['top1']:.4f}", flush=True)
+        f.write(
+            f"| {rid} | {len(words)} | {res['n']} | {res['top1']:.3f} [{lo:.3f}, {hi:.3f}] / {res['top5']:.3f} | "
+            f"{res['n_outside']}, {res['top1_outside']:.3f} |\n"
+        )
+    print(
+        f"JOB E ok=1 failed=0 quarantined=0 status=done top1={res['top1']:.4f}",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

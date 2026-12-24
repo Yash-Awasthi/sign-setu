@@ -9,6 +9,7 @@
 Writes tools/eval/report.html and appends a line to tools/eval/history.jsonl.
     python tools/eval/run_eval.py [--recordings DIR] [--skip-sim]
 """
+
 import argparse
 import datetime
 import html
@@ -23,10 +24,27 @@ HERE = pathlib.Path(__file__).resolve().parent
 
 
 def simulated() -> list:
-    env = dict(os.environ, JAVA_HOME=os.environ.get("JAVA_HOME", "C:/work/jdk21"))
+    env = dict(
+        os.environ,
+        JAVA_HOME=os.environ.get("JAVA_HOME", str(ROOT / ".toolchain" / "jdk21")),
+    )
     gradle = str(ROOT / ("gradlew.bat" if os.name == "nt" else "gradlew"))
-    out = subprocess.run([gradle, ":app:testStandardDebugUnitTest", "--tests", "app.signsetu.SentenceEvalTest", "-i", "--console=plain"],
-                         cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+    out = subprocess.run(
+        [
+            gradle,
+            ":app:testStandardDebugUnitTest",
+            "--tests",
+            "app.signsetu.SentenceEvalTest",
+            "-i",
+            "--console=plain",
+        ],
+        cwd=ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    ).stdout
     return [l.strip() for l in out.splitlines() if "question=" in l or "chosen" in l]
 
 
@@ -53,22 +71,45 @@ def recorded(folder: pathlib.Path) -> dict:
         if not label.get("gloss"):
             continue
         ref = label["gloss"].lower().split()
-        hyp = [(t.get("candidates") or [{}])[0].get("label", "?") for t in w["lattice"]["tokens"]]
+        hyp = [
+            (t.get("candidates") or [{}])[0].get("label", "?")
+            for t in w["lattice"]["tokens"]
+        ]
         e = wer(ref, hyp)
         edits += e
         words += len(ref)
-        rung = next((d["detail"] for d in reversed(decisions.get(w["eventId"], [])) if d["what"] == "rung"), "")
+        rung = next(
+            (
+                d["detail"]
+                for d in reversed(decisions.get(w["eventId"], []))
+                if d["what"] == "rung"
+            ),
+            "",
+        )
         kind, _, said = rung.partition(": ")
-        rows.append({"question": w.get("question") or "-", "rung": kind or "-", "wrong1": kind == "Sentence" and said.strip() != (label.get("en") or "").strip(),
-                     "abstain": kind in ("WordStrip", "SignAgain"), "wer": e / max(1, len(ref))})
+        rows.append(
+            {
+                "question": w.get("question") or "-",
+                "rung": kind or "-",
+                "wrong1": kind == "Sentence"
+                and said.strip() != (label.get("en") or "").strip(),
+                "abstain": kind in ("WordStrip", "SignAgain"),
+                "wer": e / max(1, len(ref)),
+            }
+        )
     n = len(rows)
     rung1 = [r for r in rows if r["rung"] == "Sentence"]
     return {
         "labelled windows": n,
         "gloss WER": edits / words if words else None,
-        "wrong-but-confident (of rung 1)": sum(r["wrong1"] for r in rung1) / len(rung1) if rung1 else None,
+        "wrong-but-confident (of rung 1)": sum(r["wrong1"] for r in rung1) / len(rung1)
+        if rung1
+        else None,
         "abstention": sum(r["abstain"] for r in rows) / n if n else None,
-        "by question": {q: len([r for r in rows if r["question"] == q]) for q in sorted({r["question"] for r in rows})},
+        "by question": {
+            q: len([r for r in rows if r["question"] == q])
+            for q in sorted({r["question"] for r in rows})
+        },
     }
 
 
@@ -80,16 +121,41 @@ def main() -> None:
     sim = [] if args.skip_sim else simulated()
     rec_dir = pathlib.Path(args.recordings)
     rec = recorded(rec_dir) if rec_dir.exists() else {"labelled windows": 0}
-    commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    commit = subprocess.run(
+        ["git", "rev-parse", "--short", "HEAD"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
     stamp = datetime.datetime.now().isoformat(timespec="minutes")
     with open(HERE / "history.jsonl", "a", encoding="utf-8") as h:
-        h.write(json.dumps({"at": stamp, "commit": commit, "simulated": sim, "recorded": rec}) + "\n")
-    fmt = lambda v: "-" if v is None else (f"{v:.3f}" if isinstance(v, float) else html.escape(str(v)))  # noqa: E731
-    page = [f"<!doctype html><meta charset='utf-8'><title>Gloss-to-text report</title>",
+        h.write(
+            json.dumps(
+                {"at": stamp, "commit": commit, "simulated": sim, "recorded": rec}
+            )
+            + "\n"
+        )
+    fmt = lambda v: (
+        "-"
+        if v is None
+        else (f"{v:.3f}" if isinstance(v, float) else html.escape(str(v)))
+    )  # noqa: E731
+    page = (
+        [
+            f"<!doctype html><meta charset='utf-8'><title>Gloss-to-text report</title>",
             "<style>body{font:14px system-ui;margin:24px;max-width:1000px}td,th{border:1px solid #ccc;padding:4px 8px}table{border-collapse:collapse}pre{background:#f6f6f6;padding:8px}</style>",
             f"<h1>Gloss-to-text report</h1><p>{stamp}, commit {commit}. Simulated numbers are development numbers; release gates use recorded, labelled windows only.</p>",
-            "<h2>Simulated lattices (real held-out readings)</h2><pre>" + html.escape("\n".join(re.sub(r"\s+", " ", l) for l in sim) or "skipped") + "</pre>",
-            "<h2>Recorded windows</h2><table>"] + [f"<tr><th>{html.escape(k)}</th><td>{fmt(v)}</td></tr>" for k, v in rec.items()] + ["</table>"]
+            "<h2>Simulated lattices (real held-out readings)</h2><pre>"
+            + html.escape("\n".join(re.sub(r"\s+", " ", l) for l in sim) or "skipped")
+            + "</pre>",
+            "<h2>Recorded windows</h2><table>",
+        ]
+        + [
+            f"<tr><th>{html.escape(k)}</th><td>{fmt(v)}</td></tr>"
+            for k, v in rec.items()
+        ]
+        + ["</table>"]
+    )
     (HERE / "report.html").write_text("\n".join(page), encoding="utf-8")
     print("\n".join(sim))
     print(json.dumps(rec, indent=1))

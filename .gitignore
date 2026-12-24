@@ -25,6 +25,9 @@ keystore.properties
 !.env.example
 *.pem
 *.p12
+sign-setu-keys/
+signsetu-release.*
+*enrol-codes*
 
 # Local tooling
 .DS_Store
@@ -47,3 +50,6 @@ brain/isl/*
 /gateway/*.exe
 /gateway/gateway
 /gateway/*.exe
+
+# local toolchain (JDK, Android SDK, Gradle home)
+.toolchain/

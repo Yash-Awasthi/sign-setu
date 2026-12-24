@@ -1,8 +1,9 @@
-"""Moves data folders from C:\\work\\ml-data to D:\\ml-data and leaves a junction at the old path: copy while hashing,
+"""Moves data folders from ml-data to D:\\ml-data and leaves a junction at the old path: copy while hashing,
 hash the copy, compare size and sha256 per file, and only then remove the C: copy. Resumable per file.
 
     python move_to_d.py islrtc_dict isl_kaggle60 ...
 """
+
 import hashlib
 import os
 import pathlib
@@ -54,12 +55,18 @@ def move(name, man):
             man.mark(rel, "ok", sha256=a, bytes=q.stat().st_size)
         except OSError as e:
             man.mark(rel, "failed", repr(e))
-    bad = [str(p.relative_to(SRC)) for p in files if not man.done(str(p.relative_to(SRC)))]
+    bad = [
+        str(p.relative_to(SRC)) for p in files if not man.done(str(p.relative_to(SRC)))
+    ]
     if bad:
         return f"failed {len(bad)} files"
     # Every file is verified on D:; the C: tree goes and the junction takes its place.
     shutil.rmtree(src)
-    subprocess.run(["cmd", "/c", "mklink", "/J", str(src), str(dst)], check=True, capture_output=True)
+    subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(src), str(dst)],
+        check=True,
+        capture_output=True,
+    )
     return "moved"
 
 

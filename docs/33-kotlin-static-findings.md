@@ -7,7 +7,7 @@ the quoted revisions had.
 
 ## How the pass was run
 
-    node C:\GITHUB\.fleet\gradlew-locked.cjs <repo> :app:compileStandardDebugKotlin \
+    node <lock-wrapper>/gradlew-locked.cjs <repo> :app:compileStandardDebugKotlin \
         --console=plain --warning-mode all
 
 plus one full compile (`--rerun-tasks --no-build-cache`) so that no file was skipped as up to date,
@@ -15,9 +15,9 @@ and a grep of `app/src/main` for the usual defect shapes.
 
 Commands used for the evidence below:
 
-    node C:\GITHUB\.fleet\gradlew-locked.cjs <repo> :app:compileStandardDebugKotlin \
+    node <lock-wrapper>/gradlew-locked.cjs <repo> :app:compileStandardDebugKotlin \
         --console=plain --warning-mode all --rerun-tasks --no-build-cache
-    node C:\GITHUB\.fleet\gradlew-locked.cjs <repo> :app:testStandardDebugUnitTest --console=plain
+    node <lock-wrapper>/gradlew-locked.cjs <repo> :app:testStandardDebugUnitTest --console=plain
 
 ## Warnings: 32 before, 32 after
 

@@ -157,7 +157,7 @@
    "rkmvu"
   ],
   "recipe": "full",
-  "init": "C:/work/ml-data/runs/B12_pretrain/encoder.pt"
+  "init": "ml-data/runs/B12_pretrain/encoder.pt"
  },
  "B13": {
   "parent": "WF",
@@ -544,7 +544,7 @@
    "rkmvu"
   ],
   "recipe": "full",
-  "init": "C:/work/ml-data/runs/B12_pretrain/encoder.pt",
+  "init": "ml-data/runs/B12_pretrain/encoder.pt",
   "change": "B12v2: b4 from the MS-MAE encoder trained to epoch 900 on cache_v5 train rows",
   "vram": 0.45
  },
@@ -584,7 +584,7 @@
    "rkmvu"
   ],
   "recipe": "full",
-  "init": "C:/work/ml-data/runs/B12_pretrain_v2/encoder.pt",
+  "init": "ml-data/runs/B12_pretrain_v2/encoder.pt",
   "change": "b4 from the MS-MAE v2 encoder (400 epochs on cache_v6b + ASL Citizen train rows)",
   "vram": 0.45,
   "eval_every": 1,

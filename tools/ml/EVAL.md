@@ -1982,16 +1982,16 @@ section 5 is NOT met: with 25 real digit instances and no emblem recordings at a
 for digits, exactly as the plan requires ("else the stage stays silent forever"). To ship digits/emblems, the
 corpus needs recorded digit clips across >=2 signers and a defined emblem list.
 
-Artifacts (build output, NOT wired into the app or assets): `C:/work/static_handshape/{mlp_weights.npz,
+Artifacts (build output, NOT wired into the app or assets): `ml-data/static_handshape/{mlp_weights.npz,
 classes.json, static_handshape.tflite}`. The tflite is 569.7 KB, input [1,420] float32, output 37 logits;
-verified against the numpy forward (max abs diff 1.5e-05, argmax 8/8). Trainer: `C:/work/train_static.py`;
-exporter: `C:/work/tf_export.py` (litert venv: tf-lite + ai_edge_litert).
+verified against the numpy forward (max abs diff 1.5e-05, argmax 8/8). Trainer: `ml-data/train_static.py`;
+exporter: `ml-data/tf_export.py` (litert venv: tf-lite + ai_edge_litert).
 
 
 # Static specialist on the real ISLRTC clips (2026-11-13)
 
 The 0.638 above is measured on held-out signers of `isl_fingerspell`, not on the clips this project's speller is
-judged on. This is the like-for-like reading: `C:/work/eval_static_islrtc.py` calls `eval_isl.real_segments()` and
+judged on. This is the like-for-like reading: `ml-data/eval_static_islrtc.py` calls `eval_isl.real_segments()` and
 applies the same feature-availability filter `eval_isl.real()` applies, so the two rows are the same 23 real-letter
 clips of the ISLRTC dictionary signers. Each clip is scored frame by frame with the trainer's features; the clip's
 answer is the mean softmax over its frames (a majority vote gives the same top-1).
@@ -2011,26 +2011,26 @@ Per clip, the static model is right on `a b c d d d` and wrong on the rest; five
 
 On the clips that matter it doubles top-1 (3 to 6 of 23) and leaves top-3 unchanged, and the gain is one class.
 Its confidence is the wrong way round for a gate: on these clips it never reaches p >= 0.90, so a confidence gate
-never lets it answer, while on all 1,925 dictionary word clips (`C:/work/static_false_trigger.py`, 71,076 sampled
+never lets it answer, while on all 1,925 dictionary word clips (`ml-data/static_false_trigger.py`, 71,076 sampled
 frames, every 5th up to 40 a clip) it puts a letter at p >= 0.90 on 1,655 clips (86%), at p >= 0.95 on 1,321, with a
 median clip maximum of 0.972, and 9.07% of frames clear 0.90. It is confidently wrong on ordinary signs and
 unconfidently right on letters, so it cannot be a free-running letter reader, a tie-break or a confirmer.
 
 Verdict: keep the shipped `isl_spell`; do not wire this stage. What would change the verdict is a letters set from
 more than three signers, with the frames labelled against this corpus, so the model is confident where it is right.
-Artifacts: `C:/work/static_handshape/eval_islrtc.json`, `false_trigger.json`, `finish_measures.json`.
+Artifacts: `ml-data/static_handshape/eval_islrtc.json`, `false_trigger.json`, `finish_measures.json`.
 
 
 # cache_v7: the 1,925 new dictionary landmarks in a cache (2026-11-13)
 
 The clips landmarked in Phase 1 are the ones q3's catalog left out (`q3/islrtc_before_q2.txt`): 8 of the 1,925 are in
-`catalog.csv`, the rest have no catalog row, no span, no signer cluster and therefore no cache row. `C:/work/build_cache_v7.py`
+`catalog.csv`, the rest have no catalog row, no span, no signer cluster and therefore no cache row. `ml-data/build_cache_v7.py`
 gives them all three: the word through `q3.word_of` (the normalisation `catalog.csv` itself used, so a shared word keeps
 the same label), the sign span through `q3.span` / `q3.word_span` (the functions spans.csv was built with), and a
 placeholder `u:<clip>` signer, because `q3.py faces` needs landmarks these clips did not have.
 
-    cache_v7_dict   1,923 clips, 167,964 frames, 0.14 GB     C:/work/cache_v7_dict  (raw.npy, index.csv)
-    cache_v7        35,958 rows over two caches, index only  C:/work/cache_v7/index.csv
+    cache_v7_dict   1,923 clips, 167,964 frames, 0.14 GB     ml-data/cache_v7_dict  (raw.npy, index.csv)
+    cache_v7        35,958 rows over two caches, index only  ml-data/cache_v7/index.csv
 
 Two clips were dropped for having no sign segment: `A/Adjacent_Angles.mp4` and
 `New 2500 ISL Dictionary Videos/ISH/English/Room_Service.mp4`. Nothing was written to `D:`; `cache_v6b` is read
@@ -2103,8 +2103,8 @@ budget goes into 1,558 words the app never shows and which the metric does not r
 
 Decision: **the shipped reader stays; nothing is exported.** `cache_v7` is still the right cache to train on when
 there is a longer budget or when the long-tail words themselves are the target (a dictionary reader, not the 314-word
-app reader); a 40-epoch fine-tune of the app head is simply the wrong test of it. Runs: `C:/work/runs_v7/V7A_s1`,
-`C:/work/runs_v7/V7B_s1` (`metrics.json`, `val_preds*.npz`, `best.pt`), logs `C:/work/logs/v7a.log`, `C:/work/logs/v7b.log`.
+app reader); a 40-epoch fine-tune of the app head is simply the wrong test of it. Runs: `ml-data/runs_v7/V7A_s1`,
+`ml-data/runs_v7/V7B_s1` (`metrics.json`, `val_preds*.npz`, `best.pt`), logs `ml-data/logs/v7a.log`, `ml-data/logs/v7b.log`.
 
 
 # Static letters, second attempt: the app's own alphabet data (2026-11-13)
@@ -2138,13 +2138,13 @@ rises. No confidence gate fires on a real letter at all — the clip mean never 
 clips have a frame at 0.90. Verdict stands: **keep the shipped `isl_spell`, ship no letter stage.** What would change
 it is real ISLRTC-style letter recordings of more signers, not more photographs.
 
-Artifacts: `C:/work/train_static2.py`, `static2_{A,B,AB,ABC}.pt`, `static_handshape/static2_results.json`,
-`static_handshape/static2_fuse.json`, log `C:/work/logs/static2.log`.
+Artifacts: `ml-data/train_static2.py`, `static2_{A,B,AB,ABC}.pt`, `static_handshape/static2_results.json`,
+`static_handshape/static2_fuse.json`, log `ml-data/logs/static2.log`.
 
 
 # Reproducing the shipped numbers (2026-11-13)
 
-A fresh `eval_isl.py` on this machine, shipped models and current data (`C:/work/logs/eval_isl_repro.log`):
+A fresh `eval_isl.py` on this machine, shipped models and current data (`ml-data/logs/eval_isl_repro.log`):
 
     ISL words           top-1 0.9792  top-3 0.9951  (n=816)     matches the row above
     ISL letters         top-1 0.1965  top-3 0.2772  (n=285)     recorded above: 0.3538 / 0.4615 (n=65)
@@ -2169,9 +2169,9 @@ The word reader is unchanged (0.9792 / 0.9951), so the model that matters most s
 
 # Letter reader retrained on today's alphabet data (2026-11-13)
 
-`C:/work/isl_spell36.pkl` keeps the 36 classes the app has (0–9, a–z) out of today's `isl_spell.pkl`: 20,354 samples,
+`ml-data/isl_spell36.pkl` keeps the 36 classes the app has (0–9, a–z) out of today's `isl_spell.pkl`: 20,354 samples,
 20,025 train / 329 test. Trained with the shipped speller's own recipe (`train.py`, `SIGN_HIDDEN=160`, 60 epochs),
-checkpoint `C:/work/isl_spell36.pt` (test 0.2492 / 0.3131), exported with `export.py` to `C:/work/export_spell` and
+checkpoint `ml-data/isl_spell36.pt` (test 0.2492 / 0.3131), exported with `export.py` to `ml-data/export_spell` and
 scored through `READER_DIR_ISL_SPELL` — the same `eval_isl.py`, same clips, only the speller file differs:
 
 | Row | shipped `isl_spell` (2026-10-22) | `isl_spell36` (2026-11-13) |
@@ -2209,7 +2209,7 @@ test split's sample for each letter and that split was rebuilt on 2026-10-29.
 
 Fixed the same day: the demo now asserts the gloss-to-text **wiring** on the gloss it intends and prints what today's
 samples actually read, so a rebuilt cache cannot fail the run on data drift. `eval_isl.py` exits 0 again
-(`C:/work/logs/eval_isl_full.log`):
+(`ml-data/logs/eval_isl_full.log`):
 
     ISL sentence demo passed: yesterday r a m hospital -> Yesterday Ram hospital. / कल ram अस्पताल।
     ISL sentence demo, as today's samples read: yesterday w a f hospital
@@ -2218,8 +2218,8 @@ samples actually read, so a rebuilt cache cannot fail the run on data drift. `ev
 # Face-clustering the new dictionary clips (2026-11-13)
 
 `cache_v7_dict` carried `u:<clip>` signers because the 1,925 clips Phase 1 landmarked never entered q3's catalogue.
-`C:/work/faces_new.py` runs q3's own face stage over them — YuNet at 0.7, the largest face, SFace, three frames at
-25/50/75% of the clip's **sign span**, eight shards with one OpenCV thread each — and `C:/work/cluster_new.py` clusters
+`ml-data/faces_new.py` runs q3's own face stage over them — YuNet at 0.7, the largest face, SFace, three frames at
+25/50/75% of the clip's **sign span**, eight shards with one OpenCV thread each — and `ml-data/cluster_new.py` clusters
 the per-clip means (cosine, average linkage, 0.55) and matches each cluster to q3's signer centroids:
 
     clips 1,925   with a face 1,923 (5,767 face frames)   no face 2
@@ -2244,22 +2244,22 @@ take `SIGNSETU_DATA` (working set), `SIGN_LANDMARKS` (Phase 1 landmarks), `SIGN_
 (outputs), so the whole path runs from a checkout:
 
 ```bash
-cd C:/work/sign-setu/tools/ml
+cd ml-data/sign-setu/tools/ml
 python faces_new.py --workers 8                 # 8 shards, embeddings + crops
 python cluster_new.py --sheets                  # clusters, signers.csv, contact sheets
-python build_cache_v7.py --signers C:/work/faces_new/signers.csv
+python build_cache_v7.py --signers ml-data/faces_new/signers.csv
 ```
 
 Run end to end from the repo, it reproduces the same 1,925 clips, 5,767 faces, 2 without a face, the same 24 clusters /
 23 signers / 1,880 clips / 45 alone, and a `cache_v7` index identical to the one it replaced in `label`, `split`,
 `signer` and `clip` across all 35,958 rows. Contact sheets for every matched signer are in
-`C:/work/faces_new/sheets`; c1, c10, c13, c29 and c70 were read by eye and each shows one person.
+`ml-data/faces_new/sheets`; c1, c10, c13, c29 and c70 were read by eye and each shows one person.
 
 
 # CTC speller at 300 epochs, installed (2026-11-13)
 
 `isl_spell_ctc` trains on ISL-Fingerspelling (three held-out signers, 498 test segments) with INCLUDE word clips as
-negatives. The shipped file was 200 epochs at CER 0.1204; the same recipe at 300 epochs (`C:/work/runs_ctc/ctc300.pt`)
+negatives. The shipped file was 200 epochs at CER 0.1204; the same recipe at 300 epochs (`ml-data/runs_ctc/ctc300.pt`)
 is better on every held-out number:
 
 | | shipped (200 epochs) | new (300 epochs) |
@@ -2271,7 +2271,7 @@ is better on every held-out number:
 Gate on the new model: word signs read as spelling **0.0000** at peaks 0.5–0.9 (n=816), spelled passed 0.9277 with
 passed-and-exact 0.3153 at the shipped `min_peak` 0.7. Exported at min_peak 0.7 (3,999,288 bytes), the content
 manifest rebuilt (1,622 files), `./gradlew testStandardDebugUnitTest` green — the `CtcSpellReader` parity fixture is
-part of it — and `assembleStandardDebug` builds. Log `C:/work/logs/queue.log`, checkpoint `C:/work/runs_ctc/ctc300.pt`.
+part of it — and `assembleStandardDebug` builds. Log `ml-data/logs/queue.log`, checkpoint `ml-data/runs_ctc/ctc300.pt`.
 
 On the seven real ISLRTC fingerspelled acronyms the new file also reads better than the old one did:
 
@@ -2284,7 +2284,7 @@ n=7, so this is a direction, not a measurement to quote alone; the held-out-sign
 # A longer budget and a dictionary head (2026-11-13)
 
 Two follow-ups on the cache_v7 arms: the same recipe at 100 epochs, and V7C with `select_restricted` off — a head over
-the cache's whole 10,420-word vocabulary instead of the app's 314. Seed 1 throughout, `SIGN_RUNS=C:/work/runs_v7`.
+the cache's whole 10,420-word vocabulary instead of the app's 314. Seed 1 throughout, `SIGN_RUNS=ml-data/runs_v7`.
 
 | | shipped | V7A 40 | V7A100 | V7C 40 | V7C100 | V7D (dictionary head) |
 |---|---|---|---|---|---|---|
@@ -2312,9 +2312,9 @@ its signer's split from `cache_v6b`: 1,685 train, 175 val (signer `c1`), 63 test
 **train** rows in the V7B A/B above — clips from held-out signers leaking into training. `cache_v7` now has no signer
 straddling train and a held-out split, which is why a V7C run on it (`cache_v7` 35,958 rows) is the honest number.
 
-Built: `C:/work/cache_v7_dict` 1,923 clips / 167,964 frames, `C:/work/cache_v7` 35,958 rows over 2 caches. Logs
-`C:/work/logs/faces_new.log`, `C:/work/logs/cluster_new.log`, `C:/work/logs/build_cache_v7b.log`; the previous `u:` caches are kept
-as `C:/work/cache_v7_dict_u` and `C:/work/cache_v7_u`.
+Built: `ml-data/cache_v7_dict` 1,923 clips / 167,964 frames, `ml-data/cache_v7` 35,958 rows over 2 caches. Logs
+`ml-data/logs/faces_new.log`, `ml-data/logs/cluster_new.log`, `ml-data/logs/build_cache_v7b.log`; the previous `u:` caches are kept
+as `ml-data/cache_v7_dict_u` and `ml-data/cache_v7_u`.
 
 
 # cache_v7 A/B, honest arm: V7C on the signer-aware cache (2026-11-13)
@@ -2343,7 +2343,7 @@ unpaired proportions and no McNemar is quoted; the held-out set also differs (V7
 
 **Decision unchanged: the shipped reader stays.** What the new dictionary data is good for is the long tail (1,558
 words with a first clip), not this 314-word head, and it must be trained with signer-aware splits from the start.
-Run: `C:/work/runs_v7/V7C_s1` (`metrics.json`, `best.pt`, `val_preds*.npz`), log `C:/work/logs/v7c.log`.
+Run: `ml-data/runs_v7/V7C_s1` (`metrics.json`, `best.pt`, `val_preds*.npz`), log `ml-data/logs/v7c.log`.
 
 Cache artefact note: `cache.build` hashes only `raw.npy`, so `cache_registry.json`'s `sha256` for `cache_v7_dict` is
 unchanged by the signer re-assignment; `index.csv` is what carries it. The entry carries a note saying so.
@@ -2362,7 +2362,7 @@ per word, cosine on 32 frames flattened.
 The new dictionary clips are almost unretrievable this way: one gallery clip per word, a different signer, and 24
 signers across 5 folds leaves each held-out word with no same-signer gallery. That is a property of dictionary data
 (one example per word per person), not of the clips — it is the reason the head needs a trained reader rather than
-retrieval. Logs `C:/work/logs/kfold_v6b.log`, `C:/work/logs/kfold_v7dict.log`.
+retrieval. Logs `ml-data/logs/kfold_v6b.log`, `ml-data/logs/kfold_v7dict.log`.
 
 
 V7C INCLUDE test floor (0.979): 0.975 [0.964, 0.985] (n=816)

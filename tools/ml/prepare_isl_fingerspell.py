@@ -1,6 +1,7 @@
 """Landmarks the ISL-Fingerspelling segments (ISH News, 1,308 clips, 3 signers, CC BY-NC 4.0) with the app's Holistic
 model, one pickle per clip, then joins them with the letter annotations and the signer split into one cache.
-Run from C:\\work with the signsetu-mp venv."""
+Run from ml-data with the signsetu-mp venv."""
+
 import concurrent.futures
 import csv
 import json
@@ -35,8 +36,16 @@ def main(data: pathlib.Path, workers: int) -> None:
         p = out / (uid + ".pkl")
         if p.exists() and uid in signers:
             # The letter annotations are the set's authoritative transcription.
-            samples.append({**pickle.load(open(p, "rb")), "uid": uid, "text": "".join(m["letter"] for m in marks),
-                            "letters": marks, "signer": signers[uid]["signer"], "split": signers[uid]["split"]})
+            samples.append(
+                {
+                    **pickle.load(open(p, "rb")),
+                    "uid": uid,
+                    "text": "".join(m["letter"] for m in marks),
+                    "letters": marks,
+                    "signer": signers[uid]["signer"],
+                    "split": signers[uid]["split"],
+                }
+            )
     with open(src / "isl_fingerspell.pkl", "wb") as f:
         pickle.dump(samples, f)
     print(len(samples), "segments")

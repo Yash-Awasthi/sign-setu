@@ -33,7 +33,7 @@ Each command ran on its own, with `--console=plain`, and exited 0.
 
 Gradle's own time is the `BUILD SUCCESSFUL in ...` line. The wall clock is the whole process,
 and it is larger on every row because the Gradle calls from all the agents share one lock
-(`C:\GITHUB\.fleet\gradle.lock`) and wait for each other; the two figures are both reported so
+(`<lock-dir>/gradle.lock`) and wait for each other; the two figures are both reported so
 neither is mistaken for the other. A wall clock taken on a quiet machine has not been measured
 here.
 

@@ -4,11 +4,12 @@ Reads a landmark cache (`index.csv` + memory-mapped `raw.npy`) strictly read-onl
 to 32 frames and flattened, the gallery is one training clip per word, and every clip in the held-out fold
 is a query. Results are pooled across folds; per-fold numbers are printed as a sanity check only.
 
-    python kfold.py --cache C:/work/ml-data/cache_v6b --folds 5 --gallery 1
-    python kfold.py --cache C:/work/ml-data/cache_v6b --folds 5 --gallery 1 --matcher dtw --limit 300
+    python kfold.py --cache ml-data/cache_v6b --folds 5 --gallery 1
+    python kfold.py --cache ml-data/cache_v6b --folds 5 --gallery 1 --matcher dtw --limit 300
 
 Measured baseline (2026-11-12): top-1 0.071, top-5 0.136 on 4,090 queries.
 """
+
 import argparse
 import csv
 import os
@@ -36,6 +37,7 @@ def _dtw_row_memmap(arg):
     d = np.array([banded_dtw(Qr[n], Gr[j]) for j in range(n_g)], dtype=np.float32)
     return d
 
+
 FRAMES = 32
 
 
@@ -47,13 +49,21 @@ def clip_vector(raw, start, length):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cache", default="C:/work/ml-data/cache_v6b")
+    ap.add_argument("--cache", default="ml-data/cache_v6b")
     ap.add_argument("--folds", type=int, default=5)
-    ap.add_argument("--gallery", type=int, default=1, help="clips per word in the gallery")
+    ap.add_argument(
+        "--gallery", type=int, default=1, help="clips per word in the gallery"
+    )
     ap.add_argument("--matcher", default="cosine", choices=["cosine", "dtw"])
-    ap.add_argument("--limit", type=int, help="cap the queries per fold, for a quick smoke run")
-    ap.add_argument("--queries", default="all", choices=["all", "notrain"],
-                    help="all clips in the held-out fold, or only the non-train splits")
+    ap.add_argument(
+        "--limit", type=int, help="cap the queries per fold, for a quick smoke run"
+    )
+    ap.add_argument(
+        "--queries",
+        default="all",
+        choices=["all", "notrain"],
+        help="all clips in the held-out fold, or only the non-train splits",
+    )
     a = ap.parse_args()
 
     cache = pathlib.Path(a.cache)
@@ -66,7 +76,9 @@ def main():
     fold_of = {s: i % a.folds for i, s in enumerate(signers)}
     label = np.array([r["label"] for r in rows])
     fold = np.array([fold_of[r["signer"]] for r in rows])
-    print(f"{len(signers)} signers, {a.folds} folds, gallery {a.gallery}/word", flush=True)
+    print(
+        f"{len(signers)} signers, {a.folds} folds, gallery {a.gallery}/word", flush=True
+    )
 
     tot = hit1 = hit5 = 0
 
@@ -77,6 +89,7 @@ def main():
     qr_path = gr_path = None
     if a.matcher == "dtw":
         import tempfile
+
         td = tempfile.gettempdir()
         qr_path = os.path.join(td, "kfold_qr.npy")
         gr_path = os.path.join(td, "kfold_gr.npy")
@@ -91,7 +104,9 @@ def main():
         train_idx = np.flatnonzero(fold != k)
         query_idx = np.flatnonzero(fold == k)
         if a.queries == "notrain":
-            query_idx = np.array([i for i in query_idx if rows[i]["split"] != "train"], dtype=np.int64)
+            query_idx = np.array(
+                [i for i in query_idx if rows[i]["split"] != "train"], dtype=np.int64
+            )
 
         # Gallery: the first `gallery` training clips of each word, in index order.
         seen = {}
@@ -103,12 +118,19 @@ def main():
                 gallery.append(i)
         gallery = np.array(gallery)
 
-        G = np.stack([clip_vector(raw, int(rows[i]["start"]), int(rows[i]["length"])) for i in gallery])
+        G = np.stack(
+            [
+                clip_vector(raw, int(rows[i]["start"]), int(rows[i]["length"]))
+                for i in gallery
+            ]
+        )
         G /= np.linalg.norm(G, axis=1, keepdims=True) + 1e-8
         Gl = label[gallery]
 
         q = query_idx if not a.limit else query_idx[: a.limit]
-        Q = np.stack([clip_vector(raw, int(rows[i]["start"]), int(rows[i]["length"])) for i in q])
+        Q = np.stack(
+            [clip_vector(raw, int(rows[i]["start"]), int(rows[i]["length"])) for i in q]
+        )
         Q /= np.linalg.norm(Q, axis=1, keepdims=True) + 1e-8
 
         if a.matcher == "dtw":
@@ -119,7 +141,13 @@ def main():
             np.save(qr_path, Qr)
             np.save(gr_path, Gr)
             n_q, n_g, dim = Qr.shape[0], Gr.shape[0], Qr.shape[2]
-            D = np.stack(list(dtw_pool.map(_dtw_row_memmap, [(n, n_q, n_g, dim) for n in range(len(q))])))
+            D = np.stack(
+                list(
+                    dtw_pool.map(
+                        _dtw_row_memmap, [(n, n_q, n_g, dim) for n in range(len(q))]
+                    )
+                )
+            )
             order = np.argsort(D, axis=1)[:, :5]
             top1 = order[:, 0]
             top5 = order
@@ -128,12 +156,19 @@ def main():
         else:
             sims = Q @ G.T
             part = np.argpartition(-sims, min(4, sims.shape[1] - 1), axis=1)[:, :5]
-            order = np.take_along_axis(part, np.argsort(-np.take_along_axis(sims, part, axis=1), axis=1), axis=1)
+            order = np.take_along_axis(
+                part,
+                np.argsort(-np.take_along_axis(sims, part, axis=1), axis=1),
+                axis=1,
+            )
             best1, best5 = order[:, 0], order
 
         t1 = int((Gl[best1] == label[q]).sum())
         t5 = int((Gl[best5] == label[q][:, None]).any(axis=1).sum())
-        print(f"fold {k}: {len(q):5,d} queries, top-1 {t1 / len(q):.3f}, top-5 {t5 / len(q):.3f}", flush=True)
+        print(
+            f"fold {k}: {len(q):5,d} queries, top-1 {t1 / len(q):.3f}, top-5 {t5 / len(q):.3f}",
+            flush=True,
+        )
         tot += len(q)
         hit1 += t1
         hit5 += t5

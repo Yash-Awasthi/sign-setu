@@ -161,7 +161,7 @@ harm.
 **Done when:** a regression in accuracy fails before a release.
 
 - [x] Freeze an evaluation set (landmark sequences only, no video) with per-word labels; store it under `tools/ml/data/` with a manifest. `[P]`
-  - verified-here: `python tools/ml/freeze_eval.py --data C:/ml-data` wrote `tools/ml/data/`: 1116 held-out sequences as landmark arrays only (float16 pose 33x2, left and right 21x2, three presence flags; 99985 frames; no video, no images) and 313 word labels, taken from the two splits already recorded in `isl_more/include_kaggle.pkl` - INCLUDE's official test split (816 clips, signer tag `include`) and the Kaggle ISL set's `kaggle_test` split (300 clips, signer `kaggle_C`). `manifest.tsv` pins one row per sequence: corpus, source file, sample index, session `include_kaggle/<i>`, signer, word, frames, aspect and a SHA-256 over that sequence's own array bytes; no label, signer or split was invented. `python tools/ml/freeze_eval.py --check` -> exit 0, "frozen set intact: 1116 sequences, 313 words, 2 corpora", now a CI step beside `python tools/ml/test_freeze_eval.py` (3 tests, exit 0: the committed freeze verifies, a tampered digest fails, an overwrite without `--force` is refused with exit 2). Freezing twice into empty directories gave byte-identical files (9 of 9 sha256, both directions) and both match the committed copy; an independent re-derivation from the pickle matched all 1116 rows on index, label, signer, session, frame count and digest, with no row from any other split. The corpora are at `C:\ml-data`; the earlier `blocked:` note naming `C:/work/ml-data` as absent was stale and is corrected here. Excluded, with reasons: iSign landmarks (file ids are hashes and the metadata CSVs are absent), ISLRTC and RKMVU held-out clips (their words lie outside the shipped reader's 314-word vocabulary), ISL-Fingerspelling (letters, not words), `cache_v5`/`cache_v6b` (training caches, not per-sequence labels). The other three rows in this section are untouched.
+  - verified-here: `python tools/ml/freeze_eval.py --data C:/ml-data` wrote `tools/ml/data/`: 1116 held-out sequences as landmark arrays only (float16 pose 33x2, left and right 21x2, three presence flags; 99985 frames; no video, no images) and 313 word labels, taken from the two splits already recorded in `isl_more/include_kaggle.pkl` - INCLUDE's official test split (816 clips, signer tag `include`) and the Kaggle ISL set's `kaggle_test` split (300 clips, signer `kaggle_C`). `manifest.tsv` pins one row per sequence: corpus, source file, sample index, session `include_kaggle/<i>`, signer, word, frames, aspect and a SHA-256 over that sequence's own array bytes; no label, signer or split was invented. `python tools/ml/freeze_eval.py --check` -> exit 0, "frozen set intact: 1116 sequences, 313 words, 2 corpora", now a CI step beside `python tools/ml/test_freeze_eval.py` (3 tests, exit 0: the committed freeze verifies, a tampered digest fails, an overwrite without `--force` is refused with exit 2). Freezing twice into empty directories gave byte-identical files (9 of 9 sha256, both directions) and both match the committed copy; an independent re-derivation from the pickle matched all 1116 rows on index, label, signer, session, frame count and digest, with no row from any other split. The corpora are at `C:\ml-data`; the earlier `blocked:` note naming `ml-data` as absent was stale and is corrected here. Excluded, with reasons: iSign landmarks (file ids are hashes and the metadata CSVs are absent), ISLRTC and RKMVU held-out clips (their words lie outside the shipped reader's 314-word vocabulary), ISL-Fingerspelling (letters, not words), `cache_v5`/`cache_v6b` (training caches, not per-sequence labels). The other three rows in this section are untouched.
 - [x] `tools/ml/eval.py --check` reports top-1/top-5 per word, the "unclear" rate, and the confusion pairs; CI runs it on the frozen set. `[P]`
   - verified-here: `python tools/ml/eval.py` over the committed `tools/ml/data` (manifest sha256 86f677319c8f4686) -> exit 0: 1,116 clips, 313 words, top-1 0.9695, top-5 0.9964, unclear 0.0134, a 313-row per-word table, and the confusion pairs (true -> predicted) with n: elephant -> colour 5, busy -> horse 3, clothing -> dress 2, red -> pink 2, friend -> child 2, fever -> yellow 2, lemon -> dress 2, turtle -> slow 2. Per corpus the same run gives INCLUDE 0.9792 / 0.9951 (n=816) and the Kaggle held-out signer 0.9433 / 1.0000 (n=300); the INCLUDE row is EVAL.md's recorded 0.9792 / 0.9951 (n=816) exactly, which is the check that the loader and the features are the recorded pipeline. Each sequence's manifest sha256 is recomputed from its own array bytes before it is scored, so a swapped or edited sequence stops the run with exit 2. Scoring is the shipped `sign_reader` through `runtime.py` and `features.py` at its spec temperature 2.5678; an unclear read is the app's own rule (Kinetics.kt `AMBIGUOUS_RATIO` 0.8, runner-up at 0.8 of the top) and is reported over all reads. CI runs this command in the tools job beside the freeze check.
 - [x] Fail the build when top-1 drops more than 1 point or the unclear rate rises more than 2 points against the recorded baseline. `[P]`
@@ -190,7 +190,7 @@ harm.
   - verified-here: built both release APKs unsigned from a clean worktree at 9dbacf1, no keystore on this machine: `:app:assembleStandardRelease` twice, universal 189,431,933 B SHA-256 320dd6cc..., arm64-only 136,662,709 B SHA-256 8c9ba7ab..., both read as `unsigned` and `shippable: false` from their bytes (no APK Signing Block, no META-INF certificate), so neither is described as shippable. `python tools/security/release_manifest.py release/0.8.52 --version 0.8.52` wrote `release/0.8.52/SHA256SUMS` (one `<sha256>  <name>` line per APK and for the SBOM; `sha256sum -c SHA256SUMS` exit 0), the CycloneDX 1.5 SBOM from the resolved release runtime classpath in `app/gradle.lockfile` (274 components from 476 lockfile lines, producer `sbom_lockfile.py`, SHA-256 436fb140...), and `PROVENANCE.json`: commit, versionCode 24, each artefact's path, size, hash and signing status, the SHA-256 of `gradle/verification-metadata.xml` (ae2e167d...), of `app/gradle.lockfile` (dd2f9793...) and of `settings-gradle.lockfile` (e58bb2ed...), and the pinned Gradle 9.8.2 distribution digest. The check recomputes and compares: `--check` exit 0, exit 1 on a copy with one SBOM byte changed, exit 1 on a copy with the arm64 APK's bytes replaced, exit 1 with an APK present but missing from `SHA256SUMS`; 15 unit tests, `tools/security` discover 62 tests OK. The `tools` job runs the check on the committed evidence, and the `release` job now writes and checks the same three files in `out/` before publishing, so the signed assets get their own sums. Remaining step, a separate owner task: the release keystore - until it exists the published assets are cut and signed at tag time by the `release` job, and this committed evidence stays the record of an unsigned build.
   blocked: a signed release APK still needs the owner release keystore; what is measured here is the unsigned standard build. The committed evidence was regenerated at eadfd52 over the pinned lockfile: 274 components, app/gradle.lockfile 476 lines sha256 dd2f9793..., sbom sha256 436fb140..., sha256sum -c SHA256SUMS OK.
 - [x] Reproducible build check: same commit, same SDK/NDK, two builds, compare with `apksigcopier`-style diff and document non-deterministic inputs. `[P]`
-  - verified-here: /c/GITHUB/.fleet/lock.sh sign-setu 1800 /c/GITHUB/.fleet/lock.sh gradle 1800 /c/GITHUB/.fleet/slot.sh cpu 12 3600 py -3 tools/ci/check_reproducible.py --build -> exit 0 on ffa079a: two builds of git archive HEAD (404.7 s and 278.4 s, app/build and app/.cxx deleted between) each wrote app-standard-release-unsigned.apk sha256 8278f5c8b9b33f12eaa2c1fbdad63f090920ef013fb59ca4d4d0cfd68a91aef0 (189364903 bytes); apksigcopier-style diff: 1922 entries, order same, no differing entries, unsigned so all bytes compared, no signing block, nothing undetermined; the builds shared the Gradle configuration cache; tools/ci/reproducible.md lists the inputs that can drift; it names the SDK only as an ANDROID_SDK_ROOT placeholder, so no absolute developer path is tracked.
+  - verified-here: <lock-dir>/lock.sh sign-setu 1800 <lock-dir>/lock.sh gradle 1800 <lock-dir>/slot.sh cpu 12 3600 py -3 tools/ci/check_reproducible.py --build -> exit 0 on ffa079a: two builds of git archive HEAD (404.7 s and 278.4 s, app/build and app/.cxx deleted between) each wrote app-standard-release-unsigned.apk sha256 8278f5c8b9b33f12eaa2c1fbdad63f090920ef013fb59ca4d4d0cfd68a91aef0 (189364903 bytes); apksigcopier-style diff: 1922 entries, order same, no differing entries, unsigned so all bytes compared, no signing block, nothing undetermined; the builds shared the Gradle configuration cache; tools/ci/reproducible.md lists the inputs that can drift; it names the SDK only as an ANDROID_SDK_ROOT placeholder, so no absolute developer path is tracked.
 - [x] NDK and CMake versions asserted in the build script; a mismatch fails with the expected value. `[P]`
   - verified-here: python tools/ci/check_toolchain.py -> exit 0, "NDK 30.0.16248370 and CMake 4.1.2: build script, CMake minimum, installed SDK and docs agree"; the same check over a copy with ndkVersion "29.0.1" -> exit 1, "ndkVersion is \"29.0.1\" but expected \"30.0.16248370\""; python -m unittest discover -s tools/ci -p "test_*.py" -> Ran 33 tests, OK; python tools/docs/check_docs.py -> exit 0.
 - [x] `avatar/` bundle and `app/src/main/assets/avatar/avatar.js` identity check already exists in CI; extend it to `content/` and the GGUF allow-list. `[P]`
@@ -608,6 +608,90 @@ remove password form exports pdfs
 also easy the xclosing of session and don't provided multiple divergent paths that confuse , atmax 3 is fine no more than tht divergent paths on a songle screen
 and more feature rich and ocncernign to mute guy awith usability porer not deep hidden to the policeman
 ```
+
+## Appendix E — Carried-over plans (merged as written; most is likely done, to be checked)
+
+Two older plans were merged here without checking them against the code. Nothing in this appendix is verified. The first is a UI to-do from 2026-11-30. The second is the 2026-11-02 plan written after 0.8.4. Paths are generic: the data folder is `ml-data` and the toolchain is under `.toolchain`.
+
+### E.1 UI to-do (2026-11-30)
+
+- [ ] 0. Boot the emulator and adb first.
+- [ ] 1. Framing is a bit off; icons go out of frame.
+- [ ] 2. A bigger emoji list, as full as a phone keyboard. When a similar phrase is signed, for example "do you need water", show matching emoji.
+  - [ ] 2.1. Highlight the text that is being signed.
+  - [ ] 2.2. Capture each screen and confirm text does not overflow its boxes.
+- [ ] 3. The app is fast, with no latency, and light on memory.
+  - [ ] 3.1. On startup, load only the selected avatar renderer (3D or 2D, as chosen in Settings), not both.
+  - [ ] 3.2. Faster app launch and avatar loading: cache the loading and keep it in memory.
+  - [ ] 3.3. Cache the rendering.
+- [ ] 4. Replace every droplet emoji used for "water" with a glass of water, and remove the droplet emoji everywhere.
+- [ ] 5. Auto mode works properly.
+- [ ] 6. In the call section the emoji picker is good, but it has a pictures side panel, and Chat > More > Pictures does the same. Merge them and remove the one in Chat > More.
+- [ ] 7. Typing and drawing are not available in the call section. Make them available.
+- [ ] 8. The call section has a drawing button and Chat > More > Draw exists. Merge them into the video call only and remove the one in Chat > More.
+- [ ] 9. At the start of a session, the first image shows tiles with a next button instead of yes and no. While the next button exists, also show the language selection button. During the intro the buttons are next and language; after the intro they become yes and no.
+- [ ] 10. In the video call three-dot menu, turn "Show skeleton on camera" into a three-state control. Left swipe, right swipe and tap cycle between: selfie hidden, selfie shown with no skeleton (the default), and skeleton on. Swipes must work properly and a tap cycles the states. Selfie visibility is the view of yourself that gives the video call its feel. Use a better term than "skeleton" if one fits.
+- [ ] 11. When a typed word has an emoji beside its sign, also show the emoji as a thought cloud next to the avatar, not in the caption and not as text.
+
+### E.2 Plan after 0.8.4 (2026-11-02)
+
+Working rules from that plan:
+- No tests unless asked. Large downloads are run by the owner, with the command, size and time estimate given first.
+- No model size cap.
+- No push or release without the owner's word. A release needs a clean worktree.
+- Commits are real checkpoints: subject plus at most two body lines, no attribution. Release tags are walls, so never squash across them. At most seven commits per release.
+- Repo files do not mention plans or docs kept outside the repo, and do not carry plan identifiers. Docs keep no to-do text.
+- Data lives on a separate data drive (`ml-data`, `brain-models`); the code drive holds code and virtual environments. No duplicates. Delete only on the owner's word.
+- Moves: copy, compare every path and size, then delete the source.
+- PowerShell variables are case-insensitive, so use distinct names.
+- Kill background jobs by process id only and check that no child is left.
+- Python environments: one each for torch, mediapipe, content tools and the brain. Run Python with `-s`.
+- Hardware: 20 threads, 24 GB RAM, an RTX 4060 with 8 GB, Wi-Fi at about 40 Mbps. One heavy job at a time; the data drive is a hard disk, so one heavy reader or writer there at a time.
+- `monitor.py` appends resource rows to `tools/ml/EVAL.md`: leave them out of commits. `avatar/src/main.ts` has an old uncommitted local change that is not ours to commit.
+- ML rules: McNemar test on the new-signer validation set, a win only at p < 0.01; fp32 scoring; one cache build per comparison; calibration on new signers only; the test split stays closed until new signers exist; floors are INCLUDE 0.979 and Kaggle held-out 0.973; at most two GPU jobs and under 7 GB of VRAM; the final model is a five-seed uniform soup. The limit is signer variety: most words have one ISLRTC signer.
+
+On the owner's word:
+- [ ] Phone check of 0.8.4 on a real arm64 phone (lowest supported: Android 12): run `TrackingPerformanceTest`, `StageFrameRateTest` and `ForensicExportDeviceTest`, and check the B5 reader in Settings with format 3 on.
+- [ ] Two-phone check (`docs/07`): in-app nearby pairing, typed link frames on both phones, reconnect.
+- [ ] Station brain on a real station computer: `brain\setup.ps1 -Service -Firewall`, pair a phone by ticket on station Wi-Fi and on mobile data (relay path, not yet tested), run `brain/check.py`, record latency.
+- [ ] Gateway on Render: no gateway code changed in 0.8.4. Deploy only on the owner's word (auto deploy is off).
+- [ ] The validation fork holds pre-squash history; bring it to the main repo's master when CI is next needed there (force push, ask first).
+
+Engineering still open:
+- [ ] Sign joins: 13 of 628 joins are over the speed line, nearly all fingerspelling into a sign across a sentence break. Try easing only joins that leave a spelled letter, and eye-check the worst in the review reel. Maybe use Sign Stitching joins (arXiv 2405.07663).
+- [ ] Brain model slots for when the ML team has models: a big sign reader on landmarks (`/v1/sign/read`), a continuous sentence reader and ISL generation. The phone uses them when the brain answers and falls back to its own reader.
+- [ ] A department iroh relay (self-hosted), so the brain does not depend on public relays; point the brain and the app at it.
+- [ ] Screenshots for `docs/12-screens.md` rows marked "No capture yet": Sign to Type, body map, Record their voice, new Settings items.
+- [ ] `StageEndToEndTest` times out (ComposeNotIdle) on the emulator, on v0.8.3 too: find what keeps the session screen busy under the test clock.
+- [ ] Linux brain scripts (`setup.sh`, `start.sh`) only pass a syntax check: run them on Linux.
+
+Blocked on people:
+- [ ] Child welfare psychologist approval of the interaction flows: body map with private zones, Urgent and Safety boards, guided breathing, voice recording with consent.
+- [ ] Native ISL users validate recognition (live peek, held-letter spelling, ambiguity flags) and the drawn character's signing.
+- [ ] Legal: consent wording and retention for recorded voice; recorded voice as evidence; BSA s.63 certificate, signed Merkle seal, QR page and `verify_seal.py`; officer-side notice for BNSS s.173 and s.183 sessions.
+- [ ] Privacy and consent review for recording and evidence retention (DPIA rows marked [confirm]).
+- [ ] Supervised usability testing before real use.
+- [ ] Officer training material for confirmation and correction (built: readings never become answers; the officer picks, pencil to correct).
+- [ ] A designer draws `avatar/signer.riv` to the contract in `docs/05`, section 5.8.
+- [ ] Native review of captions beyond English and Hindi, including the Urgent and Safety labels (Gondi and Halbi borrow Hindi words); Hindi and Deaf review of the phrasebook (`docs/review/intents_review.csv`); Gondi and Halbi hint translations.
+- [ ] Native speakers re-record voices; Gondi and Halbi have no voice and no speech recognition.
+- [ ] A1 to A4 on a phone with the gateway; S5 nod and shake from about 20 team clips (the Indian head wobble means yes); HomeSigns threshold 0.65 on device.
+- [ ] FDMSE-ISL data request form.
+- [ ] Recorded test set for gloss to text: five or more new signers, 20 intents, three to five phrasings, two takes.
+
+Licences and department decisions:
+- [ ] Before a department release: ISLRTC dictionary and RKMVU need written permission; iSign is non-commercial; ASL Citizen terms are unchecked (B5 was trained on it); Kaggle asl-signs is CC BY 4.0 plus competition rules; NLLB-200 weights are CC BY-NC; Gemma terms apply.
+- [ ] Certificate pinning for the gateway: not while a prototype (owner, 2026-11-02); revisit at the department's production host (`docs/14`). MASVS-R anti-debug is a department decision.
+- [ ] Whether the department keeps the online gateway (cloud AI, enrolment, audit) beside the station brain.
+
+ML team (tracked so nothing is lost):
+- [ ] v7: finish the new ISLRTC clips (about 2,220 of 4,193 done, resumes from its manifest), then a `cache_v7` row.
+- [ ] iSign Q5 stopped at 23,346 of 72,924; a mining round only if resumed, low signer value.
+- [ ] Tagger and continuous CTC reader wait for real sentences. The name margin tune and next model pick wait for new held-out signers.
+- [ ] Gloss to text: a background class from real phone fidgets; segmentation error rate on real sentences; per-signer views in `run_eval`; a mouthing model (needs videos with faces). Gates A, B and C as in `docs/15`.
+- [ ] INT8 LiteRT measured 0.950, below the floor, so fp32 stays. Benchmark again on a phone if a new model comes.
+- [ ] Phone timings: split tracker plus GPU frame time (budget 33 ms); on-device assistant time on the oldest arm64 phone (the emulator takes 66 s per question).
+- [ ] ASL last, after everything else: `tools/ml/asl_tune.py` results are in `EVAL.md`; check licences and ASL floors before shipping.
 
 ---
 

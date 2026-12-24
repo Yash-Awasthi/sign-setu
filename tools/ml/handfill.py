@@ -2,8 +2,9 @@
 by a quadratic through the 3 nearest frames where it was seen (a local k=2 spline; no scipy here); missing at the start
 or end, it sits on its own wrist from the pose. Filled frames are marked present.
 
-    python handfill.py C:/work/ml-data/cache_v5 C:/work/ml-data/cache_v5_hc
+    python handfill.py ml-data/cache_v5 ml-data/cache_v5_hc
 """
+
 import hashlib
 import json
 import pathlib
@@ -31,7 +32,11 @@ def fill(x):
             if i < have[0] or i > have[-1]:
                 if x[i, PRES.start + 2] <= 0:
                     continue
-                pts[i] = pts[have[0] if i < have[0] else have[-1]] - pts[have[0] if i < have[0] else have[-1], 0] + pose[i, wrist]
+                pts[i] = (
+                    pts[have[0] if i < have[0] else have[-1]]
+                    - pts[have[0] if i < have[0] else have[-1], 0]
+                    + pose[i, wrist]
+                )
             else:
                 near = have[np.argsort(np.abs(have - i))[:3]]
                 if len(near) < 3:
@@ -42,7 +47,13 @@ def fill(x):
                     # Lagrange quadratic through the three nearest seen frames.
                     acc = np.zeros_like(pts[i])
                     for j in range(3):
-                        lj = np.prod([(i - near[m]) / (near[j] - near[m]) for m in range(3) if m != j])
+                        lj = np.prod(
+                            [
+                                (i - near[m]) / (near[j] - near[m])
+                                for m in range(3)
+                                if m != j
+                            ]
+                        )
                         acc += lj * pts[near[j]]
                     pts[i] = acc
             x[i, sl] = pts[i].reshape(-1)
@@ -60,7 +71,7 @@ def main(src, dst):
     raw = np.load(src / "raw.npy", mmap_mode="r")
     out = np.lib.format.open_memmap(dst / "raw.npy", "w+", raw.dtype, raw.shape)
     for s, n in zip(idx["start"], idx["length"]):
-        out[s:s + n] = fill(np.asarray(raw[s:s + n]))
+        out[s : s + n] = fill(np.asarray(raw[s : s + n]))
     out.flush()
     del out
     h = hashlib.sha256()
@@ -68,7 +79,12 @@ def main(src, dst):
         while b := f.read(1 << 24):
             h.update(b)
     reg = json.loads(cache.REGISTRY.read_text(encoding="utf-8"))
-    reg[str(dst)] = {**reg.get(str(src), {}), "sha256": h.hexdigest(), "derived_from": str(src), "transform": "handfill"}
+    reg[str(dst)] = {
+        **reg.get(str(src), {}),
+        "sha256": h.hexdigest(),
+        "derived_from": str(src),
+        "transform": "handfill",
+    }
     cache.REGISTRY.write_text(json.dumps(reg, indent=1) + "\n", encoding="utf-8")
     print(f"handfill {src} -> {dst}", flush=True)
 

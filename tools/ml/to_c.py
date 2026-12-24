@@ -1,12 +1,13 @@
-"""Brings working data from D:\\ml-data back to C:\\work\\ml-data (C: is the working set, D: backup and cold storage).
+"""Brings working data from D:\\ml-data back to ml-data (C: is the working set, D: backup and cold storage).
 Copy while hashing, hash the copy, compare size and sha256 per file; resumable per file.
 
     python to_c.py copy islrtc_dict [--first LIST]    D: copy kept; the C: junction becomes the real folder
                                                       only after every file verifies; LIST (paths under
-                                                      C:\\work\\ml-data, one per line) copies first
+                                                      ml-data, one per line) copies first
 
 `move` is disabled: D:\\ml-data is the only backup of the corpus, so no tool may delete it.
 """
+
 import os
 import pathlib
 import shutil
@@ -29,7 +30,9 @@ def transfer(name, man, keep, first=()):
     # Half-downloaded .part files are not data; they stay with the D: backup.
     files = [p for p in src.rglob("*") if p.is_file() and p.suffix != ".part"]
     order = {f: i for i, f in enumerate(first)}
-    files.sort(key=lambda p: order.get(str(p.relative_to(SRC)).replace("\\", "/"), len(order)))
+    files.sort(
+        key=lambda p: order.get(str(p.relative_to(SRC)).replace("\\", "/"), len(order))
+    )
     for p in files:
         rel = str(p.relative_to(SRC))
         if man.done(rel):
@@ -62,13 +65,19 @@ def transfer(name, man, keep, first=()):
 def main(a):
     mode, names = a[0], [x for x in a[1:] if not x.startswith("--")]
     if mode != "copy":
-        sys.exit("to_c.py copy only: D:\\ml-data is the only backup, so nothing on D: may be deleted. "
-                 "`move` rmtree'd the D: source and is disabled (2026-11-12).")
+        sys.exit(
+            "to_c.py copy only: D:\\ml-data is the only backup, so nothing on D: may be deleted. "
+            "`move` rmtree'd the D: source and is disabled (2026-11-12)."
+        )
     first = []
     if "--first" in a:
         lst = a[a.index("--first") + 1]
         names.remove(lst)
-        first = [x.replace("\\", "/") for x in pathlib.Path(lst).read_text(encoding="utf-8").splitlines() if x]
+        first = [
+            x.replace("\\", "/")
+            for x in pathlib.Path(lst).read_text(encoding="utf-8").splitlines()
+            if x
+        ]
     man = guard.Manifest(DST / "to_c_manifest.jsonl")
     status = "done"
     for n in names:
