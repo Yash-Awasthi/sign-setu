@@ -116,8 +116,10 @@ fun AppRoot(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val activity = LocalActivity.current
-    // Something other than the skeleton can be drawn.
-    val drawable = settings?.let { !it.firstRunDone || repo == null || content != null || fastContent != null } == true
+    // The home, or a screen that waits for the officer, can be drawn; not the page shown while the records open.
+    val drawable = settings?.let {
+        !it.firstRunDone || (if (repo == null) it.appLock || it.stageDevice else content != null || fastContent != null)
+    } == true
     androidx.activity.compose.ReportDrawnWhen { drawable }
     LaunchedEffect(drawable) {
         if (!drawable) return@LaunchedEffect

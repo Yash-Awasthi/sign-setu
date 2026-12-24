@@ -46,8 +46,6 @@ import app.signsetu.data.content.Clip
 import app.signsetu.data.content.Gesture
 import app.signsetu.data.content.QuestionKind
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
@@ -103,12 +101,8 @@ internal fun VrmAvatar(
         AvatarViews.send(
             lease, "motion",
             if (clip != null) {
-                "signsetu.clip(${buildJsonObject {
-                    put("frames", JsonArray(clip.frames.map { f -> JsonArray(f.map(::JsonPrimitive)) }))
-                    if (clip.face.isNotEmpty()) put("face", JsonArray(clip.face.map { f -> JsonArray(f.map(::JsonPrimitive)) }))
-                    put("fps", clip.fps)
-                    put("token", token)
-                }})"
+                // Tens of thousands of numbers: written off the main thread, so a sentence starts without a stutter.
+                withContext(Dispatchers.Default) { clipCommand(clip, token) }
             } else {
                 "signsetu.play(${buildJsonObject {
                     put("keys", json.encodeToJsonElement(gesture?.keys.orEmpty()))
@@ -139,6 +133,24 @@ internal fun VrmAvatar(
 }
 
 private val json = Json { encodeDefaults = false }
+
+/** The page's command for a recorded sentence. */
+internal fun clipCommand(clip: Clip, token: Int): String = buildString {
+    fun rows(rows: List<FloatArray>) {
+        append('[')
+        rows.forEachIndexed { i, row ->
+            if (i > 0) append(',')
+            append('[')
+            row.forEachIndexed { k, v -> if (k > 0) append(','); append(v) }
+            append(']')
+        }
+        append(']')
+    }
+    append("signsetu.clip({\"frames\":")
+    rows(clip.frames)
+    if (clip.face.isNotEmpty()) { append(",\"face\":"); rows(clip.face) }
+    append(",\"fps\":").append(clip.fps).append(",\"token\":").append(token).append("})")
+}
 
 /** One screen's hold on the character: its frame, its latest commands and its callbacks. */
 internal class AvatarLease {

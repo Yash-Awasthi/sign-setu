@@ -1,5 +1,7 @@
 package app.signsetu.ui
 
+import app.signsetu.ui.components.ScreenSkeleton
+import app.signsetu.ui.components.OfficerAuth
 import app.signsetu.ui.components.BrandButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -48,7 +50,7 @@ fun LockScreen(
     LaunchedEffect(Unit) { if (autoPrompt) onUnlock { failed = true } }
     // Avoid flashing the lock screen while the prompt and the unlock run.
     if (autoPrompt && !failed) {
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+        if (OfficerAuth.required) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) else ScreenSkeleton()
         return
     }
 

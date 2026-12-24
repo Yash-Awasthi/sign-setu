@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
             splash.animate().alpha(0f).setDuration(120).withEndAction { splash.remove() }.start()
         }
         val container = (application as SignSetuApp).container
+        container.openAhead()
         setContent { AppRoot(container) }
     }
 }

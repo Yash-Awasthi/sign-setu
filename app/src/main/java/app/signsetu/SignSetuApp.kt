@@ -269,13 +269,14 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
                 onSessionEnded = { withContext(Dispatchers.IO) { sweepLocalCaptures() } },
             )
             repo.purgeExpired(settings.current().retentionHours)
-            // A cached share copy is no longer needed once the app is locked; saved copies follow retention.
-            sweepExports(settings.current().retentionHours, cacheMaxAgeMs = 0)
             withContext(Dispatchers.Main) {
                 if (epoch != started) { db.close(); return@withContext }
                 database = db
                 _sessions.value = repo
             }
+            // A cached share copy is no longer needed once the app is locked; saved copies follow retention. The media
+            // store is slow to ask, so the home does not wait for it.
+            scope.launch { sweepExports(settings.current().retentionHours, cacheMaxAgeMs = 0) }
         }
     }
 
@@ -292,6 +293,15 @@ class AppContainer(private val app: Application) : DefaultLifecycleObserver, Com
         // SQLCipher keeps this array to key any later connection, so it gets its own copy; `use` then zeroes ours.
         SessionDatabase.open(app, unwrapped.key.copyOf(), onDestructiveMigration = { _downgraded.value = true }).also { db ->
             runCatching { db.openHelper.writableDatabase }.onFailure { db.close(); throw it }
+        }
+    }
+
+    /** Opens the records while the first frame is still being drawn, when nothing has to be asked first. Called by the
+     * activity only: a background job must never touch the key. A failure is left to the lock screen, which tries again. */
+    fun openAhead() {
+        scope.launch {
+            val s = settings.current()
+            if (s.firstRunDone && !s.appLock && !s.stageDevice) runCatching { unlock() }
         }
     }
 

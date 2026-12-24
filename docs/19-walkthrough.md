@@ -209,13 +209,11 @@ Help and walkthrough ("Every screen, setting and call step explained") opens the
 
 Turning any security switch off asks for the officer's fingerprint or screen lock, so the person cannot.
 
-- **Pin the app during a session.** The person cannot leave the app while holding the phone (on).
+- **Pin the app during a session.** The person cannot leave the app while holding the phone (off).
 - **Block screenshots.** Screenshots and screen recording show a blank screen (on in the release build). Keep it on
   for real cases.
 - **Ask for fingerprint.** Asks for fingerprint or screen lock before opening the app, leaving a session or deleting
-  (on).
-
-Pinning and the fingerprint prompt default to off only in unlocked test builds.
+  (off).
 
 ### Stage
 
@@ -344,8 +342,9 @@ Further facts:
 - **What can go online.** Nothing, unless the online assistant is switched on or a station computer is paired. The
   online assistant receives masked text only. The station computer keeps nothing except a conversation sent to its
   inbox.
-- **Protecting the screen.** The app is pinned in a session, screenshots are blocked, and leaving a session or
-  deleting asks for fingerprint or screen lock. Turning these off needs the officer, not the person.
+- **Protecting the screen.** Screenshots are blocked. Settings can also pin the app in a session and ask for
+  fingerprint or screen lock before leaving a session or deleting; both start off. Turning any of these off needs the
+  officer, not the person.
 - **Reports.** A report is one PDF with no password, sealed with the phone's key, so any change can be
   found with Check a report. The signing key is held in StrongBox where available, otherwise in the phone's secure
   hardware.

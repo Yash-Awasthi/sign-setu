@@ -111,11 +111,11 @@
     <string name="help_set_6_h">Interpreter call: Call interpreter now</string>
     <string name="help_set_6_b">Opens the messaging app with the saved contact, to test it. The same button is on the home screen and in a session.</string>
     <string name="help_set_7_h">Security: Pin the app during a session</string>
-    <string name="help_set_7_b">The person cannot leave the app while holding the phone. Default: on. Turning any security switch off asks for your fingerprint or screen lock, so the person cannot.</string>
+    <string name="help_set_7_b">The person cannot leave the app while holding the phone. Default: off. Turning any security switch off asks for your fingerprint or screen lock, so the person cannot.</string>
     <string name="help_set_8_h">Security: Block screenshots</string>
     <string name="help_set_8_b">Screenshots and screen recording show a blank screen. Default: on in the release build. Keep it on for real cases.</string>
     <string name="help_set_9_h">Security: Ask for fingerprint</string>
-    <string name="help_set_9_b">Asks for your fingerprint or screen lock before opening the app, leaving a session or deleting. Default: on.</string>
+    <string name="help_set_9_b">Asks for your fingerprint or screen lock before opening the app, leaving a session or deleting. Default: off.</string>
     <string name="help_set_10_h">Stage: Camera on the stage</string>
     <string name="help_set_10_b">The person sees their own hands and signs can be read. Nothing is recorded or saved. Default: on. Turn off only if the person is uncomfortable with a camera.</string>
     <string name="help_set_11_h">Stage: Gesture speed</string>
@@ -187,7 +187,7 @@
     <string name="help_priv_2_h">What can go online</string>
     <string name="help_priv_2_b">Nothing, unless you switch on the online assistant or pair a station computer. The online assistant receives masked text only. The station computer keeps nothing except a conversation you send to its inbox.</string>
     <string name="help_priv_3_h">Protecting the screen</string>
-    <string name="help_priv_3_b">The app is pinned in a session, screenshots are blocked, and leaving a session or deleting asks for your fingerprint or screen lock. Turning these off needs you, not the person.</string>
+    <string name="help_priv_3_b">Screenshots are blocked. Settings can also pin the app in a session and ask for your fingerprint or screen lock before leaving a session or deleting; both start off. Turning any of these off needs you, not the person.</string>
     <string name="help_priv_4_h">Reports</string>
     <string name="help_priv_4_b">A report is sealed with this phone\'s key, so any change can be found with Check a report. It has no password, so share it only with the case file or the CWC.</string>
     <string name="help_priv_5_h">An aid, not an interpreter</string>
